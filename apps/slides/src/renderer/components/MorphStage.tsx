@@ -20,6 +20,7 @@ import type {
   TextLine,
 } from '@genoffice/pptx-render'
 import type { ShapeKey } from '../../shared/ipc'
+import { morphOutline } from '../morph-outline'
 import { fillToKonva } from '../konva-adapter'
 import { StaticNode } from '../NodeBody'
 import { lettersOnly, withoutText } from '../anim-draw'
@@ -468,6 +469,7 @@ export function MorphStage({
           // Tween around the target box center: position along the line between centers, size by width/height ratios, rotation by angle difference
           const b0 = f.box
           const b1 = n.box
+          const outlined = morphOutline(f, n, q)
           if (words?.to.has(n)) {
             // the shape moves as it does whole, without its text; each word or character
             // goes from where it was to where it is, and one with no partner fades
@@ -483,7 +485,7 @@ export function MorphStage({
                   rotation={b1.rotationDeg - turnBetween(b0.rotationDeg, b1.rotationDeg) * (1 - q)}
                   listening={false}
                 >
-                  <StaticNode node={withoutText(upright(n))} images={images} />
+                  <StaticNode node={withoutText(upright(outlined))} images={images} />
                 </Group>
                 {gonePieces(f)}
                 {movedPieces(n)}
@@ -513,7 +515,7 @@ export function MorphStage({
           const moved = (
             <Posed
               key={n.id}
-              node={body(n)}
+              node={body(outlined)}
               images={images}
               pose={{
                 ...center,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RenderNode, RenderSlide } from '@genoffice/pptx-render'
+import type { RenderNode, RenderSlide, ShapeRenderNode } from '@genoffice/pptx-render'
 import type { ShapeKey } from '../src/shared/ipc'
 import {
   TURN_CAMERA,
@@ -13,6 +13,7 @@ import {
   turnStrips,
   turnedCorners,
 } from '../src/renderer/morph-plan'
+import { morphOutline } from '../src/renderer/morph-outline'
 import { wordPlan } from '../src/renderer/morph-text'
 
 interface Spec {
@@ -542,5 +543,45 @@ describe('what Morph pairs when it cuts text', () => {
     expect(pairs(p)).toEqual({ b: 'a' })
     const cut = wordPlan(a.slide.nodes, b.slide.nodes, p.fromOf, 'word')!.to.get(b.slide.nodes[0]!)!
     expect(cut.from.map((x) => x?.piece.key ?? null)).toEqual(['stop', 'go', 'go', null])
+  })
+})
+
+describe('Morph outlines in the target frame', () => {
+  const rect = node({ id: 'r', spid: 1, x: 0, y: 0, w: 100, h: 100 }) as ShapeRenderNode
+  const ellipse = node({
+    id: 'e',
+    spid: 2,
+    x: 0,
+    y: 0,
+    w: 200,
+    h: 80,
+    geo: 'ellipse',
+  }) as ShapeRenderNode
+  it('rounds a rectangle continuously in both directions and retains native endpoints', () => {
+    expect(morphOutline(rect, ellipse, 0)).toMatchObject({
+      presetGeometry: 'rect',
+      cornerRadiusPx: 0,
+    })
+    const half = morphOutline(rect, ellipse, 0.5) as ShapeRenderNode
+    expect(half.pathData).toMatch(/^M 50 0 L 150 0 C .* 200 20 L 200 60 /)
+    expect((morphOutline(ellipse, rect, 0.5) as ShapeRenderNode).pathData).toMatch(
+      /^M 25 0 L 75 0 C /,
+    )
+    expect(morphOutline(rect, ellipse, 1)).toBe(ellipse)
+    expect(ellipse.pathData).toBeUndefined()
+  })
+  it('respects an adjusted roundRect and leaves unrelated custom paths alone', () => {
+    const round = { ...rect, presetGeometry: 'roundRect', cornerRadiusPx: 20 }
+    expect((morphOutline(round, ellipse, 0.5) as ShapeRenderNode).pathData).toMatch(
+      /^M 70 0 L 130 0 /,
+    )
+    const custom = { ...rect, pathData: 'M 10 20 L 25 35' }
+    expect(morphOutline(ellipse, custom, 0.5)).toBe(custom)
+  })
+  it('interpolates adjusted polygon vertices after normalizing for resize', () => {
+    const a = { ...rect, presetGeometry: 'triangle', polygonPoints: [50, 0, 100, 100, 0, 100] }
+    const b = { ...ellipse, presetGeometry: 'triangle', polygonPoints: [40, 0, 200, 80, 0, 80] }
+    expect(morphOutline(a, b, 0.5)).toMatchObject({ polygonPoints: [70, 0, 200, 80, 0, 80] })
+    expect(morphOutline(a, a, 0.5)).toBe(a)
   })
 })

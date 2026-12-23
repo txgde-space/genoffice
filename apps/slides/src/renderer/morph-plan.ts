@@ -4,7 +4,7 @@
  * and (when text is not cut into words or characters) the same text; colour, place, size
  * and turn may differ. The id and the name of an object do not make a pair: among objects
  * that are alike, one with the same id is taken first, then one with the same name, then
- * the nearest. Only the same name starting with `!!` pairs two objects whatever they are.
+ * the nearest. A name starting with `!!` pairs exclusively by that name and object kind.
  * A group is one object and pairs only with a group: one with the same members standing
  * in it as before, or one in its place whose members were changed.
  */
@@ -258,25 +258,37 @@ export function morphPlan(
     used.add(f)
     fromOf.set(t.sourceId, f)
   }
+  const nameOf = (keys: Map<string, ShapeKey>, n: RenderNode) => keys.get(n.sourceId)?.name
+  // Explicit names opt out of every heuristic, even if there is no matching partner.
+  // A text box and an AutoShape are both p:sp objects.
+  const candidates = olds.filter((f) => !forced(nameOf(fk, f)))
+  const targets = news.filter((t) => {
+    const name = nameOf(tk, t)
+    if (!forced(name)) return true
+    const match = olds.find(
+      (f) =>
+        !used.has(f) && nameOf(fk, f) === name && (f.type === t.type || (isShape(f) && isShape(t))),
+    )
+    if (match) pair(t, match)
+    return false
+  })
   /** Each object not yet paired with the first free one of the slide left that `fits` it */
   const pass = (fits: (f: RenderNode, t: RenderNode) => boolean): void => {
-    for (const t of news) {
+    for (const t of targets) {
       if (fromOf.has(t.sourceId)) continue
-      const f = olds.find((o) => !used.has(o) && fits(o, t))
+      const f = candidates.find((o) => !used.has(o) && fits(o, t))
       if (f) pair(t, f)
     }
   }
-  const nameOf = (keys: Map<string, ShapeKey>, n: RenderNode) => keys.get(n.sourceId)?.name
   const spidOf = (keys: Map<string, ShapeKey>, n: RenderNode) => keys.get(n.sourceId)?.spid
-  pass((f, t) => forced(nameOf(tk, t)) && nameOf(fk, f) === nameOf(tk, t))
   pass((f, t) => spidOf(tk, t) != null && spidOf(fk, f) === spidOf(tk, t) && alike(f, t, withText))
   pass((f, t) => !!nameOf(tk, t) && nameOf(fk, f) === nameOf(tk, t) && alike(f, t, withText))
 
   // the rest by likeness alone, the nearest two first
   const open: Array<{ f: RenderNode; t: RenderNode; far: number }> = []
-  for (const t of news) {
+  for (const t of targets) {
     if (fromOf.has(t.sourceId)) continue
-    for (const f of olds) {
+    for (const f of candidates) {
       if (used.has(f) || !alike(f, t, withText)) continue
       const far = Math.hypot(f.box.centerX - t.box.centerX, f.box.centerY - t.box.centerY)
       open.push({ f, t, far })

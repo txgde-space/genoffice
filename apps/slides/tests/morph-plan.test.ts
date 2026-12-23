@@ -363,7 +363,36 @@ describe('what Morph pairs: objects that are alike', () => {
     expect(pairs(plan(a, b))).toEqual({ b3: 'a1', b2: 'a2', b1: 'a4', b4: 'a3' })
   })
 
-  it('pairs two objects of the same !! name whatever they are', () => {
+  it.each([
+    ['!!A', '!!B'],
+    ['!!A', 'Rectangle'],
+    ['Rectangle', '!!A'],
+  ])('excludes %s and %s from id and distance matching', (left, right) => {
+    const a = slide({ id: 'a', spid: 2, name: left, x: 0, y: 0 })
+    const b = slide({ id: 'b', spid: 2, name: right, x: 0, y: 0 })
+    for (const mode of [true, false]) {
+      const result = plan(a, b, mode)
+      expect(pairs(result)).toEqual({})
+      expect(ids(result.leaving)).toEqual(['a'])
+    }
+  })
+
+  it('does not force a picture into a shape of the same !! name', () => {
+    const a = slide({ id: 'a', spid: 2, name: '!!A', x: 0, y: 0, picture: 'photo' })
+    const b = slide({ id: 'b', spid: 2, name: '!!A', x: 0, y: 0 })
+    expect(pairs(plan(a, b))).toEqual({})
+  })
+
+  it('reserves unmatched !! objects without consuming nearby ordinary candidates', () => {
+    const a = slide(
+      { id: 'a', spid: 2, name: '!!A', x: 0, y: 0 },
+      { id: 'b', spid: 3, x: 200, y: 0 },
+    )
+    const b = slide({ id: 'c', spid: 2, x: 0, y: 0 })
+    expect(pairs(plan(a, b))).toEqual({ c: 'b' })
+  })
+
+  it('pairs shapes of the same !! name even when their geometry and text change', () => {
     const a = slide({ id: 'a', spid: 2, name: '!!Hero', x: 0, y: 0 })
     const b = slide({ id: 'b', spid: 7, name: '!!Hero', x: 500, y: 0, geo: 'ellipse', text: 'Hi' })
     expect(pairs(plan(a, b))).toEqual({ b: 'a' })

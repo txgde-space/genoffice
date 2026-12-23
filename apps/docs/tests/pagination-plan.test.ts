@@ -4,6 +4,8 @@ import { editorExtensions } from '../src/renderer/editor/extensions'
 import type { PmNode } from '../src/renderer/editor/convert'
 import {
   buildBlockPlan,
+  ParagraphPlanCache,
+  planByElement,
   planBreakFlags,
   type BlockPlan,
   type PlanProps,
@@ -531,4 +533,35 @@ describe('buildBlockPlan: float geometry (tableGeom / anchorGeom / floatShift)',
     expect(plain.anchorGeom).toEqual({ floated: false })
     expect(inline.anchorGeom).toBeUndefined()
   })
+})
+
+it('reuses unchanged paragraph plans but refreshes positions and spacing after a split', () => {
+  const editor = new Editor({
+    element: document.createElement('div'),
+    extensions: editorExtensions,
+    content: {
+      type: 'doc',
+      content: [para([text('one')]), para([text('two')]), para([text('three')])],
+    } as never,
+  })
+  try {
+    const cache = new ParagraphPlanCache()
+    const before = editor.state.doc
+    const plans = buildBlockPlan(before, PROPS, undefined, cache)
+    const repeat = buildBlockPlan(before, PROPS, undefined, cache)
+    expect(repeat.get(before.child(1))).toBe(plans.get(before.child(1)))
+    editor.view.dispatch(editor.state.tr.split(2))
+    const after = editor.state.doc
+    const changed = buildBlockPlan(after, PROPS, undefined, cache)
+    expect(changed).toEqual(buildBlockPlan(after, PROPS))
+    expect(changed.get(before.child(1))).not.toBe(plans.get(before.child(1)))
+    const lookup = planByElement(after, editor.view, PROPS, undefined, cache)
+    after.forEach((node, pos) => {
+      expect(lookup(editor.view.nodeDOM(pos) as HTMLElement)).toEqual(changed.get(node))
+    })
+    const fresh = buildBlockPlan(after, { ...PROPS, showDeleted: true }, undefined, cache)
+    expect(fresh.get(after.lastChild!)).not.toBe(changed.get(after.lastChild!))
+  } finally {
+    editor.destroy()
+  }
 })

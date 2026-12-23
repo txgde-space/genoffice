@@ -291,6 +291,7 @@ import { PaginationPreview } from './components/PaginationPreview'
 import { imageParaPaginationMeta, paraPaginationMeta, tableWidowOff } from './editor/para-flags'
 import {
   comparePlanToBlocks,
+  ParagraphPlanCache,
   planByElement,
   planDiffHistogram,
   planPropsOf,
@@ -5740,12 +5741,19 @@ export function App() {
   )
   // the BlockPlan of the current editor state keyed by rendered element; built
   // per measure so a transaction between passes cannot leave it stale
+  const paragraphPlans = useMemo(() => new ParagraphPlanCache(), [])
   const blockPlans = useCallback(
     (): PlanOf | undefined =>
       editor && planProps
-        ? planByElement(editor.state.doc, editor.view, planProps, floatShiftsOf(editor.state))
+        ? planByElement(
+            editor.state.doc,
+            editor.view,
+            planProps,
+            floatShiftsOf(editor.state),
+            paragraphPlans,
+          )
         : undefined,
-    [editor, planProps],
+    [editor, planProps, paragraphPlans],
   )
 
   // per-page footnote collection: the page of the referencing block → that page's footnote entries (number/text/estimated height)

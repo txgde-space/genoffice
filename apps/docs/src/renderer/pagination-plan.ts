@@ -408,18 +408,45 @@ function isBodyLook(node: PmNode): boolean {
   return node.type.name !== 'docHeading' || !!node.attrs.outlineOnly
 }
 
+/** Only immutable paragraph facts survive a pass. Spacing depends on the
+ * preceding block and section/style inputs, and DOM positions always come
+ * from the current transaction. No measured heights or elements are retained. */
+export class ParagraphPlanCache {
+  private last = new Map<PmNode, { prev: PmNode | undefined; plan: BlockPlan }>()
+  private props: PlanProps | undefined
+
+  begin(props: PlanProps) {
+    const prior = this.props === props ? this.last : undefined
+    this.props = props
+    const next: typeof this.last = new Map()
+    this.last = next
+    return { prior, next }
+  }
+}
+
 /** Plans for the document's top-level blocks, keyed by node identity (and position). */
 export function buildBlockPlan(
   doc: PmNode,
   props: PlanProps,
   /** the engine's applied float shifts of the current editor state (floatShiftsOf) */
   shiftOf?: (pos: number) => FloatShiftState | undefined,
+  cache?: ParagraphPlanCache,
 ): Map<PmNode, BlockPlan> {
   const plans = new Map<PmNode, BlockPlan>()
+  const pass = cache?.begin(props)
   let prev: PmNode | undefined
   let index = 0
   doc.forEach((node, pos) => {
     if (isSkippedProtected(node)) return
+    const cached = pass?.prior?.get(node)
+    if (cached && cached.prev === prev) {
+      const plan = cached.plan.pos === pos ? cached.plan : { ...cached.plan, pos }
+      plans.set(node, plan)
+      pass?.next.set(node, { prev, plan })
+      prev = node
+      index++
+      return
+    }
     const docxIndex =
       typeof node.attrs.docxIndex === 'number' ? (node.attrs.docxIndex as number) : undefined
     const base = {
@@ -549,6 +576,7 @@ export function buildBlockPlan(
     // a body-level bookmark marker is no paragraph: the spacing neighbours are
     // the blocks around it
     if (node.attrs.invisibleMarker) return
+    if (plan.kind === 'para') pass?.next.set(node, { prev, plan })
     prev = node
     index++
   })
@@ -563,10 +591,23 @@ export function planByElement(
   view: { nodeDOM(pos: number): Node | null },
   props: PlanProps,
   shiftOf?: (pos: number) => FloatShiftState | undefined,
+  cache?: ParagraphPlanCache,
 ): PlanOf {
   const byEl = new Map<HTMLElement, BlockPlan>()
-  for (const p of buildBlockPlan(doc, props, shiftOf).values()) {
-    const dom = view.nodeDOM(p.pos)
+  // nodeDOM walks siblings from the start on each call. Index ordinary
+  // top-level node views once, skipping zero-width decorations. Keep the
+  // public lookup for wrappers, custom views and any stale descriptor.
+  type Child = { size: number; border: number; node?: PmNode; nodeDOM?: Node }
+  const children = (view as { docView?: { children?: Child[] } }).docView?.children
+  const direct = new Map<number, Child>()
+  let from = 0
+  for (const child of children ?? []) {
+    if (child.size > 0 && child.border && child.nodeDOM) direct.set(from, child)
+    from += child.size
+  }
+  for (const p of buildBlockPlan(doc, props, shiftOf, cache).values()) {
+    const hit = direct.get(p.pos)
+    const dom = hit?.node === p.node ? hit.nodeDOM : view.nodeDOM(p.pos)
     if (dom instanceof HTMLElement) byEl.set(dom, p)
   }
   return (el) => byEl.get(el)

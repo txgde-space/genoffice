@@ -41,3 +41,17 @@ export function collectSlideImageUrls(slides: readonly RenderSlide[]): Set<strin
   }
   return urls
 }
+
+/** The active slide wins over thumbnail requests. Keep adjacent slides ready
+ * for keyboard paging and the previous slide for transition previews. */
+export function nearbySlides(
+  slides: readonly RenderSlide[],
+  current: number,
+  thumbnails?: ReadonlySet<number>,
+): RenderSlide[] {
+  const indexes = new Set([current, current + 1, current - 1])
+  for (const i of thumbnails ?? []) indexes.add(i)
+  const result: RenderSlide[] = []
+  for (const i of indexes) if (slides[i]) result.push(slides[i]!)
+  return result
+}

@@ -3,6 +3,7 @@
  * and exports high-resolution PNGs. Reuses SlideThumb (same rendering as the main canvas and
  * thumbnails), guaranteeing the export matches what the editor shows.
  */
+import { imagesForOutput } from './output-images'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import type Konva from 'konva'
@@ -40,6 +41,7 @@ export async function renderSlidesToImageBase64(
   images: Map<string, HTMLImageElement>,
   opts: { format?: 'png' | 'jpg'; pixelRatio?: number } = {},
 ): Promise<string[]> {
+  images = await imagesForOutput(slides, images)
   const format = opts.format ?? 'png'
   const pixelRatio = opts.pixelRatio ?? EXPORT_PIXEL_RATIO
   // Offscreen container: mounted outside the body viewport (display:none would give the Konva canvas zero size, unusable)

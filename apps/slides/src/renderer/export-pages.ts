@@ -3,6 +3,7 @@
  * the whole-page PNG raster as the safety net for a page the SVG backend
  * cannot build, plus the @font-face CSS the print window needs for them.
  */
+import { imagesForOutput } from './output-images'
 import type { RenderSlide } from '@genoffice/pptx-render'
 import type { ExportPdfPage } from '../shared/ipc'
 import { collectExportFontCss } from './export-fonts'
@@ -19,6 +20,7 @@ export async function renderSlidesToPdfPages(
   slides: RenderSlide[],
   images: Map<string, HTMLImageElement>,
 ): Promise<PdfExportPages> {
+  images = await imagesForOutput(slides, images)
   const pages: ExportPdfPage[] = []
   const fonts = new Set<string>()
   await withOriginalJpegs(images.values(), async () => {

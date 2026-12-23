@@ -3,6 +3,7 @@
  * animation steps run back to back, recorded narration on the audio track — and encodes the
  * frames into an MP4 next to the deck. Progress and cancellation flow through the dialog.
  */
+import { imagesForOutput } from '../output-images'
 import type { RenderSlide } from '@genoffice/pptx-render'
 import { buildSteps, computeNodeStates } from '../animation-play'
 import type { FrameRenderer } from './frames'
@@ -135,6 +136,8 @@ export async function exportVideo(
     const totalFrames = Math.max(1, Math.round((totalMs / 1000) * VIDEO_FPS))
     const hasAudio = prefetch.some((p) => p.narration)
 
+    const images = await imagesForOutput(shown, input.images, signal)
+    if (signal.aborted) return cancelled()
     const first = shown[0]!
     const size = outputSize(first, opts.height)
     const mp4 = await Mp4Writer.create({
@@ -146,7 +149,7 @@ export async function exportVideo(
     writer = mp4
     // Loaded on demand: the Konva stages pull react-konva into every importer of file-actions otherwise
     const { FrameRenderer } = await import('./frames')
-    const renderer = new FrameRenderer(size.width, size.height, input.images)
+    const renderer = new FrameRenderer(size.width, size.height, images)
     frames = renderer
     const compose = document.createElement('canvas')
     compose.width = size.width

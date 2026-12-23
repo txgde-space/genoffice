@@ -221,7 +221,7 @@ import { diagramOf, smartArtEdit, smartArtInlineTarget, type SmartArtPick } from
 import { SmartArtInlineEdit, type SmartArtInlineTarget } from './components/SmartArtInlineEdit'
 import { fillSmartArtPicture } from './smartart-picture'
 import { ReuseSlidesPane } from './components/ReuseSlidesPane'
-import { collectSlideImageUrls } from './slide-image-urls'
+import { collectSlideImageUrls, nearbySlides } from './slide-image-urls'
 import * as reuseSlides from './reuse-slides'
 import { defaultNewSlideSize } from './slide-size'
 import { defaultNewGrid } from './use-grid-guides'
@@ -3180,12 +3180,20 @@ export function App() {
     setCtxMenu({ kind: 'text', x, y, collapsed })
   }, [])
 
-  // Load images (dataUrl → HTMLImageElement): picture elements + picture fills + background images
-  // (recursing into group children and decoration nodes). Walk all pages so thumbnails get
-  // background images/pictures of non-current pages (otherwise unvisited pages' thumbnails are blank).
+  // Shows can jump directly to any page. In the editor follow only the
+  // mounted thumbnails; output jobs fetch their own remaining images.
+  const fullDeck = !!(slideShow || presenter || zoomDialog)
+  const thumbPages =
+    viewMode === 'sorter'
+      ? visibleSorterItems
+      : viewMode === 'normal' && showThumbs
+        ? visibleThumbs
+        : undefined
   useEffect(() => {
     if (slides.length === 0) return
-    const urls = collectSlideImageUrls(slides)
+    const urls = collectSlideImageUrls(
+      fullDeck ? slides : nearbySlides(slides, current, thumbPages),
+    )
     if (!imageLoaderRef.current) {
       imageLoaderRef.current = createImageLoader((entries) => {
         setImages((prev) => {
@@ -3196,7 +3204,7 @@ export function App() {
       })
     }
     imageLoaderRef.current.load(urls)
-  }, [slides])
+  }, [slides, current, thumbPages, fullDeck])
   // Dispose on unmount and clear the ref so a remount (e.g. React Strict Mode's
   // dev double-mount) lazily recreates a fresh loader instead of reusing a disposed one.
   useEffect(

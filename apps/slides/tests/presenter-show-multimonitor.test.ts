@@ -1,3 +1,4 @@
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,7 +22,12 @@ const { FakeBrowserWindow, DISPLAY_1, DISPLAY_2, screenState, screenEmitter, han
       static fromWebContents = vi.fn(() => null as FakeBrowserWindow | null)
       static instances: FakeBrowserWindow[] = []
 
-      webContents: { id: number; isDestroyed: () => boolean; send: ReturnType<typeof vi.fn> }
+      webContents: {
+        on: ReturnType<typeof vi.fn>
+        id: number
+        isDestroyed: () => boolean
+        send: ReturnType<typeof vi.fn>
+      }
       bounds: Rect
       fullscreen = false
       simpleFullscreen = false
@@ -37,7 +43,7 @@ const { FakeBrowserWindow, DISPLAY_1, DISPLAY_2, screenState, screenEmitter, han
           height: opts.height ?? 600,
         }
         const id = 100 + FakeBrowserWindow.instances.length
-        this.webContents = { id, isDestroyed: () => this.destroyed, send: vi.fn() }
+        this.webContents = { on: vi.fn(), id, isDestroyed: () => this.destroyed, send: vi.fn() }
         FakeBrowserWindow.instances.push(this)
       }
 
@@ -162,6 +168,7 @@ describe('presenter-show multi-monitor handling', () => {
   })
 
   beforeEach(() => {
+    vi.mocked(isNativeWayland).mockReturnValue(false)
     FakeBrowserWindow.instances = []
     FakeBrowserWindow.fromWebContents.mockReset()
     FakeBrowserWindow.fromWebContents.mockReturnValue(null)
@@ -175,6 +182,30 @@ describe('presenter-show multi-monitor handling', () => {
   afterEach(() => {
     Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
     vi.useRealTimers()
+  })
+
+  it('opens a movable Wayland audience, with explicit fullscreen and safe unplug', async () => {
+    vi.mocked(isNativeWayland).mockReturnValue(true)
+    const host = new FakeBrowserWindow(DISPLAY_1.bounds)
+    setSlidesShellWindow(host as unknown as Electron.BrowserWindow)
+    const presenter = makePresenterWc(92)
+    sessions.set(92, {} as Session)
+    expect(await invoke(presenter, 'slides:presenter-start')).toEqual({
+      audience: true,
+      manualPlacement: true,
+    })
+    const win = FakeBrowserWindow.instances[1]!
+    win.emit('ready-to-show')
+    screenEmitter.emit('display-metrics-changed', {}, DISPLAY_2, ['scaleFactor'])
+    expect(await invoke(presenter, 'slides:presenter-swap')).toBe(false)
+    expect(win.calls).toEqual(['show'])
+    await invoke(presenter, 'slides:audience-fullscreen')
+    expect(win.fullscreen).toBe(true)
+    screenState.displays = [DISPLAY_1]
+    screenEmitter.emit('display-removed', {}, DISPLAY_2)
+    expect(win.destroyed).toBe(true)
+    expect(host.calls).toEqual([])
+    await invoke(presenter, 'slides:presenter-end')
   })
 
   it('shows the audience window inactive on the external display and refocuses presenter', async () => {
@@ -368,3 +399,5 @@ describe('presenter-show multi-monitor handling', () => {
     await invoke(presenter, 'slides:presenter-end')
   })
 })
+
+vi.mock('@genoffice/electron-utils/wayland', () => ({ isNativeWayland: vi.fn(() => false) }))

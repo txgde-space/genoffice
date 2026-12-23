@@ -1,3 +1,4 @@
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -141,6 +142,7 @@ function fakeView(id: number) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 beforeEach(async () => {
+  vi.mocked(isNativeWayland).mockReturnValue(false)
   vi.resetModules()
   instances.length = 0
   cursor.x = 0
@@ -640,4 +642,37 @@ describe('dockBandFor', () => {
     expect(detached.dockBandFor(win as never)).toBeNull()
     expect(detached.dockBandFor(null)).toBeNull()
   })
+})
+
+vi.mock('@genoffice/electron-utils/wayland', () => ({ isNativeWayland: vi.fn(() => false) }))
+
+it('lets Wayland place detached windows and returns a live view only once', () => {
+  vi.mocked(isNativeWayland).mockReturnValue(true)
+  const view = fakeView(93)
+  const host = { band: vi.fn(), preview: vi.fn(), dock: vi.fn() }
+  detached.setDockHost(host)
+  detached.createDetachedEditorWindow({
+    view: view as never,
+    kind: 'sheets',
+    title: 'Budget',
+    applyMenuFor: () => {},
+    tearOffAt: { x: 277, y: 88 },
+  })
+  const win = instances[0]!
+  expect(win.position).toEqual([0, 0])
+  expect(win.shown).toBe(true)
+  expect(win.showInactive).not.toHaveBeenCalled()
+  expect(detached.isTearingOff()).toBe(false)
+  detached.dragTornWindow(400, 100)
+  win.emit('move')
+  expect(host.band).not.toHaveBeenCalled()
+  expect(win.setPosition).not.toHaveBeenCalled()
+  const entry = detached.returnableWindows()[0]!
+  expect(entry.title).toBe('Budget')
+  entry.attach()
+  entry.attach()
+  expect(host.dock).toHaveBeenCalledTimes(1)
+  expect(host.dock.mock.calls[0]![0].view).toBe(view)
+  expect(view.webContents.close).not.toHaveBeenCalled()
+  expect(detached.returnableWindows()).toEqual([])
 })

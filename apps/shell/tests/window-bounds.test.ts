@@ -1,3 +1,4 @@
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,6 +29,7 @@ let dir: string
 let settingsPath: string
 
 beforeEach(() => {
+  vi.mocked(isNativeWayland).mockReturnValue(false)
   dir = mkdtempSync(join(tmpdir(), 'window-bounds-'))
   settingsPath = join(dir, 'app-settings.json')
 })
@@ -298,4 +300,25 @@ describe('installShellWindowBoundsPersistence', () => {
     expect(() => win.emit('close')).not.toThrow()
     expect(warn).toHaveBeenCalled()
   })
+})
+
+vi.mock('@genoffice/electron-utils/wayland', () => ({ isNativeWayland: vi.fn(() => false) }))
+
+it('keeps compositor-managed sizes separate from valid X11 positions', () => {
+  const x11 = { x: 80, y: 50, width: 840, height: 620, maximized: false }
+  settingsFile({ [WINDOW_BOUNDS_KEY]: x11 })
+  vi.mocked(isNativeWayland).mockReturnValue(true)
+  expect(readShellWindowState(settingsPath, [])).toBeNull()
+  persistShellWindowState(settingsPath, {
+    getNormalBounds: () => ({ x: 0, y: 0, width: 1200, height: 720 }),
+    isMaximized: () => true,
+  })
+  expect(readShellWindowState(settingsPath, [])).toMatchObject({
+    width: 1200,
+    height: 720,
+    maximized: true,
+  })
+  const saved = JSON.parse(readFileSync(settingsPath, 'utf8'))
+  expect(saved.waylandWindowSize).toEqual({ width: 1200, height: 720, maximized: true })
+  expect(saved[WINDOW_BOUNDS_KEY]).toEqual(x11)
 })

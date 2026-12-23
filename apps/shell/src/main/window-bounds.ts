@@ -16,10 +16,13 @@
  * tab bar) is what a user grabs to move the window, so that strip is what has
  * to land on some display's work area.
  */
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { readAppSettings, writeAppSetting } from './app-settings'
 
 /** `app-settings.json` key holding the last session's window state. */
 export const WINDOW_BOUNDS_KEY = 'windowBounds'
+// Keep the last valid X11 position when switching between sessions.
+const WAYLAND_SIZE_KEY = 'waylandWindowSize'
 
 /**
  * Constructor values for the shell window (index.ts). They live here so the
@@ -129,7 +132,13 @@ export function readShellWindowState(
   settingsPath: string,
   workAreas: readonly WindowRect[],
 ): ShellWindowState | null {
-  const parsed = parseShellWindowState(readAppSettings(settingsPath)[WINDOW_BOUNDS_KEY])
+  const settings = readAppSettings(settingsPath)
+  if (isNativeWayland()) {
+    const size = settings[WAYLAND_SIZE_KEY]
+    if (!size || typeof size !== 'object') return null
+    return parseShellWindowState({ ...size, x: 0, y: 0 })
+  }
+  const parsed = parseShellWindowState(settings[WINDOW_BOUNDS_KEY])
   if (!parsed) return null
   return isShellWindowVisible(parsed, workAreas) ? parsed : null
 }
@@ -149,14 +158,15 @@ export interface ShellWindowSource {
  */
 export function persistShellWindowState(settingsPath: string, win: ShellWindowSource): void {
   const { x, y, width, height } = win.getNormalBounds()
+  const wayland = isNativeWayland()
+  if (wayland && win.isMinimized?.()) return
   // A minimized window reports isMaximized() false even when it will restore
   // maximized; keep the flag from the last save made while it was visible.
   const maximized = win.isMinimized?.()
     ? (parseShellWindowState(readAppSettings(settingsPath)[WINDOW_BOUNDS_KEY])?.maximized ?? false)
     : win.isMaximized()
-  writeAppSetting(settingsPath, WINDOW_BOUNDS_KEY, {
-    x: Math.round(x),
-    y: Math.round(y),
+  writeAppSetting(settingsPath, wayland ? WAYLAND_SIZE_KEY : WINDOW_BOUNDS_KEY, {
+    ...(wayland ? {} : { x: Math.round(x), y: Math.round(y) }),
     width: Math.round(width),
     height: Math.round(height),
     maximized,
@@ -196,7 +206,7 @@ export function installShellWindowBoundsPersistence(
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(save, WINDOW_BOUNDS_SAVE_DEBOUNCE_MS)
   }
-  win.on('move', schedule)
+  if (!isNativeWayland()) win.on('move', schedule)
   win.on('resize', schedule)
   win.on('close', save)
 }

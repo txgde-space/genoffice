@@ -35,6 +35,8 @@ export interface OpenDocumentTab {
 }
 
 export interface TabsApi {
+  /** The compositor chooses the location of new windows. Detach on drop. */
+  readonly compositorPlacement?: boolean
   list(): Promise<TabSummary[]>
   activate(id: string): Promise<void>
   close(id: string): Promise<void>

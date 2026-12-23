@@ -184,6 +184,7 @@ export function PresenterView({
   const navModeRef = useRef<'fresh' | 'all'>('fresh')
   /** Whether an external audience window was opened (swap-displays button availability) */
   const [hasAudience, setHasAudience] = useState(false)
+  const [manualPlacement, setManualPlacement] = useState(false)
 
   // ── Timer (pausable/resettable) and clock ──────────────────────────────────
   const [elapsed, setElapsed] = useState(0)
@@ -288,7 +289,10 @@ export function PresenterView({
       if (!disposed) setHasAudience(audience)
     })
     void window.slidesApi.presenterStart().then((r) => {
-      if (!disposed) setHasAudience(r.audience)
+      if (!disposed) {
+        setHasAudience(r.audience)
+        setManualPlacement(Boolean(r.manualPlacement))
+      }
     })
     return () => {
       disposed = true
@@ -826,10 +830,20 @@ export function PresenterView({
         <button
           className="pv-top-btn"
           disabled={!hasAudience}
-          onClick={() => void window.slidesApi.presenterSwap()}
-          data-tip={hasAudience ? t('panePresenterSwapTip') : t('panePresenterNoSecond')}
+          onClick={() =>
+            void (manualPlacement
+              ? window.slidesApi.toggleAudienceFullscreen()
+              : window.slidesApi.presenterSwap())
+          }
+          data-tip={
+            !hasAudience
+              ? t('panePresenterNoSecond')
+              : manualPlacement
+                ? 'F11'
+                : t('panePresenterSwapTip')
+          }
         >
-          ⇄ {t('panePresenterSwap')}
+          {manualPlacement ? `⛶ ${t('paneAudienceFullscreen')}` : `⇄ ${t('panePresenterSwap')}`}
         </button>
         {onUseSlideShow && (
           <button className="pv-top-btn" onClick={useShow} data-tip={t('panePresenterUseShowTip')}>
@@ -837,7 +851,9 @@ export function PresenterView({
           </button>
         )}
         <div className="pv-top-spacer" />
-        {!hasAudience && <span className="pv-top-hint">{t('panePresenterSingleHint')}</span>}
+        {!hasAudience && !manualPlacement && (
+          <span className="pv-top-hint">{t('panePresenterSingleHint')}</span>
+        )}
       </div>
       <div className="pv-body">
         <div className="pv-left">

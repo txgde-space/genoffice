@@ -273,6 +273,7 @@ export const ms = {
 
   panePresenterEndShow: 'Tamatkan Persembahan',
   panePresenterEndTip: 'Tamatkan persembahan (Esc)',
+  paneAudienceFullscreen: 'Skrin Penuh Penonton',
   panePresenterSwap: 'Tukar Paparan',
   panePresenterSwapTip: 'Tukar paparan yang menunjukkan Pandangan Penyampai dan persembahan slaid',
   panePresenterNoSecond: 'Paparan kedua tidak dikesan',

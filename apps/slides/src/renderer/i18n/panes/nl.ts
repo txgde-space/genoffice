@@ -274,6 +274,7 @@ export const nl = {
 
   panePresenterEndShow: 'Voorstelling beëindigen',
   panePresenterEndTip: 'Voorstelling beëindigen (Esc)',
+  paneAudienceFullscreen: 'Publieksweergave op volledig scherm',
   panePresenterSwap: 'Schermen wisselen',
   panePresenterSwapTip: 'De schermen met de presentatorweergave en de diavoorstelling wisselen',
   panePresenterNoSecond: 'Geen tweede scherm gedetecteerd',

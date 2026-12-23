@@ -1,3 +1,4 @@
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UpdateUiState } from '../src/shared/update-api'
 
@@ -26,10 +27,17 @@ class FakeWebContents {
   }
 }
 
+const resized = vi.fn()
+let latestSender: FakeWebContents
 class FakeBrowserWindow {
+  getContentSize() {
+    return [400, 430]
+  }
+  setContentSize = resized
   webContents = new FakeWebContents()
   visible = false
   constructor(options: Record<string, unknown>) {
+    latestSender = this.webContents
     winOptions.push(options)
   }
   isDestroyed(): boolean {
@@ -105,6 +113,7 @@ const actions = () => ({
 const parent = new FakeBrowserWindow() as unknown as Electron.BrowserWindow
 
 beforeEach(() => {
+  vi.mocked(isNativeWayland).mockReturnValue(false)
   vi.resetModules()
   handlers.clear()
   sent.length = 0
@@ -267,4 +276,26 @@ describe('update window — settings-facing surface', () => {
     mod.showUpdateWindow(parent, s, actions())
     expect(mod.currentUpdateUiState()).toBe(s)
   })
+})
+
+vi.mock('@genoffice/electron-utils/wayland', () => ({ isNativeWayland: vi.fn(() => false) }))
+
+it('fits an opaque Wayland child only from its own renderer and stays unpositioned on reopen', async () => {
+  vi.mocked(isNativeWayland).mockReturnValue(true)
+  const mod = await loadModule()
+  mod.showUpdateWindow(parent, state('available'), actions())
+  expect(winOptions[0]?.parent).toBe(parent)
+  expect(winOptions[0]?.x).toBeUndefined()
+  expect(winOptions[0]?.transparent).toBeFalsy()
+  const fit = handlers.get('update:fit')!
+  fit({ sender: parent.webContents }, 350)
+  fit({ sender: latestSender }, NaN)
+  fit({ sender: latestSender }, 430)
+  expect(resized).not.toHaveBeenCalled()
+  fit({ sender: latestSender }, 332.3)
+  expect(resized).toHaveBeenLastCalledWith(400, 333)
+  fit({ sender: latestSender }, 9999)
+  expect(resized).toHaveBeenLastCalledWith(400, 640)
+  handlers.get('update:open-for-update')!()
+  expect(positioned).not.toHaveBeenCalled()
 })

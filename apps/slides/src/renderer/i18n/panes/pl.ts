@@ -272,6 +272,7 @@ export const pl = {
 
   panePresenterEndShow: 'Zakończ pokaz',
   panePresenterEndTip: 'Zakończ pokaz (Esc)',
+  paneAudienceFullscreen: 'Pełny ekran dla publiczności',
   panePresenterSwap: 'Zamień ekrany',
   panePresenterSwapTip: 'Zamień ekrany wyświetlające widok prezentera i pokaz slajdów',
   panePresenterNoSecond: 'Nie wykryto drugiego ekranu',

@@ -269,6 +269,7 @@ export const zh = {
 
   panePresenterEndShow: '结束放映',
   panePresenterEndTip: '结束放映（Esc）',
+  paneAudienceFullscreen: '观众窗口全屏',
   panePresenterSwap: '交换显示器',
   panePresenterSwapTip: '交换演示者视图与放映所在的显示器',
   panePresenterNoSecond: '未检测到第二台显示器',

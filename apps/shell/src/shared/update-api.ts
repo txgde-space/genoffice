@@ -4,6 +4,7 @@
 
 export const UPDATE_CHANNELS = {
   getState: 'update:get-state',
+  fit: 'update:fit',
   download: 'update:download',
   install: 'update:install',
   later: 'update:later',
@@ -55,6 +56,7 @@ export interface UpdateSettingsApi {
 }
 
 export interface UpdateWindowApi {
+  fitCard?: (height: number) => void
   getState(): Promise<UpdateUiState | null>
   download(): void
   install(): void

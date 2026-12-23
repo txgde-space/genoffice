@@ -1,3 +1,4 @@
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { WHITEBOARD_NAME } from '../../../whiteboard/src/shared/name'
 import { execSync } from 'node:child_process'
 import {
@@ -468,6 +469,7 @@ import {
   detachedSetTitleFor,
   detachedWindowForWebContents,
   detachedTabsOf,
+  returnableWindows,
   detachedWindowsOf,
   holdDocking,
   dockBandFor,
@@ -1009,6 +1011,7 @@ const tMain = createI18n({
     menuFile: '文件',
     menuSectionNew: '新建',
     menuOpenInNewWindow: '在新窗口中打开',
+    menuReturnToTabs: '移回标签栏',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: '未命名表格',
@@ -1147,6 +1150,7 @@ const tMain = createI18n({
     menuUiZoomOut: 'Interface Zoom Out',
     menuUiZoomReset: 'Reset Interface Zoom',
     menuOpenInNewWindow: 'Open in New Window',
+    menuReturnToTabs: 'Move Back to Tab Bar',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Untitled Spreadsheet',
@@ -1287,6 +1291,7 @@ const tMain = createI18n({
     menuFile: 'Tệp',
     menuSectionNew: 'Mới',
     menuOpenInNewWindow: 'Mở trong cửa sổ mới',
+    menuReturnToTabs: 'Đưa về thanh thẻ',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Bảng tính chưa có tiêu đề',
@@ -1435,6 +1440,7 @@ const tMain = createI18n({
     menuUiZoomOut: 'Arayüzü Uzaklaştır',
     menuUiZoomReset: 'Arayüz Yakınlaştırmasını Sıfırla',
     menuOpenInNewWindow: 'Yeni Pencerede Aç',
+    menuReturnToTabs: 'Sekme Çubuğuna Geri Taşı',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Adsız Elektronik Tablo',
@@ -1578,6 +1584,7 @@ const tMain = createI18n({
     menuUiZoomOut: 'Felület kicsinyítése',
     menuUiZoomReset: 'Felületi nagyítás visszaállítása',
     menuOpenInNewWindow: 'Megnyitás új ablakban',
+    menuReturnToTabs: 'Visszahelyezés a lapsávra',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Névtelen táblázat',
@@ -1718,6 +1725,7 @@ const tMain = createI18n({
     menuFile: 'ファイル',
     menuSectionNew: '新規作成',
     menuOpenInNewWindow: '新しいウィンドウで開く',
+    menuReturnToTabs: 'タブバーに戻す',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: '無題のスプレッドシート',
@@ -1862,6 +1870,7 @@ const tMain = createI18n({
     menuFile: '파일',
     menuSectionNew: '새로 만들기',
     menuOpenInNewWindow: '새 창에서 열기',
+    menuReturnToTabs: '탭 표시줄로 되돌리기',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: '제목 없는 스프레드시트',
@@ -2005,6 +2014,7 @@ const tMain = createI18n({
     menuFile: 'Fichier',
     menuSectionNew: 'Nouveau',
     menuOpenInNewWindow: 'Ouvrir dans une nouvelle fenêtre',
+    menuReturnToTabs: 'Replacer dans la barre d’onglets',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Feuille de calcul sans titre',
@@ -2150,6 +2160,7 @@ const tMain = createI18n({
     menuFile: 'Datei',
     menuSectionNew: 'Neu',
     menuOpenInNewWindow: 'In neuem Fenster öffnen',
+    menuReturnToTabs: 'Zurück in die Tableiste',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Unbenannte Tabelle',
@@ -2296,6 +2307,7 @@ const tMain = createI18n({
     menuFile: 'Archivo',
     menuSectionNew: 'Nuevo',
     menuOpenInNewWindow: 'Abrir en una ventana nueva',
+    menuReturnToTabs: 'Devolver a la barra de pestañas',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Hoja de cálculo sin título',
@@ -2441,6 +2453,7 @@ const tMain = createI18n({
     menuFile: 'ไฟล์',
     menuSectionNew: 'สร้างใหม่',
     menuOpenInNewWindow: 'เปิดในหน้าต่างใหม่',
+    menuReturnToTabs: 'ย้ายกลับไปยังแถบแท็บ',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'สเปรดชีตไม่มีชื่อ',
@@ -2582,6 +2595,7 @@ const tMain = createI18n({
     menuFile: 'File',
     menuSectionNew: 'Baru',
     menuOpenInNewWindow: 'Buka di Jendela Baru',
+    menuReturnToTabs: 'Pindahkan Kembali ke Bilah Tab',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Spreadsheet tanpa judul',
@@ -2727,6 +2741,7 @@ const tMain = createI18n({
     menuFile: 'Файл',
     menuSectionNew: 'Создать',
     menuOpenInNewWindow: 'Открыть в новом окне',
+    menuReturnToTabs: 'Вернуть на панель вкладок',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Таблица без названия',
@@ -2872,6 +2887,7 @@ const tMain = createI18n({
     menuFile: 'ملف',
     menuSectionNew: 'جديد',
     menuOpenInNewWindow: 'فتح في نافذة جديدة',
+    menuReturnToTabs: 'إعادة إلى شريط علامات التبويب',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'جدول بيانات بلا عنوان',
@@ -3013,6 +3029,7 @@ const tMain = createI18n({
     menuFile: 'Arquivo',
     menuSectionNew: 'Novo',
     menuOpenInNewWindow: 'Abrir em nova janela',
+    menuReturnToTabs: 'Voltar à barra de abas',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Planilha sem título',
@@ -3158,6 +3175,7 @@ const tMain = createI18n({
     menuFile: 'File',
     menuSectionNew: 'Nuovo',
     menuOpenInNewWindow: 'Apri in una nuova finestra',
+    menuReturnToTabs: 'Riporta nella barra delle schede',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Foglio di calcolo senza titolo',
@@ -3303,6 +3321,7 @@ const tMain = createI18n({
     menuFile: 'Plik',
     menuSectionNew: 'Nowy',
     menuOpenInNewWindow: 'Otwórz w nowym oknie',
+    menuReturnToTabs: 'Przenieś z powrotem na pasek kart',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Arkusz bez tytułu',
@@ -3448,6 +3467,7 @@ const tMain = createI18n({
     menuFile: 'Soubor',
     menuSectionNew: 'Nový',
     menuOpenInNewWindow: 'Otevřít v novém okně',
+    menuReturnToTabs: 'Vrátit na panel karet',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Sešit bez názvu',
@@ -3591,6 +3611,7 @@ const tMain = createI18n({
     menuFile: 'Bestand',
     menuSectionNew: 'Nieuw',
     menuOpenInNewWindow: 'Openen in nieuw venster',
+    menuReturnToTabs: 'Terug naar de tabbladbalk',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Naamloze spreadsheet',
@@ -3736,6 +3757,7 @@ const tMain = createI18n({
     menuFile: 'Fail',
     menuSectionNew: 'Baharu',
     menuOpenInNewWindow: 'Buka dalam Tetingkap Baharu',
+    menuReturnToTabs: 'Pindahkan Kembali ke Bar Tab',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'Hamparan tanpa tajuk',
@@ -3880,6 +3902,7 @@ const tMain = createI18n({
     menuFile: 'קובץ',
     menuSectionNew: 'חדש',
     menuOpenInNewWindow: 'פתח בחלון חדש',
+    menuReturnToTabs: 'החזרה לסרגל הכרטיסיות',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'גיליון אלקטרוני ללא שם',
@@ -4021,6 +4044,7 @@ const tMain = createI18n({
     menuFile: 'फ़ाइल',
     menuSectionNew: 'नया',
     menuOpenInNewWindow: 'नई विंडो में खोलें',
+    menuReturnToTabs: 'टैब बार में वापस ले जाएँ',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: 'शीर्षकहीन स्प्रेडशीट',
@@ -4166,6 +4190,7 @@ const tMain = createI18n({
     menuFile: '檔案',
     menuSectionNew: '新增',
     menuOpenInNewWindow: '在新視窗中開啟',
+    menuReturnToTabs: '移回分頁列',
     menuNewDoc: 'AI Docs',
     menuNewSheet: 'AI Sheets',
     untitledSheet: '未命名試算表',
@@ -4740,6 +4765,7 @@ function createShellWindow(): void {
   // Last session's geometry, when a display can still show it (issue #2049).
   // A saved position on an unplugged monitor falls back to the default
   // placement rather than opening where it cannot be grabbed.
+  const compositorPlacement = isNativeWayland()
   const restored = readShellWindowState(
     APP_SETTINGS_PATH(),
     screen.getAllDisplays().map((display) => display.workArea),
@@ -4749,7 +4775,7 @@ function createShellWindow(): void {
     height: restored?.height ?? SHELL_WINDOW_DEFAULT_HEIGHT,
     // x/y only when a saved position survived validation; omitting them keeps
     // Electron's default placement on a first run
-    ...(restored ? { x: restored.x, y: restored.y } : {}),
+    ...(restored && !compositorPlacement ? { x: restored.x, y: restored.y } : {}),
     minWidth: SHELL_WINDOW_MIN_WIDTH,
     minHeight: SHELL_WINDOW_MIN_HEIGHT,
     title: 'GenOffice',
@@ -4774,6 +4800,7 @@ function createShellWindow(): void {
         }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
+      additionalArguments: compositorPlacement ? ['--genoffice-compositor-placement'] : [],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -6659,9 +6686,12 @@ function arrangeDocsWindows(from: WebContents): void {
   const ordered = [fromWindow, ...windows.filter((w) => w !== fromWindow)].filter((w) =>
     windows.includes(w),
   )
-  if (shellShowsDocs && shellWindow && windows.length > 1)
-    shellBoundsBeforeArrange ??= shellWindow.getBounds()
-  tileWindows(ordered, screen.getDisplayMatching(fromWindow.getBounds()).workArea, holdDocking)
+  // Arrange All still splits the tabs, but the compositor places the windows.
+  if (!isNativeWayland()) {
+    if (shellShowsDocs && shellWindow && windows.length > 1)
+      shellBoundsBeforeArrange ??= shellWindow.getBounds()
+    tileWindows(ordered, screen.getDisplayMatching(fromWindow.getBounds()).workArea, holdDocking)
+  }
   fromWindow.focus()
   if (!from.isDestroyed()) from.focus()
 }
@@ -6853,15 +6883,30 @@ function registerTabsIpc(): void {
   })
   ipcMain.handle(TABS_CHANNELS.showMenu, (_event, x: unknown, y: unknown) => {
     if (!tabManager || !shellWindow) return
-    const menu = Menu.buildFromTemplate(
-      tabManager.list().map((tab) => ({
-        label: tab.title,
-        type: 'checkbox' as const,
-        checked: tab.active,
-        icon: menuIcons()[TAB_MENU_ICON[tab.kind]],
-        click: () => tabManager?.activateTab(tab.id),
-      })),
-    )
+    const items: MenuItemConstructorOptions[] = tabManager.list().map((tab) => ({
+      label: tab.title,
+      type: 'checkbox' as const,
+      checked: tab.active,
+      icon: menuIcons()[TAB_MENU_ICON[tab.kind]],
+      click: () => tabManager?.activateTab(tab.id),
+    }))
+    if (isNativeWayland()) {
+      const windows = returnableWindows()
+      if (windows.length) {
+        items.push(
+          { type: 'separator' },
+          {
+            id: 'return-to-tabs',
+            label: tm('menuReturnToTabs'),
+            submenu: windows.map(({ title, attach }) => ({
+              label: title.replaceAll('&', '&&'),
+              click: attach,
+            })),
+          },
+        )
+      }
+    }
+    const menu = Menu.buildFromTemplate(items)
     menu.popup({
       window: shellWindow,
       ...(typeof x === 'number' && typeof y === 'number'

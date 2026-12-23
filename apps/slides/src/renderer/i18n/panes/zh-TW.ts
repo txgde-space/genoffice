@@ -270,6 +270,7 @@ export const zhTW = {
 
   panePresenterEndShow: '結束放映',
   panePresenterEndTip: '結束放映（Esc）',
+  paneAudienceFullscreen: '觀眾視窗全螢幕',
   panePresenterSwap: '交換顯示器',
   panePresenterSwapTip: '交換簡報者檢視與放映所在的顯示器',
   panePresenterNoSecond: '未偵測到第二台顯示器',

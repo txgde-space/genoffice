@@ -271,6 +271,7 @@ export const cs = {
 
   panePresenterEndShow: 'Ukončit prezentaci',
   panePresenterEndTip: 'Ukončit prezentaci (Esc)',
+  paneAudienceFullscreen: 'Celá obrazovka pro publikum',
   panePresenterSwap: 'Prohodit displeje',
   panePresenterSwapTip: 'Prohodit displeje zobrazující zobrazení přednášejícího a prezentaci',
   panePresenterNoSecond: 'Nebyl rozpoznán druhý displej',

@@ -272,6 +272,7 @@ export const es = {
 
   panePresenterEndShow: 'Finalizar presentación',
   panePresenterEndTip: 'Finalizar la presentación (Esc)',
+  paneAudienceFullscreen: 'Pantalla completa del público',
   panePresenterSwap: 'Intercambiar pantallas',
   panePresenterSwapTip:
     'Intercambiar las pantallas que muestran la vista Moderador y la presentación',

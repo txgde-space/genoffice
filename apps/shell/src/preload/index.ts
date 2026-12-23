@@ -867,6 +867,7 @@ const integrationsApi: IntegrationsApi = {
 contextBridge.exposeInMainWorld('aiOfficeIntegrations', integrationsApi)
 
 const tabsApi: TabsApi = {
+  compositorPlacement: process.argv.includes('--genoffice-compositor-placement'),
   async list() {
     const result: unknown = await ipcRenderer.invoke(TABS_CHANNELS.list)
     return Array.isArray(result) ? (result as TabSummary[]) : []

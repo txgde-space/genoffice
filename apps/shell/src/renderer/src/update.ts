@@ -80,4 +80,12 @@ later.addEventListener('click', () => api.later())
 api.onState(render)
 void api.getState().then((state) => {
   if (state) render(state)
+  const fit = api.fitCard
+  if (fit) {
+    document.body.classList.add('fit-card')
+    const card = el('card')
+    const measure = () => fit(card.getBoundingClientRect().height)
+    measure()
+    new ResizeObserver(measure).observe(card)
+  }
 })

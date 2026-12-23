@@ -4,6 +4,13 @@ import type { UpdateUiState, UpdateWindowApi } from '../shared/update-api'
 import { UPDATE_CHANNELS } from '../shared/update-api'
 
 const api: UpdateWindowApi = {
+  ...(process.argv.includes('--genoffice-fit-card')
+    ? {
+        fitCard(height: number) {
+          void ipcRenderer.invoke(UPDATE_CHANNELS.fit, height)
+        },
+      }
+    : {}),
   async getState() {
     const result: unknown = await ipcRenderer.invoke(UPDATE_CHANNELS.getState)
     return (result ?? null) as UpdateUiState | null

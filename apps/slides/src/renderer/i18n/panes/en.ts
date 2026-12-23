@@ -272,6 +272,7 @@ export const en = {
 
   panePresenterEndShow: 'End Show',
   panePresenterEndTip: 'End show (Esc)',
+  paneAudienceFullscreen: 'Audience Fullscreen',
   panePresenterSwap: 'Swap Displays',
   panePresenterSwapTip: 'Swap the displays showing Presenter View and the slide show',
   panePresenterNoSecond: 'No second display detected',

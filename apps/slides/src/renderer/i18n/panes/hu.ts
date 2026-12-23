@@ -266,6 +266,7 @@ export const hu = {
   paneTextWrap: 'Szöveg tördelése az alakzatban',
   panePresenterEndShow: 'Bemutató befejezése',
   panePresenterEndTip: 'Bemutató befejezése (Esc)',
+  paneAudienceFullscreen: 'Közönségnézet teljes képernyőn',
   panePresenterSwap: 'Kijelzők felcserélése',
   panePresenterSwapTip: 'Az előadói nézetet és a diavetítést megjelenítő kijelzők felcserélése',
   panePresenterNoSecond: 'Nem található második kijelző',

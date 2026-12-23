@@ -41,3 +41,8 @@ describe('tabKeyAction', () => {
     expect(tabKeyAction(key('Tab', { control: true, alt: true }), false)).toBeNull()
   })
 })
+
+it('leaves composing keystrokes to the input method', () => {
+  for (const code of ['F4', 'Tab'])
+    expect(tabKeyAction(key(code, { control: true, isComposing: true }), false)).toBeNull()
+})

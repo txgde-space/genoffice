@@ -271,6 +271,7 @@ export const vi = {
 
   panePresenterEndShow: 'Kết thúc trình chiếu',
   panePresenterEndTip: 'Kết thúc trình chiếu (Esc)',
+  paneAudienceFullscreen: 'Toàn màn hình cho khán giả',
   panePresenterSwap: 'Hoán đổi màn hình',
   panePresenterSwapTip: 'Hoán đổi màn hình hiển thị Chế độ xem người thuyết trình và trình chiếu',
   panePresenterNoSecond: 'Không phát hiện thấy màn hình thứ hai',

@@ -273,6 +273,7 @@ export const pt = {
 
   panePresenterEndShow: 'Finalizar Apresentação',
   panePresenterEndTip: 'Finalizar a apresentação (Esc)',
+  paneAudienceFullscreen: 'Público em tela cheia',
   panePresenterSwap: 'Trocar Telas',
   panePresenterSwapTip:
     'Trocar as telas que exibem o Modo de Exibição do Apresentador e a apresentação de slides',

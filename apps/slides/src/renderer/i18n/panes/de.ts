@@ -275,6 +275,7 @@ export const de = {
 
   panePresenterEndShow: 'Präsentation beenden',
   panePresenterEndTip: 'Präsentation beenden (Esc)',
+  paneAudienceFullscreen: 'Publikumsansicht im Vollbild',
   panePresenterSwap: 'Anzeigen tauschen',
   panePresenterSwapTip: 'Die Bildschirme für Referentenansicht und Bildschirmpräsentation tauschen',
   panePresenterNoSecond: 'Kein zweiter Bildschirm erkannt',

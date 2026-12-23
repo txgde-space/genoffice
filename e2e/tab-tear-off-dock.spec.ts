@@ -14,6 +14,7 @@ import { closeAndSaveVideo, launchShell, waitForPageWithUrl } from './helpers'
 
 interface TabsApiOnWindow {
   aiOfficeTabs: {
+    compositorPlacement?: boolean
     list(): Promise<Array<{ id: string; kind: string; title: string; active: boolean }>>
     tearOff(id: string, screenX: number, screenY: number): Promise<boolean>
     dragTornWindow(screenX: number, screenY: number): void
@@ -31,6 +32,7 @@ test.describe('tab tear-off and dock', () => {
     const launched = await launchShell({
       onboardingSeen: true,
       videoDir: 'tab-tear-off-dock',
+      settings: { uiScale: 1.25 },
       openFile: mdPath,
     })
     const { app } = launched
@@ -58,6 +60,49 @@ test.describe('tab tear-off and dock', () => {
             .map((w) => ({ title: w.getTitle(), position: w.getPosition() })),
         )
 
+      const manual = await page.evaluate(
+        () => (window as unknown as TabsApiOnWindow).aiOfficeTabs.compositorPlacement,
+      )
+      if (process.env.XDG_SESSION_TYPE === 'wayland' && process.platform === 'linux')
+        expect(manual).toBe(true)
+      if (manual) {
+        const tab = page.locator('.tab-bar .tab-item:not(.tab-home)')
+        const box = (await tab.boundingBox())!
+        const x = box.x + box.width / 2
+        const y = box.y + box.height / 2
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x, y + 100, { steps: 5 })
+        await expect(page.locator('.tab-item.drag-source')).toHaveCount(1)
+        await expect.poll(windowsNow).toHaveLength(1)
+        await page.mouse.move(x, y)
+        await page.mouse.up()
+        await expect(tab).toHaveCount(1)
+        await page.mouse.down()
+        await page.mouse.move(x, y + 100, { steps: 5 })
+        await page.mouse.up()
+        await expect(tab).toHaveCount(0)
+        await expect.poll(windowsNow).toHaveLength(2)
+
+        // Native menus are outside the DOM. Pick the real menu item in the
+        // main process and restore popup before calling its click handler.
+        await app.evaluate(({ Menu }) => {
+          const popup = Menu.prototype.popup
+          Menu.prototype.popup = function (options) {
+            Menu.prototype.popup = popup
+            const item = this.getMenuItemById('return-to-tabs')?.submenu?.items[0]
+            if (item) item.click()
+            else popup.call(this, options)
+          }
+        })
+        await page.locator('.tab-overflow-btn').click()
+        await expect(tab).toHaveCount(1)
+        await expect.poll(windowsNow).toHaveLength(1)
+        expect(
+          await mdPage.evaluate(() => (window as unknown as { __tearMarker: number }).__tearMarker),
+        ).toBe(42)
+        return
+      }
       // ── tear off: the tab leaves the strip, a window appears under the pointer
       const torn = await page.evaluate(
         (id) => (window as unknown as TabsApiOnWindow).aiOfficeTabs.tearOff(id, 640, 480),

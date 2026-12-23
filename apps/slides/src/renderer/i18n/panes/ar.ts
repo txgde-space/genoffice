@@ -271,6 +271,7 @@ export const ar = {
 
   panePresenterEndShow: 'إنهاء العرض',
   panePresenterEndTip: 'إنهاء العرض (Esc)',
+  paneAudienceFullscreen: 'عرض الجمهور بملء الشاشة',
   panePresenterSwap: 'تبديل الشاشات',
   panePresenterSwapTip: 'تبديل الشاشتين اللتين تعرضان طريقة عرض مقدم العرض وعرض الشرائح',
   panePresenterNoSecond: 'لم يتم اكتشاف شاشة ثانية',

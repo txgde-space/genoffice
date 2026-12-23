@@ -272,6 +272,7 @@ export const tr = {
 
   panePresenterEndShow: 'Gösteriyi Bitir',
   panePresenterEndTip: 'Gösteriyi bitir (Esc)',
+  paneAudienceFullscreen: 'İzleyici Tam Ekranı',
   panePresenterSwap: 'Ekranları Değiştir',
   panePresenterSwapTip: 'Sunucu Görünümü ile slayt gösterisinin bulunduğu ekranları değiştir',
   panePresenterNoSecond: 'İkinci ekran algılanmadı',

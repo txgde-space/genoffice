@@ -272,6 +272,7 @@ export const hi = {
 
   panePresenterEndShow: 'शो समाप्त करें',
   panePresenterEndTip: 'शो समाप्त करें (Esc)',
+  paneAudienceFullscreen: 'दर्शकों के लिए फ़ुल स्क्रीन',
   panePresenterSwap: 'डिस्प्ले बदलें',
   panePresenterSwapTip: 'प्रस्तुतकर्ता दृश्य और स्लाइड शो दिखाने वाले डिस्प्ले आपस में बदलें',
   panePresenterNoSecond: 'कोई दूसरा डिस्प्ले नहीं मिला',

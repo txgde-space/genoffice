@@ -98,7 +98,7 @@ body.overlay-title-bar .tab-bar-drag-spacer {
 /* a full strip scrolls instead of leaving blank space, so this band is the
    one place that always drags the window */
 .tab-bar-drag-gutter {
-  flex: 0 0 48px;
+  flex: 0 0 clamp(12px, calc(10vw - 60px), 48px);
 }
 
 /* scrollable middle section; empty space stays part of the window drag region.

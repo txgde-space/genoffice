@@ -271,6 +271,7 @@ export const ru = {
 
   panePresenterEndShow: 'Завершить показ',
   panePresenterEndTip: 'Завершить показ (Esc)',
+  paneAudienceFullscreen: 'Полный экран для зрителей',
   panePresenterSwap: 'Поменять экраны местами',
   panePresenterSwapTip: 'Поменять местами экраны режима докладчика и слайд-шоу',
   panePresenterNoSecond: 'Второй экран не обнаружен',

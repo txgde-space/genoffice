@@ -6,6 +6,7 @@
  * get-transition…) works naturally, and it sees the in-memory document
  * (including unsaved changes) without re-reading from disk.
  */
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { rendererUrl } from '@genoffice/electron-utils'
 import { BrowserWindow, ipcMain, screen } from 'electron'
 import type { WebContents } from 'electron'
@@ -41,7 +42,9 @@ function presenterHostWindow(wc: WebContents): BrowserWindow | null {
 }
 
 function hostDisplayFor(host: BrowserWindow | null): Electron.Display {
-  return host ? screen.getDisplayMatching(host.getBounds()) : screen.getPrimaryDisplay()
+  return host && !isNativeWayland()
+    ? screen.getDisplayMatching(host.getBounds())
+    : screen.getPrimaryDisplay()
 }
 
 function pickExternalDisplay(host: BrowserWindow | null): Electron.Display | undefined {
@@ -184,13 +187,22 @@ function openAudienceWindow(show: PresenterShow, external: Electron.Display): bo
   const presenterId = show.presenterWc.id
   const session = sessions.get(presenterId)
   if (!session) return false
+  const manual = isNativeWayland()
+  // Wayland cannot target a specific output. Start with a movable window so
+  // the first frame never covers the presenter on an arbitrary monitor.
   const win = new BrowserWindow({
-    ...external.bounds,
-    frame: false,
+    ...(manual
+      ? {
+          width: Math.min(960, external.workArea.width),
+          height: Math.min(540, external.workArea.height),
+          autoHideMenuBar: true,
+        }
+      : { ...external.bounds, frame: false }),
     show: false,
     backgroundColor: '#000000',
     webPreferences: {
       preload: runtime.preloadPath,
+      additionalArguments: manual ? ['--genoffice-manual-audience'] : [],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -202,8 +214,25 @@ function openAudienceWindow(show: PresenterShow, external: Electron.Display): bo
   audiencePresenter.set(win.webContents.id, presenterId)
   const audienceWcId = win.webContents.id
   viewerWcIds.add(audienceWcId)
+  if (manual) {
+    win.webContents.on('before-input-event', (event, input) => {
+      if (
+        input.type !== 'keyDown' ||
+        input.key !== 'F11' ||
+        input.isAutoRepeat ||
+        input.isComposing
+      )
+        return
+      event.preventDefault()
+      win.setFullScreen(!win.isFullScreen())
+    })
+  }
   win.once('ready-to-show', () => {
     if (win.isDestroyed()) return
+    if (manual) {
+      win.show()
+      return
+    }
     win.setBounds(external.bounds)
     // Show inactive so the audience window does not steal focus while Presenter View enters fullscreen
     win.showInactive()
@@ -246,6 +275,14 @@ function ensureScreenListeners(): void {
     for (const show of presenterShows.values()) {
       const win = show.audienceWin
       if (!win || win.isDestroyed()) continue
+      if (isNativeWayland()) {
+        // We do not know which output the user chose. Only close on single display.
+        if (remainingIds.size < 2) {
+          closeAudienceWindow(show)
+          notifyAudienceState(show)
+        }
+        continue
+      }
       const lostDisplay =
         show.audienceDisplayId === oldDisplay.id ||
         (show.audienceDisplayId != null && !remainingIds.has(show.audienceDisplayId))
@@ -263,6 +300,7 @@ function ensureScreenListeners(): void {
   })
 
   screen.on('display-metrics-changed', (_e, display, changedMetrics) => {
+    if (isNativeWayland()) return
     if (!changedMetrics.some((m) => m === 'bounds' || m === 'scaleFactor')) return
     for (const show of presenterShows.values()) {
       const win = show.audienceWin
@@ -278,13 +316,17 @@ function ensureScreenListeners(): void {
 export function registerPresenterIpc(): void {
   ipcMain.handle('slides:presenter-start', (e) => {
     ensureScreenListeners()
+    const placement = isNativeWayland() ? { manualPlacement: true } : {}
     const existing = presenterShows.get(e.sender.id)
     if (existing) {
       if (!existing.audienceWin || existing.audienceWin.isDestroyed()) {
         const external = pickExternalDisplay(presenterHostWindow(e.sender))
         if (external) openAudienceWindow(existing, external)
       }
-      return { audience: existing.audienceWin != null && !existing.audienceWin.isDestroyed() }
+      return {
+        ...placement,
+        audience: existing.audienceWin != null && !existing.audienceWin.isDestroyed(),
+      }
     }
     const show: PresenterShow = {
       presenterWc: e.sender,
@@ -296,8 +338,8 @@ export function registerPresenterIpc(): void {
     e.sender.once('destroyed', () => closePresenterShow(e.sender.id))
 
     const external = pickExternalDisplay(presenterHostWindow(e.sender))
-    if (!external || !openAudienceWindow(show, external)) return { audience: false }
-    return { audience: true }
+    if (!external || !openAudienceWindow(show, external)) return { ...placement, audience: false }
+    return { ...placement, audience: true }
   })
 
   ipcMain.on('slides:presenter-sync', (e, state: ShowSyncState) => {
@@ -313,7 +355,15 @@ export function registerPresenterIpc(): void {
     if (wc && !wc.isDestroyed()) wc.send('slides:show-ink', ev)
   })
 
+  ipcMain.handle('slides:audience-fullscreen', (e) => {
+    if (!isNativeWayland()) return
+    const id = audiencePresenter.get(e.sender.id) ?? e.sender.id
+    const win = presenterShows.get(id)?.audienceWin
+    if (win && !win.isDestroyed()) win.setFullScreen(!win.isFullScreen())
+  })
+
   ipcMain.handle('slides:presenter-swap', (e) => {
+    if (isNativeWayland()) return false
     const show = presenterShows.get(e.sender.id)
     const aWin = show?.audienceWin
     const host = presenterHostWindow(e.sender)

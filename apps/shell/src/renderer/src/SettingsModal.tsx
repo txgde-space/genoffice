@@ -7,6 +7,7 @@ import {
   Dropdown,
   aiPanelFontPx,
   clampAiCustomFontSize,
+  useImeEnterGuard,
 } from '@genoffice/ui'
 import type { AiFontSize, AiPanelPrefs, AiPanelSide } from '@genoffice/ui'
 import { getProviderAdapter, liveModelList, thinkingShapeFor } from '@genoffice/ai-provider/browser'
@@ -1886,6 +1887,7 @@ export function SettingsModal({
   const [defaultAppBusy, setDefaultAppBusy] = useState(false)
   const [defaultAppFailed, setDefaultAppFailed] = useState(false)
   const [aiPrefs, setAiPrefs] = useState<AiPanelPrefs>(DEFAULT_AI_PANEL_PREFS)
+  const authorIme = useImeEnterGuard()
   const [authorName, setAuthorName] = useState<AuthorNameSetting>({ value: '', fallback: '' })
   const [legacyImportPrompt, setLegacyImportPrompt] = useState(true)
   const [pdfDefaultZoom, setPdfDefaultZoom] = useState<PdfDefaultZoom>('width')
@@ -2416,7 +2418,10 @@ export function SettingsModal({
                     autoComplete="off"
                     onChange={(e) => setAuthorName((prev) => ({ ...prev, value: e.target.value }))}
                     onBlur={commitAuthorName}
+                    onCompositionStart={authorIme.handleCompositionStart}
+                    onCompositionEnd={authorIme.handleCompositionEnd}
                     onKeyDown={(e) => {
+                      if (authorIme.isImeConfirm(e.nativeEvent)) return
                       if (e.key === 'Enter') e.currentTarget.blur()
                     }}
                   />

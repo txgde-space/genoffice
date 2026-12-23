@@ -67,6 +67,16 @@
         border: 1px solid var(--color-border-default);
         overflow: hidden;
       }
+      /* A compositor may keep its own size. Keep all actions reachable. */
+      body.fit-card {
+        background: var(--surface);
+        justify-content: safe center;
+        overflow-y: auto;
+      }
+      .fit-card #card {
+        border-radius: 0;
+        border: none;
+      }
       #hero {
         background: var(--upd-hero);
         padding: 30px 0 24px;

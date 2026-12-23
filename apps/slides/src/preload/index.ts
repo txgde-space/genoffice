@@ -719,6 +719,8 @@ const api: SlidesApi = {
   createDocument: (request) => ipcRenderer.invoke(CREATE_DOCUMENT_CHANNEL, request),
   loadStyleTemplate: (name: string) => ipcRenderer.invoke('ai:load-style-template', name),
   presenterStart: () => ipcRenderer.invoke('slides:presenter-start'),
+  manualAudience: process.argv.includes('--genoffice-manual-audience'),
+  toggleAudienceFullscreen: () => ipcRenderer.invoke('slides:audience-fullscreen'),
   presenterSync: (state: ShowSyncState) => ipcRenderer.send('slides:presenter-sync', state),
   presenterInk: (ev: ShowInkEvent) => ipcRenderer.send('slides:presenter-ink', ev),
   presenterSwap: () => ipcRenderer.invoke('slides:presenter-swap'),

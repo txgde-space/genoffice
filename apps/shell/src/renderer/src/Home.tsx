@@ -26,7 +26,12 @@ import type {
 } from '../../shared/home-api'
 import type { IntegrationsApi } from '../../shared/integrations-api'
 import { markText } from '../../shared/text-marks'
-import { useDismissablePopover, useEscapeToClose, isCommandKey } from '@genoffice/ui'
+import {
+  useDismissablePopover,
+  useEscapeToClose,
+  isCommandKey,
+  useImeEnterGuard,
+} from '@genoffice/ui'
 import { visiblePageCount } from './counts'
 import { useI18n } from './locale'
 import type { I18n, StringKey } from './locale'
@@ -405,6 +410,7 @@ function FolderPicker({
   onCancel,
   onPick,
 }: FolderPickerProps) {
+  const nameIme = useImeEnterGuard()
   const { t } = useI18n()
   const { listings, load } = useFolderListings()
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
@@ -508,9 +514,11 @@ function FolderPicker({
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     onBlur={() => void commitCreate()}
+                    onCompositionStart={nameIme.handleCompositionStart}
+                    onCompositionEnd={nameIme.handleCompositionEnd}
                     onKeyDown={(e) => {
                       e.stopPropagation()
-                      if (e.nativeEvent.isComposing) return
+                      if (nameIme.isImeConfirm(e.nativeEvent)) return
                       if (e.key === 'Enter') void commitCreate()
                       if (e.key === 'Escape') {
                         setCreatingIn(null)
@@ -693,6 +701,7 @@ interface GroupPickerProps {
  *  vanishes when its last member leaves (via this dialog's remove action,
  *  an unstar, or a deleted file). */
 function GroupPicker({ groups, count, onCancel, onPick, onCreate, onRemove }: GroupPickerProps) {
+  const nameIme = useImeEnterGuard()
   const { t } = useI18n()
   const [name, setName] = useState('')
 
@@ -740,9 +749,11 @@ function GroupPicker({ groups, count, onCancel, onPick, onCreate, onRemove }: Gr
             placeholder={t('groupNamePlaceholder')}
             value={name}
             onChange={(e) => setName(e.target.value)}
+            onCompositionStart={nameIme.handleCompositionStart}
+            onCompositionEnd={nameIme.handleCompositionEnd}
             onKeyDown={(e) => {
               e.stopPropagation()
-              if (e.nativeEvent.isComposing) return
+              if (nameIme.isImeConfirm(e.nativeEvent)) return
               if (e.key === 'Enter') create()
             }}
           />
@@ -1493,6 +1504,7 @@ function DropToOpenOverlay(): ReactElement | null {
 // ── Main component ──────────────────────────────────────
 
 export function Home() {
+  const nameIme = useImeEnterGuard()
   const i18n = useI18n()
   const { t, lang } = i18n
   // ── Paged list state (rows loaded for the current view + filter) ──
@@ -1782,6 +1794,7 @@ export function Home() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return
       if (!isCommandKey(event) || event.altKey || event.shiftKey) return
       if (event.key !== 'f' && event.key !== 'p') return
       const input = searchInputRef.current
@@ -2462,9 +2475,11 @@ export function Home() {
           value={newFolderName}
           onChange={(e) => setNewFolderName(e.target.value)}
           onBlur={() => void commitCreateFolder()}
+          onCompositionStart={nameIme.handleCompositionStart}
+          onCompositionEnd={nameIme.handleCompositionEnd}
           onKeyDown={(e) => {
             e.stopPropagation()
-            if (e.nativeEvent.isComposing) return
+            if (nameIme.isImeConfirm(e.nativeEvent)) return
             if (e.key === 'Enter') void commitCreateFolder()
             if (e.key === 'Escape') {
               setCreating(null)
@@ -2547,9 +2562,11 @@ export function Home() {
                 setFolderRenaming({ path: entry.path, where: 'tree', value: e.target.value })
               }
               onBlur={() => void commitRenameFolder()}
+              onCompositionStart={nameIme.handleCompositionStart}
+              onCompositionEnd={nameIme.handleCompositionEnd}
               onKeyDown={(e) => {
                 e.stopPropagation()
-                if (e.nativeEvent.isComposing) return
+                if (nameIme.isImeConfirm(e.nativeEvent)) return
                 if (e.key === 'Enter') void commitRenameFolder()
                 if (e.key === 'Escape') setFolderRenaming(null)
               }}
@@ -2697,9 +2714,11 @@ export function Home() {
               onClick={(event) => event.stopPropagation()}
               onChange={(event) => setRenaming({ path: entry.path, value: event.target.value })}
               onBlur={() => commitRename(entry)}
+              onCompositionStart={nameIme.handleCompositionStart}
+              onCompositionEnd={nameIme.handleCompositionEnd}
               onKeyDown={(event) => {
                 event.stopPropagation()
-                if (event.nativeEvent.isComposing) return
+                if (nameIme.isImeConfirm(event.nativeEvent)) return
                 if (event.key === 'Enter') commitRename(entry)
                 if (event.key === 'Escape') setRenaming(null)
               }}
@@ -2896,9 +2915,11 @@ export function Home() {
                 setFolderRenaming({ path: entry.path, where: 'table', value: event.target.value })
               }
               onBlur={() => void commitRenameFolder()}
+              onCompositionStart={nameIme.handleCompositionStart}
+              onCompositionEnd={nameIme.handleCompositionEnd}
               onKeyDown={(event) => {
                 event.stopPropagation()
-                if (event.nativeEvent.isComposing) return
+                if (nameIme.isImeConfirm(event.nativeEvent)) return
                 if (event.key === 'Enter') void commitRenameFolder()
                 if (event.key === 'Escape') setFolderRenaming(null)
               }}
@@ -3069,6 +3090,8 @@ export function Home() {
           setSearchQuery(e.currentTarget.value)
         }}
         onKeyDown={(e) => {
+          if (composingRef.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229)
+            return
           if (e.key === 'Escape' && searchQuery) {
             e.stopPropagation()
             clearSearch()

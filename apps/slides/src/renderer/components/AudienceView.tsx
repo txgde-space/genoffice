@@ -357,7 +357,9 @@ export function AudienceView() {
             setLaserColor: (color) => pick({ type: 'laserColor', color }),
             eraseInk: () => pick({ type: 'eraseInk' }),
             end: () => window.slidesApi.audienceNav('exit'),
-            swapDisplays: () => pick({ type: 'swapDisplays' }),
+            ...(window.slidesApi.manualAudience
+              ? { toggleAudienceFullscreen: () => void window.slidesApi.toggleAudienceFullscreen() }
+              : { swapDisplays: () => pick({ type: 'swapDisplays' }) }),
             useSlideShow: () => pick({ type: 'useSlideShow' }),
           },
         )

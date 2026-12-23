@@ -274,6 +274,7 @@ export const fr = {
 
   panePresenterEndShow: 'Arrêter le diaporama',
   panePresenterEndTip: 'Arrêter le diaporama (Échap)',
+  paneAudienceFullscreen: 'Plein écran du public',
   panePresenterSwap: 'Permuter les écrans',
   panePresenterSwapTip: 'Permuter les écrans affichant le mode Présentateur et le diaporama',
   panePresenterNoSecond: 'Aucun deuxième écran détecté',

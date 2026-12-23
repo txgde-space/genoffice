@@ -16,6 +16,7 @@ export type TabKeyAction = 'next' | 'previous' | 'close'
 /** the parts of Electron's `Input` the decision reads */
 export interface TabKeyInput {
   readonly type: string
+  readonly isComposing?: boolean
   readonly key: string
   readonly code: string
   readonly control: boolean
@@ -25,7 +26,7 @@ export interface TabKeyInput {
 }
 
 export function tabKeyAction(input: TabKeyInput, isMac: boolean): TabKeyAction | null {
-  if (input.type !== 'keyDown' || input.alt) return null
+  if (input.type !== 'keyDown' || input.alt || input.isComposing) return null
   if (isMac) {
     if (!input.meta || input.control || !input.shift) return null
     if (input.code === 'BracketRight') return 'next'

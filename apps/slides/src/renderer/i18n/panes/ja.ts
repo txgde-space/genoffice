@@ -271,6 +271,7 @@ export const ja = {
 
   panePresenterEndShow: 'スライドショーの終了',
   panePresenterEndTip: 'スライドショーを終了（Esc）',
+  paneAudienceFullscreen: '観客用画面を全画面表示',
   panePresenterSwap: 'ディスプレイの入れ替え',
   panePresenterSwapTip: '発表者ツールとスライドショーを表示するディスプレイを入れ替え',
   panePresenterNoSecond: '2 台目のディスプレイが見つかりません',

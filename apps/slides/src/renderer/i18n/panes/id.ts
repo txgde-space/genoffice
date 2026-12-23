@@ -273,6 +273,7 @@ export const id = {
 
   panePresenterEndShow: 'Akhiri Peragaan',
   panePresenterEndTip: 'Akhiri peragaan (Esc)',
+  paneAudienceFullscreen: 'Layar Penuh Audiens',
   panePresenterSwap: 'Tukar Layar',
   panePresenterSwapTip: 'Tukar layar yang menampilkan Tampilan Penyaji dan peragaan slide',
   panePresenterNoSecond: 'Layar kedua tidak terdeteksi',

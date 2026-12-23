@@ -1,3 +1,4 @@
+import { useImeEnterGuard } from '@genoffice/ui'
 import { FileBadge } from './file-badge'
 import { VoiceTabButton } from './voice/shell-entry'
 import { useEffect, useRef, useState } from 'react'
@@ -170,6 +171,7 @@ export function renamedFileName(currentPath: string, typedName: string): string 
 }
 
 export function TabBar() {
+  const renameIme = useImeEnterGuard()
   const { t } = useI18n()
   const [tabs, setTabs] = useState<TabSummary[]>([])
   const stripRef = useRef<HTMLDivElement>(null)
@@ -235,6 +237,7 @@ export function TabBar() {
     target: number
     started: boolean
     /** tear-off requested, main has not answered yet */
+    detachOnDrop: boolean
     tearing: boolean
     /** the tab is a window now; moves steer it, release lets it go */
     torn: boolean
@@ -246,6 +249,7 @@ export function TabBar() {
     from: number
     target: number
     width: number
+    detaching?: boolean
   } | null>(null)
   // a detached window is being dragged over the strip: insertion indicator x
   // (strip-relative) — the main process asks, this strip answers with the slot
@@ -278,6 +282,10 @@ export function TabBar() {
       return
     }
     setDragVisual(null)
+    if (drag.detachOnDrop) {
+      if (commit) void window.aiOfficeTabs.detach(drag.id)
+      return
+    }
     if (commit && drag.target !== drag.from) {
       // optimistic local reorder so clearing the transforms causes no flash;
       // the main-process broadcast arrives with the identical order
@@ -331,11 +339,11 @@ export function TabBar() {
       const rects = tabRects()
       const index = insertionIndexForX(rects, preview.x)
       window.aiOfficeTabs.reportDockIndex(index)
-      const stripLeft = strip.getBoundingClientRect().left - strip.scrollLeft
+      const stripLeft = strip.getBoundingClientRect().left
       const slot = rects[index]
       const last = rects[rects.length - 1]
       const edge = slot ? slot.left : last ? last.left + last.width : preview.x
-      setDockX(Math.round(edge - stripLeft))
+      setDockX(Math.round((edge - stripLeft) / (strip.currentCSSZoom || 1) + strip.scrollLeft))
     })
   }, [])
 
@@ -366,7 +374,28 @@ export function TabBar() {
       drag.started = true
     }
     // far enough above or below the strip: tear the tab off into its own window
-    if (isBeyondBand(event.clientY, drag.stripTop, drag.stripBottom, TEAR_OFF_SLACK)) {
+    const zoom = event.currentTarget.currentCSSZoom || 1
+    const outside = isBeyondBand(
+      event.clientY,
+      drag.stripTop,
+      drag.stripBottom,
+      TEAR_OFF_SLACK * zoom,
+    )
+    // Wayland has no global coordinates. Keep the pointer capture local
+    // through release so moving back or losing capture cancels the detach.
+    drag.detachOnDrop = Boolean(window.aiOfficeTabs.compositorPlacement && outside)
+    if (drag.detachOnDrop) {
+      setDragVisual({
+        id: drag.id,
+        dx: 0,
+        from: drag.from,
+        target: drag.from,
+        width: 0,
+        detaching: true,
+      })
+      return
+    }
+    if (outside) {
       drag.tearing = true
       const { screenX, screenY, pointerId } = event
       void window.aiOfficeTabs.tearOff(drag.id, screenX, screenY).then((ok) => {
@@ -410,10 +439,11 @@ export function TabBar() {
     drag.target = target
     setDragVisual({
       id: drag.id,
-      dx,
+      // Geometry is measured in viewport pixels, transforms in local CSS pixels.
+      dx: dx / zoom,
       from: drag.from,
       target,
-      width: drag.widths[drag.from],
+      width: drag.widths[drag.from] / zoom,
     })
   }
 
@@ -505,7 +535,9 @@ export function TabBar() {
           let dragStyle: CSSProperties | undefined
           if (dragVisual) {
             if (dragVisual.id === tab.id) {
-              dragStyle = { transform: `translateX(${dragVisual.dx}px)` }
+              dragStyle = dragVisual.detaching
+                ? { opacity: 0.55, cursor: 'grabbing' }
+                : { transform: `translateX(${dragVisual.dx}px)` }
             } else if (dragVisual.target <= index && index < dragVisual.from) {
               dragStyle = { transform: `translateX(${dragVisual.width}px)` }
             } else if (dragVisual.from < index && index <= dragVisual.target) {
@@ -581,6 +613,7 @@ export function TabBar() {
                   stripBottom: band.bottom,
                   target: index,
                   started: false,
+                  detachOnDrop: false,
                   tearing: false,
                   torn: false,
                 }
@@ -601,9 +634,11 @@ export function TabBar() {
                   onDoubleClick={(event) => event.stopPropagation()}
                   onPointerDown={(event) => event.stopPropagation()}
                   onChange={(event) => setRenaming({ id: tab.id, value: event.target.value })}
+                  onCompositionStart={renameIme.handleCompositionStart}
+                  onCompositionEnd={renameIme.handleCompositionEnd}
                   onKeyDown={(event) => {
                     // Enter that confirms an IME candidate is not a commit (Home's rename does the same)
-                    if (event.nativeEvent.isComposing) return
+                    if (renameIme.isImeConfirm(event.nativeEvent)) return
                     if (event.key === 'Enter') commitRename()
                     else if (event.key === 'Escape') {
                       renamingRef.current = null

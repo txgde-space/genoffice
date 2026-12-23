@@ -1,3 +1,4 @@
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { basename } from 'node:path'
 import { BrowserWindow, screen } from 'electron'
 import type { Rectangle, WebContents, WebContentsView } from 'electron'
@@ -422,6 +423,13 @@ function releaseDetached(rec: DetachedRecord): DetachedTab {
   return { view, kind, title, filePath }
 }
 
+/** Resolve again at click time: a menu can outlive the detached window. */
+export function returnableWindows(): { title: string; attach: () => void }[] {
+  return [...detached.values()]
+    .filter((rec) => !rec.released && !rec.window.isDestroyed() && torn?.rec !== rec)
+    .map((rec) => ({ title: rec.window.getTitle(), attach: () => dockDetachedWindow(rec) }))
+}
+
 function dockDetachedWindow(rec: DetachedRecord): void {
   const host = dockHost
   if (!host || rec.released || rec.window.isDestroyed()) return
@@ -492,7 +500,9 @@ export function createDetachedEditorWindow(options: {
    */
   tearOffAt?: { x: number; y: number }
 }): BrowserWindow {
-  const { view, kind, title, filePath, applyMenuFor, tearOffAt } = options
+  const { view, kind, title, filePath, applyMenuFor } = options
+  const compositorPlacement = isNativeWayland()
+  const tearOffAt = compositorPlacement ? undefined : options.tearOffAt
   const size = DEFAULT_SIZE[kind] ?? { width: 1360, height: 900 }
   const origin = tearOffAt ? tearOffOrigin(tearOffAt, size) : {}
   const win = new BrowserWindow({
@@ -584,10 +594,11 @@ export function createDetachedEditorWindow(options: {
   // Dragging the window by its title bar over the shell's tab strip docks the
   // document back. A torn-off window is steered by the shell's held pointer
   // instead, and that path decides about docking itself.
-  win.on('move', () => {
-    if (torn?.rec === rec) return
-    trackDockHover(rec)
-  })
+  if (!compositorPlacement) {
+    win.on('move', () => {
+      if (torn?.rec !== rec) trackDockHover(rec)
+    })
+  }
   // Windows reports the end of a native drag as `moved`: commit right away
   // instead of waiting out the dwell. (macOS fires `moved` on every step, so
   // it is no release signal there.)

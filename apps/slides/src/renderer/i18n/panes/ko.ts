@@ -271,6 +271,7 @@ export const ko = {
 
   panePresenterEndShow: '쇼 마침',
   panePresenterEndTip: '쇼 마침(Esc)',
+  paneAudienceFullscreen: '청중 화면 전체 화면',
   panePresenterSwap: '디스플레이 바꾸기',
   panePresenterSwapTip: '발표자 보기와 슬라이드 쇼가 표시되는 디스플레이를 서로 바꿉니다',
   panePresenterNoSecond: '두 번째 디스플레이가 감지되지 않았습니다',

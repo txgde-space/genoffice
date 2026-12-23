@@ -270,6 +270,7 @@ export const he = {
 
   panePresenterEndShow: 'סיים הצגה',
   panePresenterEndTip: 'סיים את ההצגה (Esc)',
+  paneAudienceFullscreen: 'מסך מלא לקהל',
   panePresenterSwap: 'החלף צגים',
   panePresenterSwapTip: 'החלף בין הצגים שמציגים את תצוגת המציג ואת הצגת השקופיות',
   panePresenterNoSecond: 'לא זוהה צג שני',

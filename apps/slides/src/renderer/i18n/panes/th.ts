@@ -271,6 +271,7 @@ export const th = {
 
   panePresenterEndShow: 'จบการนำเสนอ',
   panePresenterEndTip: 'จบการนำเสนอ (Esc)',
+  paneAudienceFullscreen: 'เต็มหน้าจอผู้ชม',
   panePresenterSwap: 'สลับจอแสดงผล',
   panePresenterSwapTip: 'สลับจอที่แสดงมุมมองผู้นำเสนอกับจอที่แสดงการนำเสนอสไลด์',
   panePresenterNoSecond: 'ไม่พบจอแสดงผลที่สอง',

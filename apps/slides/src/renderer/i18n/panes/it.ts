@@ -274,6 +274,7 @@ export const it = {
 
   panePresenterEndShow: 'Fine presentazione',
   panePresenterEndTip: 'Termina la presentazione (Esc)',
+  paneAudienceFullscreen: 'Pubblico a schermo intero',
   panePresenterSwap: 'Scambia schermi',
   panePresenterSwapTip:
     'Scambia gli schermi che mostrano la visualizzazione Relatore e la presentazione',

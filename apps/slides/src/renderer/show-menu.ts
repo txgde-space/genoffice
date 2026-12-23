@@ -51,6 +51,7 @@ export interface ShowMenuActions {
   end: () => void
   /** the audience window of Presenter View only */
   swapDisplays?: () => void
+  toggleAudienceFullscreen?: () => void
   useSlideShow?: () => void
   /** the full-screen show only; absent in a show that cannot hand over (rehearsal, recording) */
   usePresenterView?: () => void
@@ -169,7 +170,9 @@ export function buildShowMenu(
     },
     ...(s.presenterView
       ? [
-          { label: t('panePresenterSwap'), onClick: () => a.swapDisplays?.() },
+          a.toggleAudienceFullscreen
+            ? { label: t('paneAudienceFullscreen'), onClick: a.toggleAudienceFullscreen }
+            : { label: t('panePresenterSwap'), onClick: () => a.swapDisplays?.() },
           {
             label: t('panePresenterUseShow'),
             disabled: !s.presenterView.useSlideShow,

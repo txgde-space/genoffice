@@ -1,3 +1,4 @@
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { join } from 'node:path'
 import { BrowserWindow, ipcMain } from 'electron'
 import type { UpdateUiState } from '../shared/update-api'
@@ -67,7 +68,7 @@ function parentWindow(): BrowserWindow | null {
 /** re-surface the card where it belongs: the shell window may have moved since it was last shown */
 function showCentered(win: BrowserWindow): void {
   const shell = parentWindow()
-  if (shell) {
+  if (shell && !isNativeWayland()) {
     const { x, y } = cardPositionOver(shell.getBounds())
     win.setPosition(x, y)
   }
@@ -148,6 +149,14 @@ registerSettingsIpc()
 function registerIpc(): void {
   if (ipcRegistered) return
   ipcRegistered = true
+  ipcMain.handle(UPDATE_CHANNELS.fit, (event, height: unknown) => {
+    const win = updateWin
+    if (!win || win.isDestroyed() || event.sender !== win.webContents || !isNativeWayland()) return
+    if (typeof height !== 'number' || !Number.isFinite(height) || height <= 0) return
+    // Renderer CSS pixels are already DIPs. The compositor applies output scaling.
+    const target = Math.max(240, Math.min(640, Math.ceil(height)))
+    if (win.getContentSize()[1] !== target) win.setContentSize(CARD.width, target)
+  })
   ipcMain.handle(UPDATE_CHANNELS.download, () => actions?.onDownload())
   ipcMain.handle(UPDATE_CHANNELS.install, () => actions?.onInstall())
   ipcMain.handle(UPDATE_CHANNELS.later, () => actions?.onLater())
@@ -196,12 +205,14 @@ export function showUpdateWindow(
     return
   }
 
+  const wayland = isNativeWayland()
   const win = new BrowserWindow({
     ...CARD,
-    ...(parent && !parent.isDestroyed() ? { parent, ...cardPositionOver(parent.getBounds()) } : {}),
+    ...(parent && !parent.isDestroyed()
+      ? { parent, ...(wayland ? {} : cardPositionOver(parent.getBounds())) }
+      : {}),
     frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
+    ...(wayland ? {} : { transparent: true, backgroundColor: '#00000000' }),
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -210,6 +221,7 @@ export function showUpdateWindow(
     title: state.strings.title,
     webPreferences: {
       preload: join(__dirname, '../preload/update.js'),
+      additionalArguments: wayland ? ['--genoffice-fit-card'] : [],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

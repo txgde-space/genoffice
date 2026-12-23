@@ -1,3 +1,4 @@
+import { isNativeWayland } from '@genoffice/electron-utils/wayland'
 import { createHash, randomUUID } from 'node:crypto'
 import { handOffBytes } from './byte-handoff'
 import {
@@ -10368,7 +10369,8 @@ export function registerDocsIpc(): void {
     const from = BrowserWindow.fromWebContents(event.sender)
     if (!from) return
     const others = BrowserWindow.getAllWindows().filter((w) => w !== from && w.isVisible())
-    tileWindows([from, ...others], screen.getDisplayMatching(from.getBounds()).workArea)
+    if (!isNativeWayland())
+      tileWindows([from, ...others], screen.getDisplayMatching(from.getBounds()).workArea)
     from.focus()
   })
 

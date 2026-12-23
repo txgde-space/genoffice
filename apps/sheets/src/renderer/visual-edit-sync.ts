@@ -53,7 +53,7 @@ export interface VisualSyncContext {
     }
   }
   setMessage: (message: string) => void
-  refreshLazyVisuals: (state: LazyWorkbookState) => void
+  refreshLazyVisuals: (state: LazyWorkbookState, chartKeys?: Iterable<string>) => void
   refreshDemoVisuals: () => void
 }
 
@@ -192,13 +192,13 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
           chart: visual.chart,
         })),
       )
-  let changed = false
+  const changed = new Set<string>()
   for (const { editKey, visualId, chart } of charts) {
     const seriesEdits: NonNullable<ChartEditData['series']>[number][] = []
     // A cache-less file vector (no strCache/numCache) reads back as [] —
     // there is nothing to refresh, and "refreshing" it would bake grid
     // values into the XML. The renderer hydrates such charts from the grid
-    // instead; a reinstall below re-runs that hydration with the new values,
+    // instead; a chart notification re-runs that hydration with the new values,
     // and pending formulas park the bounds so it runs again after the engine.
     let staleHydration = false
     for (const [index, series] of chart.series.entries()) {
@@ -241,10 +241,10 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
       if (entry.values !== undefined || entry.categories !== undefined) seriesEdits.push(entry)
     }
     if (seriesEdits.length === 0) {
-      if (staleHydration) changed = true
+      if (staleHydration) changed.add(editKey)
       continue
     }
-    changed = true
+    changed.add(editKey)
     const edit: ChartEditData = { series: seriesEdits }
     if (!state) {
       const before = ctx.adapterRef.current.findVisual(visualId)
@@ -268,8 +268,8 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
       }
     }
   }
-  if (!changed) return
-  if (state) ctx.refreshLazyVisuals(state)
+  if (!changed.size) return
+  if (state) ctx.refreshLazyVisuals(state, changed)
   else ctx.refreshDemoVisuals()
 }
 
@@ -355,13 +355,13 @@ export function applyChartEdit(ctx: VisualSyncContext, editKey: string, edit: Ch
       undo: () => {
         if (before === undefined) state.editJournal.chartEdits.delete(editKey)
         else state.editJournal.chartEdits.set(editKey, before)
-        ctx.refreshLazyVisuals(state)
+        ctx.refreshLazyVisuals(state, [editKey])
         queueChartRefResync(ctx, state, editKey)
       },
       redo: () => {
         if (after === undefined) state.editJournal.chartEdits.delete(editKey)
         else state.editJournal.chartEdits.set(editKey, after)
-        ctx.refreshLazyVisuals(state)
+        ctx.refreshLazyVisuals(state, [editKey])
         queueChartRefResync(ctx, state, editKey)
       },
     })
@@ -384,19 +384,19 @@ export function applyChartEdit(ctx: VisualSyncContext, editKey: string, edit: Ch
       undo: () => {
         const at = state.editJournal.visualAdds.findIndex((candidate) => candidate.id === editKey)
         if (at >= 0) state.editJournal.visualAdds[at] = before
-        ctx.refreshLazyVisuals(state)
+        ctx.refreshLazyVisuals(state, [editKey])
         queueChartRefResync(ctx, state, editKey)
       },
       redo: () => {
         const at = state.editJournal.visualAdds.findIndex((candidate) => candidate.id === editKey)
         if (at >= 0) state.editJournal.visualAdds[at] = after
-        ctx.refreshLazyVisuals(state)
+        ctx.refreshLazyVisuals(state, [editKey])
         queueChartRefResync(ctx, state, editKey)
       },
     })
   }
   ctx.setMessage(t('appChartEditRecorded'))
-  ctx.refreshLazyVisuals(state)
+  ctx.refreshLazyVisuals(state, [editKey])
 }
 
 /** The chartVectorRef implementation. */

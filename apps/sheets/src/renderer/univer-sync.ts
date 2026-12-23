@@ -8747,6 +8747,7 @@ export function queueVisualInstall(
       addedVisuals.length > 0 || fileVisuals !== state.file.visuals
         ? { ...state.file, visuals: [...fileVisuals, ...addedVisuals] }
         : state.file
+    state.chartSignals = new Map()
     visualDisposablesRef.current = installWorkbookVisuals(
       runtime,
       file,
@@ -8754,6 +8755,7 @@ export function queueVisualInstall(
       chartEditRef
         ? {
             edits: state.editJournal.chartEdits,
+            signals: state.chartSignals,
             onEdit: (chartPath, edit) => chartEditRef.current(chartPath, edit),
             ...(chartVectorRef
               ? { readVector: (chartPath, range) => chartVectorRef.current(chartPath, range) }

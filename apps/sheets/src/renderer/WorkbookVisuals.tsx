@@ -12,6 +12,7 @@ import { BooleanNumber } from '@univerjs/core'
 import { SheetCanvasFloatDomManagerService } from '@univerjs/sheets-drawing-ui'
 import { Dropdown, shapePreviewPath, useDismissablePopover } from '@genoffice/ui'
 
+import { ChartSignal } from './chart-updates'
 import { formatNumberForDisplay } from './numfmt-fix'
 import { numberTextToLocal } from './number-separators'
 
@@ -91,6 +92,7 @@ export interface ChartVectorRead {
 /// id for charts that only exist in memory (session adds, demo workbook);
 /// the app-side handler routes on the key's shape.
 export interface ChartEditing {
+  readonly signals?: Map<string, ChartSignal>
   readonly edits: ReadonlyMap<string, ChartEditData>
   readonly onEdit: (editKey: string, edit: ChartEditData) => void
   /// Reads a single-row/column range so series data-range edits can bake
@@ -271,6 +273,10 @@ export function installWorkbookVisuals(
     const worksheet = workbook.getSheetBySheetId(visual.sheetId)
     if (!worksheet) continue
     const componentKey = `xlsx-${file.sessionId}-${visual.id}`
+    if (visual.kind === 'chart' && editing?.signals) {
+      const key = visual.chartPath ?? visual.id
+      if (!editing.signals.has(key)) editing.signals.set(key, new ChartSignal())
+    }
     const editable =
       isEditableShape(visual) ||
       isEditableAddedImage(visual) ||
@@ -2013,8 +2019,10 @@ function isSelectedPoint(
   return false
 }
 
+const staticChart = new ChartSignal()
+
 function ChartVisual({
-  chart: sourceChart,
+  chart: initialChart,
   visualId,
   chartPath,
   chartEditing,
@@ -2044,6 +2052,9 @@ function ChartVisual({
   // In-memory charts (session adds, demo) bake edits into the visual itself,
   // so only file charts carry a pending overlay.
   const editKey = chartPath ?? visualId
+  const signal = chartEditing?.signals?.get(editKey) ?? staticChart
+  const update = useSyncExternalStore(signal.subscribe, signal.read, signal.read)
+  const sourceChart = update?.chart ?? initialChart
   const pendingEdit = chartPath ? chartEditing?.edits.get(chartPath) : undefined
   // Files written without numCache (openpyxl, pandas) have series refs but no
   // cached points; hydrate those series from the referenced cells. Categories
@@ -2123,7 +2134,7 @@ function ChartVisual({
           }
         }
         if (!retry) {
-          if (!cancelled && entries.size > 0) setHydration(entries)
+          if (!cancelled) setHydration(entries.size > 0 ? entries : null)
           return
         }
         await new Promise((resolve) => setTimeout(resolve, 900))
@@ -2132,7 +2143,7 @@ function ChartVisual({
     return () => {
       cancelled = true
     }
-  }, [needsHydration, readVector, editKey, sourceChart])
+  }, [needsHydration, readVector, editKey, sourceChart, update])
   const hydratedSource = hydration
     ? {
         ...sourceChart,

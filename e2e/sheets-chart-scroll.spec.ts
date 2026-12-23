@@ -31,7 +31,15 @@ async function chartWorkbook(): Promise<Buffer> {
       chart: {
         chartType: 'bar',
         title: 'Comparison',
-        series: [{ name: 'Results', categories: ['First group', 'Second group'], values: [5, 7] }],
+        dataLabels: 'value',
+        series: [
+          {
+            name: 'Results',
+            categories: ['First group', 'Second group'],
+            values: i === 0 ? [1, 2] : [5, 7],
+            ...(i === 0 ? { valuesRef: 'Data!$A$1:$A$2' } : {}),
+          },
+        ],
       },
     }
   })
@@ -83,6 +91,9 @@ test('wheel scrolling moves existing charts without remounting their SVG text', 
               registerComponent(key: string, ...args: unknown[]): unknown
               getActiveWorkbook(): {
                 getSheets(): unknown[]
+                getActiveSheet(): {
+                  getRange(address: string): { setValue(value: number): unknown }
+                }
                 setActiveSheet(sheet: unknown): void
               }
             }
@@ -98,6 +109,9 @@ test('wheel scrolling moves existing charts without remounting their SVG text', 
       const book = api.getActiveWorkbook()
       return {
         keys,
+        edit: (value: number) => {
+          book.getActiveSheet().getRange('A1').setValue(value)
+        },
         activate: (index: number) => book.setActiveSheet(book.getSheets()[index]),
       }
     })
@@ -115,6 +129,17 @@ test('wheel scrolling moves existing charts without remounting their SVG text', 
     }
     expect((await layout()).y).toBeCloseTo(before.y, 1)
 
+    // A change to one series must update the existing SVG, without replacing
+    // the other drawings or losing the new value on the next tab switch.
+    await monitor.evaluate(({ edit }) => {
+      edit(17)
+      edit(23)
+    })
+    await expect(charts.first().locator('.data-label').filter({ hasText: /^23$/ })).toHaveCount(1)
+    await page.waitForTimeout(200)
+    expect(await monitor.evaluate(({ keys }) => keys.length)).toBe(0)
+    for (const node of originals) expect(await node.evaluate((el) => el.isConnected)).toBe(true)
+
     // Background preloading can re-activate the already visible sheet.
     await monitor.evaluate(({ activate }) => activate(0))
     await page.waitForTimeout(320)
@@ -124,6 +149,7 @@ test('wheel scrolling moves existing charts without remounting their SVG text', 
     await monitor.evaluate(({ activate }) => activate(0))
     await expect(charts).toHaveCount(18)
     await expect.poll(async () => (await layout()).unit).toMatch(/^(?!1px$).+px$/)
+    await expect(charts.first().locator('.data-label').filter({ hasText: /^23$/ })).toHaveCount(1)
   } finally {
     await closeAndSaveVideo(launched, 'sheets-chart-scroll')
     await rm(dir, { recursive: true, force: true })

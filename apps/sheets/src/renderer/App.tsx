@@ -6404,11 +6404,25 @@ export function App({
   }, [])
   /// Re-renders the floating visuals after a journal mutation (edits and
   /// their undo/redo closures share it).
-  function refreshLazyVisuals(state: LazyWorkbookState): void {
+  function refreshLazyVisuals(state: LazyWorkbookState, chartKeys?: Iterable<string>): void {
     const runtime = univerRef.current
     if (!runtime || lazyWorkbookRef.current !== state) return
     setPendingEdits(journalSize(state.editJournal))
     setVisualEditTick((tick) => tick + 1)
+    if (chartKeys && state.chartSignals) {
+      // Other sheets read the journal when they become active. File charts
+      // read their edits directly; newly inserted charts replace their data.
+      for (const key of chartKeys) {
+        const signal = state.chartSignals.get(key)
+        if (!signal) continue
+        signal.publish(
+          key.startsWith('xl/')
+            ? undefined
+            : state.editJournal.visualAdds.find((item) => item.id === key)?.chart,
+        )
+      }
+      return
+    }
     queueVisualInstall(
       runtime,
       lazyWorkbookRef,

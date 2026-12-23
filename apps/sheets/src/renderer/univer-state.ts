@@ -15,6 +15,7 @@ import type {
   WorkbookPivotDefinition,
 } from '../shared/desktop-api'
 import type { createUniver } from './create-univer'
+import type { ChartSignal } from './chart-updates'
 import type { EditJournal } from './edit-journal'
 import type { SharedFormulaLookup } from './shared-formula-index'
 import type { SheetOutlineState } from './outline-model'
@@ -60,6 +61,7 @@ export interface LazyWorkbookState {
   file: WorkbookFile
   /// Sheet owning the currently mounted floating drawings.
   installedVisualSheetId?: string
+  chartSignals?: Map<string, ChartSignal>
   readonly generation: number
   readonly loadedRanges: Map<string, IRange>
   /// Sheets duplicated this session from a streaming source: Univer's copy

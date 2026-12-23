@@ -601,6 +601,8 @@ interface ElementBase {
  * layer scales it to the element frame.
  */
 export interface CustomGeometry {
+  /** a:rect in shape-relative coordinates, independent of the path's own viewport. */
+  textRect?: { l: number; t: number; r: number; b: number }
   /** Main fill+stroke path */
   path?: string
   /** stroke="0" subpath: fill only (e.g. the pie sector of arc shapes) */

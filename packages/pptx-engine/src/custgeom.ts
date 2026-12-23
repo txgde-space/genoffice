@@ -199,6 +199,7 @@ export function parseCustGeom(
 
   const gds: Array<{ name: string; fmla: string }> = []
   const paths: RawPath[] = []
+  let rect: Record<string, string> | undefined
   let inGuides = false
   let cur: RawPath | null = null
   let pending: { c: RawCmd['c']; need: number; pts: Array<[string, string]> } | null = null
@@ -231,6 +232,9 @@ export function parseCustGeom(
         if (a.name && a.fmla) gds.push({ name: a.name, fmla: a.fmla })
         break
       }
+      case 'a:rect':
+        rect = tagAttrs(tag)
+        break
       case 'a:path': {
         const a = tagAttrs(tag)
         cur = {
@@ -313,6 +317,21 @@ export function parseCustGeom(
   })
 
   const out: CustomGeometry = {}
+  if (rect && shapeW > 0 && shapeH > 0) {
+    // A bad guide must not turn into a zero edge and collapse the text area.
+    const edge = (key: string): number => {
+      const token = rect?.[key]?.trim()
+      return token && (Number.isFinite(Number(token)) || Object.hasOwn(env, token))
+        ? resolve(token)
+        : NaN
+    }
+    const l = edge('l') / shapeW
+    const t = edge('t') / shapeH
+    const r = edge('r') / shapeW
+    const b = edge('b') / shapeH
+    if ([l, t, r, b].every(Number.isFinite) && r > l && b > t && (l || t || r !== 1 || b !== 1))
+      out.textRect = { l, t, r, b }
+  }
   if (buckets.path.length) out.path = buckets.path.join(' ')
   if (buckets.fillPath.length) out.fillPath = buckets.fillPath.join(' ')
   if (buckets.strokePath.length) out.strokePath = buckets.strokePath.join(' ')

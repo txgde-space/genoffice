@@ -311,3 +311,30 @@ describe('parseSlide attaches picture custGeom and scene3d', () => {
     expect(grpEl.children[0].customGeometry?.path).toBe('M 0 1 L 0.5 0 L 1 1 Z')
   })
 })
+
+describe('custom shape text rectangle', () => {
+  const read = (edges: string) =>
+    parseCustGeom(
+      `<a:custGeom><a:gdLst><a:gd name="x1" fmla="*/ w 3 4"/></a:gdLst>
+       <a:rect ${edges}/><a:pathLst><a:path w="10" h="10">
+       <a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="10" y="10"/></a:lnTo>
+       </a:path></a:pathLst></a:custGeom>`,
+      400,
+      200,
+    )
+  it('evaluates guide and numeric edges in shape space, independent of path dimensions', () => {
+    expect(read('l="wd4" t="20" r="x1" b="b"')?.textRect).toEqual({
+      l: 0.25,
+      t: 0.1,
+      r: 0.75,
+      b: 1,
+    })
+  })
+  it('ignores unknown and inverted edges without losing the path', () => {
+    for (const l of ['missing', 'r', '500']) {
+      const shape = read(`l="${l}" t="t" r="x1" b="b"`)
+      expect(shape?.path).toBeTruthy()
+      expect(shape?.textRect).toBeUndefined()
+    }
+  })
+})

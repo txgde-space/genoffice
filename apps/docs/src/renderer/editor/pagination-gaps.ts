@@ -743,8 +743,7 @@ export type PageGapSpec = {
    *  canvas instead of pullUp (px; the head's lift less), while pullUp stays
    *  what the page readers convert screen positions with */
   turnPull?: number
-  /** slice boundary (gapless flow px) this gap opens: part of the widget key,
-   *  so a reused widget never keeps a stale boundary */
+  /** Slice boundary in gapless flow px, used by inline and table anchors. */
   boundaryY?: number
   /** index of the page this gap opens (gap ledger, applyGapLedger) */
   page?: number
@@ -768,9 +767,28 @@ export type PageGapSpec = {
 /** Everything baked into a gap's DOM: a gap under the same key can be reused as is */
 function gapContentKey(gap: PageGapSpec): string {
   const m = gap.metrics
-  // boundaryY in the key: a reused widget must not keep a stale boundary
-  // (cols too: a table-structure edit must rebuild the spanning cell)
-  const mKey = `${m.marginTop},${m.marginBottom},${m.bodyMarginBottom ?? -1},${m.marginLeft},${m.marginRight},${Math.round(gap.pullUp ?? 0)},${gap.turnPull === undefined ? '' : Math.round(gap.turnPull)},${Math.round(gap.boundaryY ?? -1)},${gap.cols ?? 0},${Math.round(m.pageLeft ?? -1)}`
+  // A block gap is positioned by its mapped paragraph. Inserting text on
+  // an earlier page shifts every absolute Y, but those coordinates are not
+  // painted into the widget. Keep the same DOM when its content, margins
+  // and paper geometry stand; the fresh PageCut ledger owns the new Y.
+  const boundary = 'el' in gap ? '' : Math.round(gap.boundaryY ?? -1)
+  const mKey = [
+    m.marginTop,
+    m.marginBottom,
+    m.bodyMarginBottom,
+    m.bodyHeight,
+    m.bodyPad,
+    m.marginLeft,
+    m.marginRight,
+    m.sectionMarginLeft,
+    m.sectionMarginRight,
+    gap.pullUp,
+    gap.turnPull,
+    boundary,
+    gap.cols,
+    m.pageLeft,
+    m.pageWidth,
+  ].join(',')
   return `${mKey}${gap.notesKey ? `-${gap.notesKey}` : ''}${gap.hfKey ? `-${gap.hfKey}` : ''}`
 }
 

@@ -129,3 +129,20 @@ describe('page gaps across edits next to them', () => {
     expect(pageDomGaps(editor)).toBe(1)
   })
 })
+
+it('reuses a mapped block gap after an edit above it but refreshes changed paper geometry', () => {
+  const editor = createEditor([para('one'), para('two')])
+  const view = editor.view
+  const lead = view.dom.children[1] as HTMLElement
+  const metrics = { ...m, pageWidth: 600, pageLeft: 10 }
+  setPageGaps(view, [{ el: lead, metrics, boundaryY: 100 }])
+  const gap = view.dom.querySelector('.page-gap')
+  expect(gap).not.toBeNull()
+  view.dispatch(view.state.tr.split(2))
+  setPageGaps(view, [{ el: lead, metrics, boundaryY: 124 }])
+  expect(view.dom.querySelector('.page-gap')).toBe(gap)
+  setPageGaps(view, [{ el: lead, metrics: { ...metrics, pageWidth: 720 }, boundaryY: 124 }])
+  expect(
+    view.dom.querySelector<HTMLElement>('.page-gap')?.style.getPropertyValue('--gap-page-w'),
+  ).toBe('720px')
+})

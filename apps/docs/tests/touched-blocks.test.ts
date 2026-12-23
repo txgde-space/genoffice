@@ -6,6 +6,7 @@ import {
   appendsAtEnd,
   deletedAnything,
   touchesNode,
+  touchedRanges,
   touchedText,
   touchedTopLevelBlocks,
 } from '../src/renderer/editor/touched-blocks'
@@ -40,6 +41,33 @@ const blockOffset = (doc: ReturnType<Schema['node']>, index: number): number => 
 const stateOf = (texts: string[]) => EditorState.create({ doc: makeDoc(texts) })
 
 describe('touchedTopLevelBlocks', () => {
+  it('shares lookups without sharing mutable results and refreshes after another step', () => {
+    const state = stateOf(['one', 'two', 'three', 'four'])
+    const tr = state.tr.insertText('B', 6)
+    touchedTopLevelBlocks(tr)!.clear()
+    touchedRanges(tr)![0][0] = 0
+    expect([...touchedTopLevelBlocks(tr)!]).toEqual([5])
+    expect(touchedText(tr)).toBe('B')
+    tr.insertText('A', 1)
+    expect([...touchedTopLevelBlocks(tr)!]).toEqual([0, 6])
+    expect(touchedText(tr)).toBe('BA')
+  })
+
+  it('keeps interior deletions but skips an empty range between blocks', () => {
+    const state = stateOf(['one', 'two', 'three', 'four'])
+    expect([...touchedTopLevelBlocks(state.tr.delete(6, 7))!]).toEqual([5])
+    expect([...touchedTopLevelBlocks(state.tr.delete(5, 10))!]).toEqual([])
+    expect(touchedTopLevelBlocks(stateOf(['one']).tr.insertText('X', 2))).toBeNull()
+  })
+
+  it('sweeps nested mark ranges and disjoint changes in document order', () => {
+    const state = stateOf(['one', 'two', 'three', 'four', 'five', 'six'])
+    const tr = state.tr.insertText('X', 24)
+    tr.addMark(1, 9, schema.mark('strong'))
+    tr.setNodeAttribute(5, 'align', 'right')
+    expect([...touchedTopLevelBlocks(tr)!]).toEqual([0, 5, 23])
+  })
+
   it('touches only the edited block for a single text insertion', () => {
     const state = stateOf(['first', 'second', 'third'])
     const tr = state.tr.insertText('X', 2)

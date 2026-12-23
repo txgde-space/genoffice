@@ -1,24 +1,28 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { Transaction } from '@tiptap/pm/state'
-import { ReplaceAroundStep, ReplaceStep } from '@tiptap/pm/transform'
+import { ReplaceAroundStep, ReplaceStep, StepMap } from '@tiptap/pm/transform'
 import type { DecorationSet } from '@tiptap/pm/view'
 
 /**
  * Ranges a transaction touched, as [from, to] in its final document; null
  * when a step is of a kind this cannot place, so the caller must rescan.
  */
-export function touchedRanges(tr: Transaction): Array<[number, number]> | null {
+function collectRanges(tr: Transaction): Array<[number, number]> | null {
   const maps = tr.mapping.maps
   const ranges: Array<[number, number]> = []
+  // Mark-only transactions have no positions to carry through later steps.
+  const fixed = maps.every((map) => map === StepMap.empty)
   let unknown = false
   tr.steps.forEach((step, i) => {
     // positions after step i, carried through the later steps into the final doc
     const push = (start: number, end: number) => {
       let from = start
       let to = end
-      for (let j = i + 1; j < maps.length; j++) {
-        from = maps[j].map(from, -1)
-        to = maps[j].map(to, 1)
+      if (!fixed) {
+        for (let j = i + 1; j < maps.length; j++) {
+          from = maps[j].map(from, -1)
+          to = maps[j].map(to, 1)
+        }
       }
       ranges.push([from, to])
     }
@@ -37,20 +41,66 @@ export function touchedRanges(tr: Transaction): Array<[number, number]> | null {
   return unknown ? null : ranges
 }
 
+// Decoration, spelling and IME plugins inspect the same transaction. A
+// transaction can still grow while it is being built, so cache one version.
+interface EditSnapshot {
+  doc: ProseMirrorNode
+  steps: number
+  ranges: Array<[number, number]> | null
+  blocks?: Set<number> | null
+}
+const edits = new WeakMap<Transaction, EditSnapshot>()
+
+function snapshot(tr: Transaction): EditSnapshot {
+  const cached = edits.get(tr)
+  if (cached && cached.doc === tr.doc && cached.steps === tr.steps.length) return cached
+  const next = { doc: tr.doc, steps: tr.steps.length, ranges: collectRanges(tr) }
+  edits.set(tr, next)
+  return next
+}
+
+export function touchedRanges(tr: Transaction): Array<[number, number]> | null {
+  return snapshot(tr).ranges?.map<[number, number]>(([from, to]) => [from, to]) ?? null
+}
+
 /**
  * Top-level blocks a transaction touched, as offsets in its final document;
  * null when a step replaces so much that recomputing everything is cheaper.
  */
 export function touchedTopLevelBlocks(tr: Transaction): Set<number> | null {
-  const ranges = touchedRanges(tr)
+  const edit = snapshot(tr)
+  if (edit.blocks === undefined) edit.blocks = collectBlocks(edit)
+  return edit.blocks && new Set(edit.blocks)
+}
+
+function collectBlocks({ doc, ranges }: EditSnapshot): Set<number> | null {
   if (!ranges) return null
-  const { doc } = tr
   const touched = new Set<number>()
-  doc.forEach((node, offset) => {
-    const end = offset + node.nodeSize
-    if (ranges.some(([from, to]) => offset < to && end > from)) touched.add(offset)
-  })
-  return touched.size * 2 > doc.childCount ? null : touched
+  if (!ranges.length) return touched
+  // Typing in one paragraph (including a table cell) needs only its ancestor.
+  if (ranges.length === 1) {
+    const [from, to] = ranges[0]
+    const pos = doc.resolve(from)
+    if (pos.depth && to <= pos.after(1)) {
+      return doc.childCount < 2 ? null : new Set([pos.before(1)])
+    }
+  }
+  // Keep the original order for touchedText. Sweep the sorted copy once,
+  // preserving strict overlap even for deletions at a block boundary.
+  const sorted = ranges.slice().sort((a, b) => a[0] - b[0])
+  let i = 0
+  let offset = 0
+  for (let j = 0; j < doc.childCount; j++) {
+    while (i < sorted.length && sorted[i][1] <= offset) i++
+    if (i === sorted.length) break
+    const end = offset + doc.child(j).nodeSize
+    if (sorted[i][0] < end) {
+      touched.add(offset)
+      if (touched.size * 2 > doc.childCount) return null
+    }
+    offset = end
+  }
+  return touched
 }
 
 /** whether any range the transaction touched intersects a node matching the
@@ -60,7 +110,7 @@ export function touchesNode(
   tr: Transaction,
   predicate: (node: ProseMirrorNode) => boolean,
 ): boolean {
-  const ranges = touchedRanges(tr)
+  const { ranges } = snapshot(tr)
   if (!ranges) return true
   for (const range of ranges) {
     const from = Math.min(range[0], range[1])
@@ -81,7 +131,7 @@ export function touchesNode(
 /** the text a transaction inserted or replaced, in its final document; null
     when a step is of a kind this cannot place */
 export function touchedText(tr: Transaction): string | null {
-  const ranges = touchedRanges(tr)
+  const { ranges } = snapshot(tr)
   if (!ranges) return null
   let out = ''
   for (const range of ranges) {

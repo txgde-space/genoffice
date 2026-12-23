@@ -8702,6 +8702,7 @@ export function queueVisualInstall(
   chartEditRef?: { current: (chartPath: string, edit: ChartEditData) => void },
   chartVectorRef?: { current: (chartPath: string, range: string) => Promise<ChartVectorRead> },
   shapeEditRef?: { current: (visualId: string, changes: ShapeEditChanges) => void },
+  delayMs = 100,
 ): void {
   const state = lazyWorkbookRef.current
   if (!state) return
@@ -8767,7 +8768,7 @@ export function queueVisualInstall(
         : undefined,
     )
     state.installedVisualSheetId = sheetId
-  }, 100)
+  }, delayMs)
 }
 
 /// Sparklines install separately from the floating visuals: dragging a

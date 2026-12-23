@@ -2854,6 +2854,17 @@ export function App({
         // them on scroll. Reinstalling them here resets measured SVG text to
         // its default size for a frame and makes bar labels and gutters jump.
         // Sparklines still need fresh values as lazy cells come into view.
+        const state = lazyWorkbookRef.current
+        if (!state) return
+        const sheetId = worksheet.getSheetId()
+        const meta = state.file.sheets.find((sheet) => sheet.id === sheetId)
+        if (
+          !(state.deferredSparklines?.get(sheetId) ?? meta?.sparklines)?.length &&
+          !meta?.cellImages?.length &&
+          !state.editJournal.sparklineAdds.some((item) => item.sheetId === sheetId) &&
+          !state.editJournal.cellImageAdds.some((item) => item.sheetId === sheetId && !item.cleared)
+        )
+          return
         let visible: ReturnType<typeof worksheet.getVisibleRange>
         try {
           visible = worksheet.getVisibleRange()
@@ -2938,6 +2949,9 @@ export function App({
             chartEditRef,
             chartVectorRef,
             shapeEditRef,
+            // Give the new sheet a frame to attach; a missing canvas still
+            // uses the normal install retry interval.
+            32,
           )
         }
         queueSparklineInstall(runtime, lazyWorkbookRef, sparklineDisposablesRef, sparklineTimerRef)

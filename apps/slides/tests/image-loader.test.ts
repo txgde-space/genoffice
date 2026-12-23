@@ -203,3 +203,27 @@ it('sets anonymous CORS before assigning slide media sources only', () => {
     ['data:image/png;base64,AA==', null],
   ])
 })
+
+describe('editor image history', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('pins visible images, trims old decodes and loads them again on return', () => {
+    FakeImage.instances = []
+    vi.stubGlobal(
+      'Image',
+      class extends FakeImage {
+        naturalWidth = 4096
+        naturalHeight = 4096
+      },
+    )
+    const evict = vi.fn()
+    const loader = createImageLoader(vi.fn())
+    loader.loadWindow(new Set(['a', 'b', 'c']), evict)
+    for (const url of ['a', 'b', 'c']) img(url).onload!()
+    expect(evict).not.toHaveBeenCalled()
+    loader.loadWindow(new Set(['b']), evict)
+    expect(evict).toHaveBeenCalledWith(['a'])
+    loader.loadWindow(new Set(['c', 'a']), evict)
+    expect(FakeImage.instances.map((i) => i.src)).toEqual(['a', 'b', 'c', 'a'])
+    loader.dispose()
+  })
+})

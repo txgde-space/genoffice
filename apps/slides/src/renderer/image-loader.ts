@@ -82,12 +82,35 @@ export function createImageLoader(apply: ApplyImages, batchSize = 16, delayMs = 
   let timer: ReturnType<typeof setTimeout> | null = null
   let disposed = false
 
+  // Only the editor supplies a working set. Keep the current viewport pinned
+  // and a bounded, least-recently-used history for reverse scrolling.
+  let working: Set<string> | undefined
+  let evict: ((urls: string[]) => void) | undefined
+  const trim = () => {
+    if (!working || !evict) return
+    const stale: string[] = []
+    let bytes = 0
+    let count = 0
+    for (const url of [...loaded.keys()].reverse()) {
+      if (working.has(url)) continue
+      const img = loaded.get(url)!
+      bytes += img.naturalWidth * img.naturalHeight * 4
+      if (++count <= 64 && bytes <= 64 * 1024 * 1024) continue
+      loaded.delete(url)
+      buf.delete(url)
+      stale.push(url)
+    }
+    if (stale.length) evict(stale)
+  }
+
   const flush = () => {
     if (timer) {
       clearTimeout(timer)
       timer = null
     }
     if (disposed || buf.size === 0) return
+    trim()
+    if (!buf.size) return
     const entries = [...buf]
     buf.clear()
     apply(entries)
@@ -98,12 +121,27 @@ export function createImageLoader(apply: ApplyImages, batchSize = 16, delayMs = 
     pending(): number {
       return loading.size
     },
+    loadWindow(urls: Set<string>, onEvict: (urls: string[]) => void) {
+      working = urls
+      evict = onEvict
+      for (const url of urls) {
+        const image = loaded.get(url)
+        if (image) {
+          loaded.delete(url)
+          loaded.set(url, image)
+        }
+      }
+      trim()
+      this.load(urls)
+    },
     load(urls: Iterable<string>) {
       for (const u of urls) {
         if (loaded.has(u) || loading.has(u) || failed.has(u)) continue
         loading.add(u)
         const img = new Image()
         const done = (ok: boolean) => {
+          img.onload = img.onerror = null
+          if (disposed) return
           loading.delete(u)
           if (ok) {
             loaded.set(u, img)
@@ -126,9 +164,14 @@ export function createImageLoader(apply: ApplyImages, batchSize = 16, delayMs = 
         }
       }
     },
-    // Only guards setState after unmount; in-flight loads keep filling `loaded`
+
     dispose() {
       disposed = true
+      evict = undefined
+      working = undefined
+      loaded.clear()
+      loading.clear()
+      buf.clear()
       if (timer) clearTimeout(timer)
     },
   }

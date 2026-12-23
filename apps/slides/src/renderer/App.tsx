@@ -914,6 +914,8 @@ export function App() {
     () => normalizeSelection(slideSelRaw, current, slides.length),
     [slideSelRaw, current, slides.length],
   )
+  // Rail and sorter check membership for every page on each drag update.
+  const selectedSlideSet = useMemo(() => new Set(selectedSlides), [selectedSlides])
   useEffect(() => {
     // Compare by content: with no deck the normalizer yields a fresh [0] every render
     const same =
@@ -3036,7 +3038,7 @@ export function App() {
   /** Right-click inside the selection keeps it; elsewhere it selects the clicked slide alone */
   const openThumbMenu = (i: number, e: React.MouseEvent) => {
     e.preventDefault()
-    if (!selectedSlides.includes(i)) selectThumb(i)
+    if (!selectedSlideSet.has(i)) selectThumb(i)
     else {
       setSelectedIds([])
       setEditing(null)
@@ -3047,14 +3049,14 @@ export function App() {
 
   /** Grabbing a selected thumbnail drags the whole selection */
   const dragBlock = (grabbed: number) =>
-    selectedSlides.includes(grabbed) ? selectedSlides : [grabbed]
+    selectedSlideSet.has(grabbed) ? selectedSlides : [grabbed]
 
   /** Drag props shared by the thumbnail list / sorter view; horizontal = sorter grid (front/back half decided by X) */
   const thumbDragProps = (i: number, horizontal = false) => ({
     draggable: true,
     onDragStart: (e: React.DragEvent) => {
       e.dataTransfer.effectAllowed = 'move'
-      if (!selectedSlides.includes(i)) selectThumb(i)
+      if (!selectedSlideSet.has(i)) selectThumb(i)
       setDragThumb(i)
     },
     onDragOver: (e: React.DragEvent) => {
@@ -3091,7 +3093,9 @@ export function App() {
   /** Drag visual state classes: source page dragging; drop point k draws a line on page k's top edge, the end drop point on the last page's bottom edge */
   const thumbDragCls = (i: number) => {
     const mark = dropPos ?? gapPos
-    const dragging = dragThumb != null && dragBlock(dragThumb).includes(i)
+    const dragging =
+      dragThumb != null &&
+      (dragThumb === i || (selectedSlideSet.has(dragThumb) && selectedSlideSet.has(i)))
     return `${dragging ? ' dragging' : ''}${
       mark === i ? ' drop-before' : mark === i + 1 && i === slides.length - 1 ? ' drop-after' : ''
     }`
@@ -4657,6 +4661,12 @@ export function App() {
         : slides,
     [slides, inkHidden],
   )
+  // Outline extraction walks every text run. Selection and image updates
+  // leave the render tree intact, so only rebuild when the deck changes.
+  const outlines = useMemo(
+    () => (viewMode === 'outline' ? slides.map(outlineOf) : []),
+    [viewMode, slides],
+  )
   const shownSlide = shownSlides[current]
   const draftAt = pageDraft ? (pageDraft.at ?? slides.length) : -1
   const draftOnCanvas =
@@ -5362,8 +5372,8 @@ export function App() {
                     key={i}
                     data-index={i}
                     role="option"
-                    aria-selected={selectedSlides.includes(i)}
-                    className={`sorter-item ${i === current ? 'active' : selectedSlides.includes(i) ? 'selected' : ''} ${s.hidden ? 'thumb-hidden' : ''}${thumbDragCls(i)}`}
+                    aria-selected={selectedSlideSet.has(i)}
+                    className={`sorter-item ${i === current ? 'active' : selectedSlideSet.has(i) ? 'selected' : ''} ${s.hidden ? 'thumb-hidden' : ''}${thumbDragCls(i)}`}
                     data-tip={s.hidden ? t('appSorterHiddenTitle') : t('appSorterItemTitle')}
                     {...thumbDragProps(i, true)}
                     onClick={(e) => selectThumb(i, e)}
@@ -5393,8 +5403,7 @@ export function App() {
               <>
                 {viewMode === 'outline' ? (
                   <div className="outline-pane" role="listbox" tabIndex={0}>
-                    {slides.map((s, i) => {
-                      const o = outlineOf(s)
+                    {outlines.map((o, i) => {
                       return (
                         <div
                           key={i}
@@ -5438,8 +5447,8 @@ export function App() {
                               key={i}
                               data-index={i}
                               role="option"
-                              aria-selected={selectedSlides.includes(i)}
-                              className={`thumb ${i === current && !(draftIsNewPage && draftOnCanvas) ? 'active' : selectedSlides.includes(i) ? 'selected' : ''} ${s.hidden ? 'thumb-hidden' : ''}${thumbDragCls(i)}`}
+                              aria-selected={selectedSlideSet.has(i)}
+                              className={`thumb ${i === current && !(draftIsNewPage && draftOnCanvas) ? 'active' : selectedSlideSet.has(i) ? 'selected' : ''} ${s.hidden ? 'thumb-hidden' : ''}${thumbDragCls(i)}`}
                               data-tip={s.hidden ? t('appThumbHiddenTitle') : undefined}
                               {...thumbDragProps(i)}
                               onClick={(e) => selectThumb(i, e)}

@@ -45,6 +45,7 @@ export default defineConfig({
       '@genoffice/electron-utils/safe-remote-url': local(
         '../../packages/electron-utils/src/safe-remote-url.ts',
       ),
+      '@genoffice/electron-utils/wayland': local('../../packages/electron-utils/src/wayland.ts'),
       '@genoffice/electron-utils': local('../../packages/electron-utils/src/index.ts'),
       '@genoffice/ai-provider/codex-app-server': local(
         '../../packages/ai-provider/src/codex-app-server.ts',

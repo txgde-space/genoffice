@@ -3203,13 +3203,17 @@ export function App() {
         })
       })
     }
-    imageLoaderRef.current.loadWindow(urls, (stale) => {
-      setImages((prev) => {
-        const next = new Map(prev)
-        for (const url of stale) next.delete(url)
-        return next
-      })
-    })
+    imageLoaderRef.current.loadWindow(
+      urls,
+      (stale) => {
+        setImages((prev) => {
+          const next = new Map(prev)
+          for (const url of stale) next.delete(url)
+          return next
+        })
+      },
+      fullDeck,
+    )
   }, [slides, current, thumbPages, fullDeck])
   // Dispose on unmount and clear the ref so a remount (e.g. React Strict Mode's
   // dev double-mount) lazily recreates a fresh loader instead of reusing a disposed one.

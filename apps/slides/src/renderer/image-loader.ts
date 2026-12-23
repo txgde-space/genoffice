@@ -74,6 +74,10 @@ async function rasterizeMetafile(url: string): Promise<string | null> {
   return metafileToDataUrl(bytes, mime, { maxSidePx: MAX_METAFILE_RASTER_PX })
 }
 
+// Scrolling can change the requested window faster than image decoding.
+// Limit editor work in flight, including EMF/WMF fetches and rasterization.
+export const EDITOR_IMAGE_CONCURRENCY = 8
+
 export function createImageLoader(apply: ApplyImages, batchSize = 16, delayMs = 100) {
   const loaded = new Map<string, HTMLImageElement>()
   const loading = new Set<string>()
@@ -116,12 +120,53 @@ export function createImageLoader(apply: ApplyImages, batchSize = 16, delayMs = 
     apply(entries)
   }
 
+  const queued = new Set<string>()
+  const needed = (url: string) => !loaded.has(url) && !loading.has(url) && !failed.has(url)
+  function pump() {
+    for (const url of queued) {
+      if (loading.size >= EDITOR_IMAGE_CONCURRENCY) break
+      queued.delete(url)
+      start(url)
+    }
+  }
+
+  function start(u: string) {
+    loading.add(u)
+    const img = new Image()
+    const done = (ok: boolean) => {
+      img.onload = img.onerror = null
+      if (disposed) return
+      loading.delete(u)
+      if (ok) {
+        loaded.set(u, img)
+        buf.set(u, img)
+      } else failed.add(u)
+      pump()
+      if (buf.size >= batchSize || loading.size === 0) flush()
+      else if (!timer && buf.size > 0) timer = setTimeout(flush, delayMs)
+    }
+    img.onload = () => done(true)
+    img.onerror = () => done(false)
+    if (METAFILE_RE.test(u) || LAZY_METAFILE_RE.test(u)) {
+      void rasterizeMetafile(u)
+        .then((png) => {
+          if (disposed) return
+          if (png) img.src = png
+          else done(false)
+        })
+        .catch(() => done(false))
+    } else {
+      setImageSource(img, u)
+    }
+  }
+
   return {
-    /** urls still decoding — 0 means every image the deck asked for has settled */
+    /** urls queued or decoding — 0 means every image the deck asked for has settled */
     pending(): number {
-      return loading.size
+      return loading.size + queued.size
     },
-    loadWindow(urls: Set<string>, onEvict: (urls: string[]) => void) {
+    loadWindow(urls: Set<string>, onEvict: (urls: string[]) => void, eager = false) {
+      if (disposed) return
       working = urls
       evict = onEvict
       for (const url of urls) {
@@ -132,36 +177,21 @@ export function createImageLoader(apply: ApplyImages, batchSize = 16, delayMs = 
         }
       }
       trim()
-      this.load(urls)
+      // Replace only work that has not started. The new window puts the
+      // active slide first, and shared in-flight images finish normally.
+      queued.clear()
+      if (eager) {
+        this.load(urls)
+      } else {
+        for (const u of urls) if (needed(u)) queued.add(u)
+        pump()
+      }
     },
     load(urls: Iterable<string>) {
+      if (disposed) return
       for (const u of urls) {
-        if (loaded.has(u) || loading.has(u) || failed.has(u)) continue
-        loading.add(u)
-        const img = new Image()
-        const done = (ok: boolean) => {
-          img.onload = img.onerror = null
-          if (disposed) return
-          loading.delete(u)
-          if (ok) {
-            loaded.set(u, img)
-            if (!disposed) buf.set(u, img)
-          } else failed.add(u)
-          if (buf.size >= batchSize || loading.size === 0) flush()
-          else if (!timer && buf.size > 0) timer = setTimeout(flush, delayMs)
-        }
-        img.onload = () => done(true)
-        img.onerror = () => done(false)
-        if (METAFILE_RE.test(u) || LAZY_METAFILE_RE.test(u)) {
-          void rasterizeMetafile(u)
-            .then((png) => {
-              if (png) img.src = png
-              else done(false)
-            })
-            .catch(() => done(false))
-        } else {
-          setImageSource(img, u)
-        }
+        queued.delete(u)
+        if (needed(u)) start(u)
       }
     },
 
@@ -171,6 +201,7 @@ export function createImageLoader(apply: ApplyImages, batchSize = 16, delayMs = 
       working = undefined
       loaded.clear()
       loading.clear()
+      queued.clear()
       buf.clear()
       if (timer) clearTimeout(timer)
     },

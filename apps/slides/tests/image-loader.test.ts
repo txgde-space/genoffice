@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { metafileToDataUrl } from '@genoffice/docx-engine/metafile'
 import {
   createImageLoader,
+  EDITOR_IMAGE_CONCURRENCY,
   MAX_METAFILE_BASE64_CHARS,
   setImageSource,
 } from '../src/renderer/image-loader'
@@ -15,6 +16,8 @@ class FakeImage {
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
   src = ''
+  naturalWidth = 128
+  naturalHeight = 128
   constructor() {
     FakeImage.instances.push(this)
   }
@@ -74,6 +77,46 @@ describe('createImageLoader', () => {
     img('b').onload!()
     img('c').onload!()
     expect(flushed(apply)).toEqual([['a'], ['b', 'c']])
+  })
+
+  it('replaces queued editor requests on scroll and keeps shared decodes in flight', () => {
+    const apply = vi.fn()
+    const loader = createImageLoader(apply)
+    const first = Array.from({ length: EDITOR_IMAGE_CONCURRENCY }, (_, i) => 'old' + i)
+    loader.loadWindow(new Set([...first, 'skipped', 'shared']), vi.fn())
+    expect(FakeImage.instances).toHaveLength(first.length)
+    expect(loader.pending()).toBe(first.length + 2)
+    loader.loadWindow(new Set(['active', 'shared', 'old2']), vi.fn())
+    img('old0').onerror!()
+    expect(FakeImage.instances.at(-1)?.src).toBe('active')
+    img('old1').onload!()
+    expect(FakeImage.instances.map((i) => i.src)).toEqual([...first, 'active', 'shared'])
+    for (const image of FakeImage.instances) image.onload?.()
+    expect(loader.pending()).toBe(0)
+    expect(flushed(apply).flat()).toEqual([...first.slice(1), 'active', 'shared'])
+    loader.loadWindow(new Set(['skipped']), vi.fn())
+    expect(img('skipped')).toBeDefined()
+  })
+
+  it('starts every requested image when switching to a full-deck show', () => {
+    const loader = createImageLoader(vi.fn())
+    const urls = new Set(Array.from({ length: 40 }, (_, i) => 'page' + i))
+    loader.loadWindow(urls, vi.fn())
+    loader.loadWindow(urls, vi.fn(), true)
+    expect(FakeImage.instances.map((i) => i.src)).toEqual([...urls])
+    for (const image of FakeImage.instances) image.onload!()
+    expect(loader.pending()).toBe(0)
+  })
+
+  it('drops queued work and ignores late completions after dispose', () => {
+    const apply = vi.fn()
+    const loader = createImageLoader(apply)
+    loader.loadWindow(new Set(Array.from({ length: 40 }, (_, i) => 'page' + i)), vi.fn())
+    loader.dispose()
+    for (const image of FakeImage.instances) image.onload?.()
+    expect(FakeImage.instances).toHaveLength(EDITOR_IMAGE_CONCURRENCY)
+    expect(loader.pending()).toBe(0)
+    expect(apply).not.toHaveBeenCalled()
   })
 
   it('stops applying after dispose', () => {

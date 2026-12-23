@@ -2168,6 +2168,7 @@ function ChartVisual({
   // the first points, so the measurement re-attaches on both.
   const textBox = useChartTextBox(
     bodyRef,
+    initialChart,
     frame?.width,
     `${chart.chartTypes.join()}|${pendingEdit?.chartType ?? ''}|${primarySeries !== undefined}`,
   )
@@ -2703,14 +2704,19 @@ function AxisTitleTexts({
   )
 }
 
+// Reuse the measured scale on tab returns. Metadata belongs to the workbook:
+// closing it releases the cached boxes, without keeping a DOM node alive.
+const measuredChartBoxes = new WeakMap<ChartMetadata, ChartTextBox>()
+
 /// Rendered size of the chart SVG plus the sheet zoom (figure width over the
 /// unzoomed frame), so chart text can be sized in points on any frame.
 function useChartTextBox(
   bodyRef: React.RefObject<HTMLDivElement | null>,
+  source: ChartMetadata,
   frameWidth: number | undefined,
   chartKey: string,
 ): ChartTextBox | undefined {
-  const [box, setBox] = useState<ChartTextBox | undefined>(undefined)
+  const [box, setBox] = useState(() => measuredChartBoxes.get(source))
   // Measure before paint so a new chart never flashes the unmeasured
   // text scale and shifts its axis gutter on the next frame.
   useLayoutEffect(() => {
@@ -2726,6 +2732,7 @@ function useChartTextBox(
         height: Math.round(rect.height),
         zoom: Number(zoom.toFixed(3)),
       }
+      if (next.width > 0 && next.height > 0) measuredChartBoxes.set(source, next)
       setBox((previous) =>
         previous &&
         previous.width === next.width &&
@@ -2740,7 +2747,7 @@ function useChartTextBox(
     if (figure) observer.observe(figure)
     measure()
     return () => observer.disconnect()
-  }, [bodyRef, frameWidth, chartKey])
+  }, [bodyRef, source, frameWidth, chartKey])
   return box
 }
 

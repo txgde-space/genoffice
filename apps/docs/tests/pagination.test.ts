@@ -54,6 +54,7 @@ import {
   anchorElement,
   pageAt,
   visiblePageCount,
+  visiblePagePrefix,
   liveSections,
   markSeamCutBlocks,
   pageNumbers,
@@ -616,6 +617,9 @@ describe('visiblePageCount', () => {
   ]
 
   it('counts a zero-height blank as its own page (parity/deliberate blanks are drawn sheets)', () => {
+    expect(visiblePagePrefix(withBlank)).toEqual(
+      Array.from({ length: withBlank.length + 1 }, (_, i) => visiblePageCount(withBlank, i)),
+    )
     expect(visiblePageCount(withBlank)).toBe(4)
     expect(visiblePageCount([{ start: 0, end: 800, section: 0 }])).toBe(1)
     expect(visiblePageCount([])).toBe(0)

@@ -3038,6 +3038,21 @@ export function pageOfY(slices: ReadonlyArray<{ start: number }>, top: number, t
   return pageAt(slices, top + tol) - 1
 }
 
+// A zero-height predecessor is a deliberate blank page. A page after it
+// counts separately even when the two slices start at the same offset.
+function isVisibleStart(slices: PageSlice[], i: number): boolean {
+  return (
+    i === 0 || slices[i].start !== slices[i - 1].start || slices[i - 1].end === slices[i - 1].start
+  )
+}
+
+export function visiblePagePrefix(slices: PageSlice[]): number[] {
+  const prefix = [0]
+  for (let i = 0; i < slices.length; i++)
+    prefix.push(prefix[i] + (isVisibleStart(slices, i) ? 1 : 0))
+  return prefix
+}
+
 /**
  * Pages the user can see: an even/odd-section parity blank shares its start with the
  * neighbouring slice and draws no page, so NUMPAGES, the status bar, and the gap
@@ -3046,14 +3061,7 @@ export function pageOfY(slices: ReadonlyArray<{ start: number }>, top: number, t
 export function visiblePageCount(slices: PageSlice[], upTo = slices.length): number {
   let n = 0
   for (let i = 0; i < Math.min(upTo, slices.length); i++) {
-    // a zero-height predecessor is a deliberate blank page (leading/double w:br,
-    // even/odd parity): the page after it is still its own visible page
-    if (
-      i === 0 ||
-      slices[i].start !== slices[i - 1].start ||
-      slices[i - 1].end === slices[i - 1].start
-    )
-      n++
+    if (isVisibleStart(slices, i)) n++
   }
   return n
 }

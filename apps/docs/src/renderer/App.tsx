@@ -321,6 +321,7 @@ import {
   applyGapLedger,
   pageAtCanvasY,
   pagePaperEdges,
+  pageLocator,
   pageReaderShadow,
   type FlowCarry,
   LEAD_ROW_TOL_PX,
@@ -377,6 +378,7 @@ import {
   formatPageNumber,
   sectionPageCounts,
   visiblePageCount,
+  visiblePagePrefix,
   type SectionGeom,
   type SectionHfHeights,
   isResumePage,
@@ -6180,22 +6182,16 @@ export function App() {
       }
       // the page whose gap box starts at or above the midpoint (inside a gap band
       // the page below it is current, where the DOM sum lands too)
-      const fromCuts = () => {
-        let page = 1
-        for (const e of pagePaperEdges(pageCuts, mTopPx)) {
-          if (pmRect.top + e.gapTop * factor > midScreen) break
-          page = e.page + 1
-        }
-        return page
-      }
       // without gap widgets (web / read mode) the pages follow the flow Y alone
       const shadowPage = pageReaderShadow.enabled ? fromDom() : null
-      const page = pageCuts.some((c) => c.gap) ? fromCuts() : fromDom()
+      const page = locateGap
+        ? locateGap((midScreen - pmRect.top) / factor)
+        : (shadowPage ?? fromDom())
       if (shadowPage !== null && shadowPage !== page)
         pageReaderShadow.report('locate', shadowPage, page)
       // visible-page numbering so the status bar and F9 NUMPAGES agree with the gap widgets
-      const current = visiblePageCount(slices, page)
-      const total = visiblePageCount(slices)
+      const total = visiblePrefix[slices.length]
+      const current = visiblePrefix[page] ?? total
       setPageInfo((prev) =>
         prev.current === current && prev.total === total ? prev : { current, total },
       )
@@ -6228,6 +6224,8 @@ export function App() {
     let pageCutMismatch = 0
     const pageCutDiag: string[] = []
     let pageCuts: PageCut[] = []
+    let visiblePrefix = [0]
+    let locateGap: ReturnType<typeof pageLocator> | null = null
     let planDiff: PlanDiff[] = []
     const sameBox = (a: BlockBox, b: BlockBox) =>
       a.el === b.el &&
@@ -6603,6 +6601,8 @@ export function App() {
       } = measured
       slices = measured.s
       pageCuts = cuts
+      visiblePrefix = visiblePagePrefix(slices)
+      locateGap = null
       lastBlocks = blocks
       lastPassChildCount = editor?.state.doc.childCount ?? lastPassChildCount
       const pageNotes = pageFootnotesOf(blocks, slices)
@@ -7802,7 +7802,9 @@ export function App() {
           )
         // the last page paints as a full sheet like the ones above it:
         // extend the canvas to that page's paper bottom, measured from the last gap
-        const bands = pagePaperEdges(cuts, mTopPx).filter((e) => e.gap.kind !== 'cut')
+        const edges = pagePaperEdges(cuts, mTopPx)
+        if (ledgered) locateGap = pageLocator(edges)
+        const bands = edges.filter((e) => e.gap.kind !== 'cut')
         const lastBand = bands[bands.length - 1]
         if (lastBand && slices.length > 1) {
           const last = slices[slices.length - 1]

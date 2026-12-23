@@ -11,6 +11,7 @@ import {
   pageOwners,
   pageLeadsOf,
   pagePaperEdges,
+  pageLocator,
   topPushAt,
   type GapLedgerEntry,
 } from '../src/renderer/pagination-cuts'
@@ -447,4 +448,17 @@ describe('gap ledger on the cuts', () => {
     expect(flowOffsetAt(cuts, [], 410)).toBe(220)
     expect(learnGapFlowTops(cuts, [410])).toBe(false)
   })
+})
+
+it('indexes coincident and pulled-up gap bands like the sequential status bar lookup', () => {
+  const edges = [100, 200, 185, 300, 300].map((gapTop, i) => ({ gapTop, page: i + 1 }))
+  const find = pageLocator(edges)
+  for (const y of [0, 100, 181, 194, 200, 299, 300, 401]) {
+    let expected = 1
+    for (const e of edges) {
+      if (e.gapTop > y) break
+      expected = e.page + 1
+    }
+    expect(find(y)).toBe(expected)
+  }
 })

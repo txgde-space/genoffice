@@ -250,6 +250,24 @@ export function pagePaperEdges(cuts: readonly PageCut[], firstMarginTop: number)
   return out
 }
 
+/** The status bar follows the last gap above the viewport midpoint.
+ * Prefix maxima preserve the first-greater stopping rule even if pulled-up
+ * column bands have overlapping or out-of-order coordinates. */
+export function pageLocator(edges: readonly Pick<PagePaperEdge, 'gapTop' | 'page'>[]) {
+  let high = -Infinity
+  const limits = edges.map((edge) => (high = Math.max(high, edge.gapTop)))
+  return (midpoint: number): number => {
+    let lo = 0
+    let hi = limits.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (limits[mid] <= midpoint) lo = mid + 1
+      else hi = mid
+    }
+    return lo === 0 ? 1 : edges[lo - 1].page + 1
+  }
+}
+
 /**
  * Index of the page drawn at a canvas Y (px at zoom 1 from the canvas top). Null between two
  * sheets, and where a page turn has no gap of its own to tell the pages on either side apart.

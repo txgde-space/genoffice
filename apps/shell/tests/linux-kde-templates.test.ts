@@ -127,7 +127,8 @@ describe.skipIf(process.platform === 'win32')('Linux post-install scripts in a s
         file,
         readFileSync(join(BUILD_DIR, name), 'utf-8')
           .replaceAll('/opt/GenOffice', app)
-          .replaceAll('/usr/share/templates', templates)
+          .replaceAll('/usr/share/', `${root}/usr/share/`)
+          .replaceAll('/etc/apparmor.d/', `${root}/etc/apparmor.d/`)
           .replaceAll('/usr/bin/', `${bin}/`),
       )
       return (arg = '') => {

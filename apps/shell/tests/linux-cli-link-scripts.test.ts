@@ -31,6 +31,8 @@ function makeRoot() {
     const file = join(root, name)
     const body = readFileSync(join(BUILD, name), 'utf-8')
       .replaceAll('/opt/GenOffice', opt)
+      .replaceAll('/usr/share/', `${root}/usr/share/`)
+      .replaceAll('/etc/apparmor.d/', `${root}/etc/apparmor.d/`)
       .replaceAll('/usr/bin/', `${bin}/`)
     writeFileSync(file, body)
     return (arg = '') => {

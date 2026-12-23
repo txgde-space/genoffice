@@ -11,9 +11,9 @@ import {
 import { buildStructureFixture } from '../apps/sheets/tests/fixture-builder'
 import { closeAndSaveVideo, launchShell, waitForPageWithUrl } from './helpers'
 
-async function chartWorkbook(): Promise<Buffer> {
+async function chartWorkbook(count = 18): Promise<Buffer> {
   const source = await buildStructureFixture()
-  const charts: SheetVisualAddition[] = Array.from({ length: 18 }, (_, i) => {
+  const charts: SheetVisualAddition[] = Array.from({ length: count }, (_, i) => {
     const row = 4 + 22 * Math.floor(i / 3)
     const col = 1 + 8 * (i % 3)
     return {
@@ -30,7 +30,7 @@ async function chartWorkbook(): Promise<Buffer> {
       },
       chart: {
         chartType: 'bar',
-        title: 'Comparison',
+        title: `Comparison ${i + 1}`,
         dataLabels: 'value',
         series: [
           {
@@ -152,6 +152,60 @@ test('wheel scrolling moves existing charts without remounting their SVG text', 
     await expect(charts.first().locator('.data-label').filter({ hasText: /^23$/ })).toHaveCount(1)
   } finally {
     await closeAndSaveVideo(launched, 'sheets-chart-scroll')
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('large sheets reveal nearby charts and include unseen ones in print preview', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'sheets-chart-viewport-'))
+  const file = join(dir, 'charts.xlsx')
+  await writeFile(file, await chartWorkbook(90))
+  const launched = await launchShell({
+    onboardingSeen: true,
+    env: { GENOFFICE_DEBUG_HOOKS: '1' },
+    openFile: file,
+    videoDir: 'sheets-chart-viewport',
+  })
+  try {
+    const page = await waitForPageWithUrl(launched.app, '://sheets/')
+    const charts = page.locator('.xlsx-chart')
+    const first = page.getByText('Comparison 1', { exact: true })
+    const middle = page.getByText('Comparison 46', { exact: true })
+    const last = page.getByText('Comparison 90', { exact: true })
+    const jump = (row: number) =>
+      page.evaluate((row) => {
+        const { univerAPI } = (
+          window as unknown as {
+            __genofficeDebug: {
+              univerAPI: {
+                getActiveWorkbook(): {
+                  getActiveSheet(): { scrollToCell(row: number, column: number): void }
+                }
+              }
+            }
+          }
+        ).__genofficeDebug
+        univerAPI.getActiveWorkbook().getActiveSheet().scrollToCell(row, 0)
+      }, row)
+    await expect(first).toBeVisible()
+    const node = await charts.first().elementHandle()
+    await expect(middle).toHaveCount(0)
+    await jump(334)
+    await expect(middle).toBeInViewport()
+    await jump(0)
+    await expect(first).toBeInViewport()
+    expect(await node!.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(last).toHaveCount(0)
+    await launched.app.evaluate(({ webContents }) => {
+      const wc = webContents.getAllWebContents().find((w) => w.getURL().includes('://sheets/'))
+      wc?.send('menu:action', 'print')
+    })
+    await expect(charts).toHaveCount(90)
+    await expect(
+      page.frameLocator('iframe').first().getByText('Comparison 90', { exact: true }).first(),
+    ).toBeAttached()
+  } finally {
+    await closeAndSaveVideo(launched, 'sheets-chart-viewport')
     await rm(dir, { recursive: true, force: true })
   }
 })

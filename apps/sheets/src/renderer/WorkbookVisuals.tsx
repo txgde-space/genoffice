@@ -12,6 +12,7 @@ import { BooleanNumber } from '@univerjs/core'
 import { SheetCanvasFloatDomManagerService } from '@univerjs/sheets-drawing-ui'
 import { Dropdown, shapePreviewPath, useDismissablePopover } from '@genoffice/ui'
 
+import { ChartViewport } from './chart-viewport'
 import { ChartSignal } from './chart-updates'
 import { formatNumberForDisplay } from './numfmt-fix'
 import { numberTextToLocal } from './number-separators'
@@ -228,6 +229,48 @@ export interface InstalledVisualFrame {
 
 const installedFrames = new Map<string, InstalledVisualFrame[]>()
 
+const chartViewports = new Map<string, ChartViewport>()
+
+export function revealChartsForPrint(sheetId: string): void {
+  chartViewports.get(sheetId)?.revealAll()
+}
+
+function DeferredChart({
+  viewport,
+  visualId,
+  children,
+}: {
+  viewport: ChartViewport
+  visualId: string
+  children: React.JSX.Element
+}): React.JSX.Element {
+  const placeholder = useRef<HTMLDivElement>(null)
+  const [seen, setSeen] = useState(false)
+  const selected = useIsSelected(visualId)
+  useLayoutEffect(() => {
+    if (seen) return
+    if (selected) {
+      setSeen(true)
+      return
+    }
+    if (placeholder.current) return viewport.observe(placeholder.current, () => setSeen(true))
+  }, [viewport, seen, selected])
+  return seen || selected ? (
+    children
+  ) : (
+    <div ref={placeholder} style={{ width: '100%', height: '100%' }} />
+  )
+}
+
+function needsChartHydration(chart: ChartMetadata): boolean {
+  return chart.series.some(
+    (series) =>
+      (series.values.length === 0 && series.valuesRef) ||
+      (series.categories.length === 0 && series.categoriesRef) ||
+      series.nameRef,
+  )
+}
+
 export function installedVisualFrames(sheetId: string): readonly InstalledVisualFrame[] {
   return installedFrames.get(sheetId) ?? []
 }
@@ -269,9 +312,24 @@ export function installWorkbookVisuals(
   const disposables: Disposable[] = []
   const frames: InstalledVisualFrame[] = []
   installedFrames.set(sheetId, frames)
-  for (const visual of file.visuals.filter((candidate) => candidate.sheetId === sheetId)) {
-    const worksheet = workbook.getSheetBySheetId(visual.sheetId)
-    if (!worksheet) continue
+  const visuals = file.visuals.filter((candidate) => candidate.sheetId === sheetId)
+  const worksheet = workbook.getSheetBySheetId(sheetId)
+  const viewport =
+    worksheet &&
+    typeof IntersectionObserver !== 'undefined' &&
+    visuals.filter((item) => item.kind === 'chart').length > 24
+      ? new ChartViewport()
+      : undefined
+  if (viewport) chartViewports.set(sheetId, viewport)
+  disposables.push({
+    dispose() {
+      viewport?.dispose()
+      if (chartViewports.get(sheetId) === viewport) chartViewports.delete(sheetId)
+      if (installedFrames.get(sheetId) === frames) installedFrames.delete(sheetId)
+    },
+  })
+  if (!worksheet) return disposables
+  for (const visual of visuals) {
     const componentKey = `xlsx-${file.sessionId}-${visual.id}`
     if (visual.kind === 'chart' && editing?.signals) {
       const key = visual.chartPath ?? visual.id
@@ -413,7 +471,7 @@ export function installWorkbookVisuals(
         })
       : {}
     const frame = framed ? { width: frameWidth, height: frameHeight } : undefined
-    const component =
+    const Content =
       shapeEditing && editable
         ? () => (
             <div className="xlsx-print-visual" data-print-visual={visual.id}>
@@ -441,6 +499,16 @@ export function installWorkbookVisuals(
               <WorkbookVisual file={file} visual={visual} chartEditing={editing} frame={frame} />
             </div>
           )
+    // Start async series reads immediately for charts without a complete cache.
+    // The print snapshot can then wait on the same DOM as an ordinary sheet.
+    const component =
+      viewport && visual.kind === 'chart' && visual.chart && !needsChartHydration(visual.chart)
+        ? () => (
+            <DeferredChart viewport={viewport} visualId={visual.id}>
+              <Content />
+            </DeferredChart>
+          )
+        : Content
     disposables.push(runtime.univerAPI.registerComponent(componentKey, component))
     const floating = worksheet.addFloatDomToRange(
       range,
@@ -2060,12 +2128,7 @@ function ChartVisual({
   // cached points; hydrate those series from the referenced cells. Categories
   // hydrate on their own too (scatter xVal numRef without numCache).
   const readVector = chartEditing?.readVector
-  const needsHydration = sourceChart.series.some(
-    (series) =>
-      (series.values.length === 0 && series.valuesRef) ||
-      (series.categories.length === 0 && series.categoriesRef) ||
-      series.nameRef,
-  )
+  const needsHydration = needsChartHydration(sourceChart)
   const [hydration, setHydration] = useState<ReadonlyMap<
     number,
     {

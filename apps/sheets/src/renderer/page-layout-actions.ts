@@ -48,7 +48,11 @@ import {
   type HeaderFooterPictureSlot,
 } from './print-settings'
 import { settleVisualNodes, snapshotPrintVisuals } from './print-visuals'
-import { installedVisualFrames, type InstalledVisualFrame } from './WorkbookVisuals'
+import {
+  installedVisualFrames,
+  revealChartsForPrint,
+  type InstalledVisualFrame,
+} from './WorkbookVisuals'
 import type { LazyWorkbookState, UniverRuntime } from './univer-state'
 
 const PAPER_NAMES: Record<string, string> = {
@@ -786,6 +790,7 @@ async function settledVisualFrames(
     }
   }
   const frames = installedVisualFrames(sheetId)
+  revealChartsForPrint(sheetId)
   await settleVisualNodes(document, frames)
   return frames
 }

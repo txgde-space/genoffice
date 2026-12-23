@@ -120,6 +120,16 @@ export function connectorBezier(pts: number[]): number[] {
   return bezier
 }
 
+/** DrawingML arrow heads are relative to the short side and can exceed 100%. */
+export function arrowHeadLength(
+  length: number,
+  shortSide: number,
+  adj2?: number,
+  both = false,
+): number {
+  return Math.min(length / (both ? 2 : 1), (shortSide * Math.max(0, adj2 ?? 50000)) / 100000)
+}
+
 /**
  * Common closed preset geometries → polygon points ([x0,y0,x1,y1,…], closing handled by
  * the render layer's closed flag). Unsupported presets return null (fall back to a rectangle).
@@ -266,7 +276,7 @@ export function presetPolygon(
     }
     case 'rightArrow': {
       const thick = h * frac('adj1', 50000)
-      const head = Math.min(w, ss * frac('adj2', 50000))
+      const head = arrowHeadLength(w, ss, adjust?.adj2)
       const y1 = (h - thick) / 2
       const y2 = (h + thick) / 2
       const xh = w - head
@@ -274,7 +284,7 @@ export function presetPolygon(
     }
     case 'notchedRightArrow': {
       const thick = h * frac('adj1', 50000)
-      const head = Math.min(w, ss * frac('adj2', 50000))
+      const head = arrowHeadLength(w, ss, adjust?.adj2)
       const y1 = (h - thick) / 2
       const y2 = (h + thick) / 2
       const xh = w - head
@@ -284,21 +294,21 @@ export function presetPolygon(
     }
     case 'leftArrow': {
       const thick = h * frac('adj1', 50000)
-      const head = Math.min(w, ss * frac('adj2', 50000))
+      const head = arrowHeadLength(w, ss, adjust?.adj2)
       const y1 = (h - thick) / 2
       const y2 = (h + thick) / 2
       return [w, y1, head, y1, head, 0, 0, h / 2, head, h, head, y2, w, y2]
     }
     case 'upArrow': {
       const thick = w * frac('adj1', 50000)
-      const head = Math.min(h, ss * frac('adj2', 50000))
+      const head = arrowHeadLength(h, ss, adjust?.adj2)
       const x1 = (w - thick) / 2
       const x2 = (w + thick) / 2
       return [x1, h, x1, head, 0, head, w / 2, 0, w, head, x2, head, x2, h]
     }
     case 'downArrow': {
       const thick = w * frac('adj1', 50000)
-      const head = Math.min(h, ss * frac('adj2', 50000))
+      const head = arrowHeadLength(h, ss, adjust?.adj2)
       const x1 = (w - thick) / 2
       const x2 = (w + thick) / 2
       const yh = h - head
@@ -354,7 +364,7 @@ export function presetPolygon(
     }
     case 'leftRightArrow': {
       const thick = h * frac('adj1', 50000)
-      const head = Math.min(w / 2, ss * frac('adj2', 50000))
+      const head = arrowHeadLength(w, ss, adjust?.adj2, true)
       const y1 = (h - thick) / 2
       const y2 = (h + thick) / 2
       return [
@@ -382,7 +392,7 @@ export function presetPolygon(
     }
     case 'upDownArrow': {
       const thick = w * frac('adj1', 50000)
-      const head = Math.min(h / 2, ss * frac('adj2', 50000))
+      const head = arrowHeadLength(h, ss, adjust?.adj2, true)
       const x1 = (w - thick) / 2
       const x2 = (w + thick) / 2
       return [
@@ -1348,7 +1358,7 @@ export function presetPath(
     }
     case 'stripedRightArrow': {
       const thick = h * frac('adj1', 50000)
-      const head = Math.min(w, ss * frac('adj2', 50000))
+      const head = arrowHeadLength(w, ss, adjust?.adj2)
       const y1 = (h - thick) / 2
       const y2 = (h + thick) / 2
       const xh = w - head

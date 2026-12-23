@@ -63,6 +63,7 @@ import {
   resolveReflection,
   type MediaResolver,
 } from './fill'
+import { layoutShapeText } from './shape-text'
 import { layoutText, type TextLayoutInput } from './text-layout'
 import { formatDateField } from './date-field'
 import { HeuristicMetrics, type FontMetricsProvider } from './metrics'
@@ -284,14 +285,24 @@ function buildNodeInner(
   topGroup?: SlideElement,
 ): RenderNode | null {
   const box = placeTransform(el.transform, vp, parentOffset)
+  const mirrorText = !!parentOffset.mirrorText !== (!!box.flipH !== !!box.flipV)
   switch (el.type) {
     case 'text':
     case 'shape':
-      return buildShape(el as TextElement, box, vp, metrics, media, defaultEaLang)
+      return buildShape(el as TextElement, box, vp, metrics, media, defaultEaLang, mirrorText)
     case 'picture':
       return buildPicture(el as PictureElement, box, vp, media)
     case 'group':
-      return buildGroup(el as GroupElement, box, vp, metrics, media, defaultEaLang, topGroup)
+      return buildGroup(
+        el as GroupElement,
+        box,
+        vp,
+        metrics,
+        media,
+        defaultEaLang,
+        topGroup,
+        mirrorText,
+      )
     case 'table':
       return buildTable(el as TableElement, box, vp, metrics, media, defaultEaLang)
     case 'chart': {
@@ -382,7 +393,16 @@ function buildNodeInner(
             cy: by > fy * 1.2 ? by : fy,
           },
         }
-        const group = buildGroup(pseudo, box, vp, metrics, media, defaultEaLang)
+        const group = buildGroup(
+          pseudo,
+          box,
+          vp,
+          metrics,
+          media,
+          defaultEaLang,
+          undefined,
+          mirrorText,
+        )
         if (pt.diagram) {
           const { layout, items } = pt.diagram
           const sx = fx > 0 ? box.w / fx : 0
@@ -483,6 +503,7 @@ function buildShape(
   metrics: FontMetricsProvider,
   media: MediaResolver | undefined,
   defaultEaLang: DefaultEaLang,
+  mirrorText: boolean,
 ): ShapeRenderNode {
   const node: ShapeRenderNode = {
     id: `r_${el.id}`,
@@ -561,15 +582,19 @@ function buildShape(
     applyScene3D(el, node, vp)
   }
   if (el.text && el.text.paragraphs.length) {
-    node.text = layoutText({
-      body: el.text,
-      boxWidthPx: box.w,
-      boxHeightPx: box.h,
-      metrics,
-      vp,
-      media,
-      defaultEaLang,
-    })
+    node.text = layoutShapeText(
+      el,
+      {
+        body: el.text,
+        boxWidthPx: box.w,
+        boxHeightPx: box.h,
+        metrics,
+        vp,
+        media,
+        defaultEaLang,
+      },
+      mirrorText,
+    )
   }
   return node
 }
@@ -902,6 +927,7 @@ function buildGroup(
   defaultEaLang: DefaultEaLang,
   // a member's lock list and creation id are read from the bytes of its top-level group
   topGroup: SlideElement = el,
+  mirrorText = false,
 ): GroupRenderNode {
   // Child coordinate system: child element EMU coords are based on <a:chOff>/<a:chExt>.
   // The size difference between the group box and the child coordinate system (the group
@@ -923,6 +949,7 @@ function buildGroup(
   const childScaleX = chWpx > 0 ? box.w / chWpx : 1
   const childScaleY = chHpx > 0 ? box.h / chHpx : 1
   const parentOffset: ParentPlacement = {
+    mirrorText,
     x: -emuToPx(chX, vp.scale) * childScaleX,
     y: -emuToPx(chY, vp.scale) * childScaleY,
     scaleX: childScaleX,

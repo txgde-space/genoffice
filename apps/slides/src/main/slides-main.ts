@@ -252,7 +252,7 @@ import {
 } from '@genoffice/pptx-engine'
 import {
   buildRenderSlide,
-  layoutText,
+  layoutShapeText,
   makeViewport,
   EMU_PER_PX_96,
   imageDpiFromBytes,
@@ -1635,14 +1635,18 @@ function syncAutofitScale(
   // The plain render honors the stored fontScale as-is (PowerPoint-on-open semantics);
   // after a text edit, re-run the layout with the autofit ladder enabled to find the
   // ratio PowerPoint would now use (still capped at the stored value).
-  const refit = layoutText({
-    body: el.text,
-    boxWidthPx: node.box.w,
-    boxHeightPx: node.box.h,
-    metrics: getFontMetrics(),
-    vp: makeViewport(session.opened.deck.size, session.fitWidthPx),
-    refitAutofit: true,
-  })
+  const refit = layoutShapeText(
+    el,
+    {
+      body: el.text,
+      boxWidthPx: node.box.w,
+      boxHeightPx: node.box.h,
+      metrics: getFontMetrics(),
+      vp: makeViewport(session.opened.deck.size, session.fitWidthPx),
+      refitAutofit: true,
+    },
+    !!node.box.flipH !== !!node.box.flipV,
+  )
   const effective = refit.fontScale
   const effectiveRed = refit.lnSpcReduction ?? 0
   if (

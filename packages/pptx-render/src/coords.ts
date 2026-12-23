@@ -102,6 +102,8 @@ export interface PlacedBox extends PxRect {
 
 /** Parent coordinate mapping for nested groups: converted top-left offset + ext/chExt scaling. */
 export interface ParentPlacement {
+  /** An odd number of inherited reflections mirrors the text layer back horizontally. */
+  mirrorText?: boolean
   x: number
   y: number
   /** Group ext/chExt scaling (default 1): baked into child geometry at placement; font sizes don't scale */

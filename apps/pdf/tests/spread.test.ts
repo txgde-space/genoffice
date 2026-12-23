@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { rowOfVisIdx, spreadRows, stepPage } from '../src/renderer/spread'
+import {
+  buildRowTops,
+  pageAtOffset,
+  rowOfVisIdx,
+  spreadRows,
+  stepPage,
+} from '../src/renderer/spread'
 
 describe('spreadRows', () => {
   it('gives every page its own row in single mode', () => {
@@ -55,5 +61,27 @@ describe('rowOfVisIdx', () => {
     expect(rowOfVisIdx(2, 2)).toBe(1)
     expect(rowOfVisIdx(3, 2)).toBe(1)
     expect(rowOfVisIdx(4, 2)).toBe(2)
+  })
+})
+
+describe('pageAtOffset', () => {
+  it('uses inclusive row starts and clamps the margins in paired view', () => {
+    const tops = buildRowTops([100, 90, 140], 1.25, 10)
+    expect(tops).toEqual([10, 145, 267.5])
+    expect([-1, 10, 144.99, 145, 267.4, 267.5, 999].map((y) => pageAtOffset(tops, y, 2))).toEqual([
+      1, 1, 1, 3, 3, 5, 5,
+    ])
+    expect(pageAtOffset([], 10, 1)).toBeNull()
+  })
+  it('agrees with a linear scan over irregular pages at different zoom levels', () => {
+    const heights = Array.from({ length: 800 }, (_, i) => 100 + ((i * 67) % 900))
+    for (const zoom of [0.37, 1, 2.15]) {
+      const tops = buildRowTops(heights, zoom, 12)
+      let y = 12
+      heights.forEach((height, i) => {
+        expect(pageAtOffset(tops, y, 1)).toBe(i + 1)
+        y += height * zoom + 12
+      })
+    }
   })
 })

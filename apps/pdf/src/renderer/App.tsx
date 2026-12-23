@@ -145,7 +145,7 @@ import { cropRect, flipPixels, multiplyAlpha } from './image-bake'
 import type { CropFractions, ImageBakeOp } from './image-bake'
 import { removeBackground, type PixelImage } from './cutout'
 import { navAction, shouldHandleDocumentUndo } from './keyNav'
-import { rowOfVisIdx, spreadRows, stepPage } from './spread'
+import { buildRowTops, pageAtOffset, rowOfVisIdx, spreadRows, stepPage } from './spread'
 import { zoomStop } from '@genoffice/ui/view-control'
 import {
   captureViewState,
@@ -2096,15 +2096,9 @@ export default function App() {
     [dispSize],
   )
 
-  /** Cumulative row-top offset (with gaps), shared by scroll positioning and current-page calc */
-  const rowTop = useCallback(
-    (rowIdx: number) => {
-      let y = PAGE_GAP
-      for (let i = 0; i < rowIdx; i++) y += rowSize(rows[i]!).height * scale + PAGE_GAP
-      return y
-    },
-    [rows, rowSize, scale],
-  )
+  const rowHeights = useMemo(() => rows.map((row) => rowSize(row).height), [rows, rowSize])
+  const rowTops = useMemo(() => buildRowTops(rowHeights, scale, PAGE_GAP), [rowHeights, scale])
+  const rowTop = useCallback((index: number) => rowTops[index] ?? PAGE_GAP, [rowTops])
 
   /** Scale-free zoom anchor (see `captureZoomAnchor`) plus page-relative x and viewport point.
    *  Written back by a layout effect so it lands after React commits the resized pages; being
@@ -2114,7 +2108,6 @@ export default function App() {
   >(null)
   const rowPages = (el: HTMLElement, rowIdx: number) =>
     el.querySelectorAll(`.pdf-row[data-idx="${rowIdx}"] > .pdf-page`)
-  const rowHeights = useMemo(() => rows.map((row) => rowSize(row).height), [rows, rowSize])
   /** Committed layout: the native wheel listener can fire before the passive effect
    *  re-subscribes it, when its closure still holds the previous render's scale. */
   const layoutRef = useRef({ scale, rowHeights })
@@ -2244,13 +2237,12 @@ export default function App() {
       window.clearTimeout(timer)
       // Not yet positioned — saving now would overwrite the stored spot with page 1
       if (pendingViewRestoreRef.current) return
-      const visPos = new Map(visList.map((origIdx, i) => [origIdx, i]))
       saveViewState(
         filePath,
         captureViewState({
           scrollTop: el.scrollTop,
-          rowHeights: rows.map((row) => rowSize(row).height * scale),
-          rowPages: rows.map((row) => (visPos.get(row[0]!) ?? 0) + 1),
+          rowHeights: rowHeights.map((height) => height * scale),
+          rowPages: rows.map((_, index) => index * spread + 1),
           gap: PAGE_GAP,
           scale,
           fitMode: fitModeRef.current,
@@ -2271,7 +2263,7 @@ export default function App() {
       window.removeEventListener('pagehide', saveNow)
       window.clearTimeout(timer)
     }
-  }, [status, filePath, rows, rowSize, visList, scale])
+  }, [status, filePath, rows, rowHeights, spread, scale])
 
   /** Page-top offset of a visible position (used for search positioning) */
   const pageTop = useCallback((visIdx: number) => rowTop(rowOfVis(visIdx)), [rowTop, rowOfVis])
@@ -2279,16 +2271,14 @@ export default function App() {
   const pageAtScroll = useCallback(
     (share = 0.4): number | null => {
       const el = scrollRef.current
-      if (!el || rows.length === 0) return null
-      const anchor = el.scrollTop + (share ? el.clientHeight * share : PAGE_GAP)
-      let rowIdx = 0
-      for (let i = 0; i < rows.length; i++) {
-        if (rowTop(i) <= anchor) rowIdx = i
-        else break
-      }
-      return visList.indexOf(rows[rowIdx]![0]!) + 1
+      if (!el) return null
+      return pageAtOffset(
+        rowTops,
+        el.scrollTop + (share ? el.clientHeight * share : PAGE_GAP),
+        spread,
+      )
     },
-    [rows, rowTop, visList],
+    [rowTops, spread],
   )
 
   const handleScroll = useCallback(() => {

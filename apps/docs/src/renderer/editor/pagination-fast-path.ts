@@ -118,24 +118,23 @@ export function blocksKeepSlicing(
 export function firstChangedTopLevelIndex(tr: Transaction): number | null {
   const maps = tr.mapping.maps
   let min = Infinity
-  let unknown = false
-  tr.steps.forEach((step, i) => {
-    const carry = (pos: number) => {
-      let p = pos
-      for (let j = i + 1; j < maps.length; j++) p = maps[j].map(p, -1)
-      return p
-    }
+  // A StepMap preserves position order for a fixed association. Carry just
+  // the earliest change forward instead of replaying every remaining map
+  // for each edit in a paste or Replace All.
+  for (let i = 0; i < tr.steps.length; i++) {
+    const map = maps[i]
+    if (min !== Infinity) min = map.map(min, -1)
     let moved = false
-    maps[i].forEach((_oldStart, _oldEnd, newStart) => {
+    map.forEach((_oldStart, _oldEnd, newStart) => {
       moved = true
-      min = Math.min(min, carry(newStart))
+      min = Math.min(min, newStart)
     })
-    if (moved) return
-    const s = step as { from?: unknown; pos?: unknown }
-    if (typeof s.from === 'number') min = Math.min(min, carry(s.from))
-    else if (typeof s.pos === 'number') min = Math.min(min, carry(s.pos))
-    else unknown = true
-  })
-  if (unknown || min === Infinity) return null
+    if (moved) continue
+    const step = tr.steps[i] as { from?: unknown; pos?: unknown }
+    if (typeof step.from === 'number') min = Math.min(min, step.from)
+    else if (typeof step.pos === 'number') min = Math.min(min, step.pos)
+    else return null
+  }
+  if (min === Infinity) return null
   return tr.doc.resolve(Math.max(0, Math.min(min, tr.doc.content.size))).index(0)
 }

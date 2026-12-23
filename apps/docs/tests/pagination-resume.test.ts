@@ -246,6 +246,17 @@ describe('firstChangedTopLevelIndex', () => {
     expect(firstChangedTopLevelIndex(tr)).toBe(2)
   })
 
+  it('keeps the earliest edit through later replacements, marks and a split', () => {
+    const editor = three()
+    const second = editor.state.doc.child(0).nodeSize
+    const third = second + editor.state.doc.child(1).nodeSize
+    const tr = editor.state.tr.insertText('!', third + 2)
+    tr.addMark(second + 2, second + 4, editor.schema.marks.bold.create())
+    tr.insertText('replace', second + 1, second + 4)
+    tr.split(second + 3)
+    expect(firstChangedTopLevelIndex(tr)).toBe(1)
+  })
+
   it('a document attribute change is unknown', () => {
     const editor = three()
     const tr = editor.state.tr.setDocAttribute?.('x', 1) ?? editor.state.tr

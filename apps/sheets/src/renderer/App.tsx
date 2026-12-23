@@ -561,6 +561,7 @@ import {
   readChartVector as readChartVectorImpl,
   type VisualSyncContext,
 } from './visual-edit-sync'
+import { ChartSyncQueue } from './chart-sync-queue'
 import { formulaResultSyncBounds } from './chart-sync-pending'
 import {
   frameChangeEdit,
@@ -779,6 +780,7 @@ export function App({
   const spellSessionIgnoredRef = useRef<Set<string>>(new Set())
   const crossHighlightRef = useRef<CrossHighlightHandle | null>(null)
   const outlineGutterRef = useRef<OutlineGutterHandle | null>(null)
+  const chartSyncRef = useRef(new ChartSyncQueue())
   const visualInstallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sparklineDisposablesRef = useRef<{ dispose(): void }[]>([])
   const sparklineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -4420,6 +4422,7 @@ export function App({
       if (selectionAskRaf !== null) cancelAnimationFrame(selectionAskRaf)
       if (selectionAskSettleRaf !== null) cancelAnimationFrame(selectionAskSettleRaf)
       if (visualInstallTimerRef.current) clearTimeout(visualInstallTimerRef.current)
+      chartSyncRef.current.dispose()
       disposeVisuals(visualDisposablesRef.current)
       sparklineViewportKeyRef.current = ''
       const lazyState = lazyWorkbookRef.current
@@ -5608,6 +5611,8 @@ export function App({
     setCalcManual(false)
     // Values verified against the previous workbook mean nothing for this one.
     clearVerifiedFormulaValues()
+    chartSyncRef.current.dispose()
+    chartSyncRef.current = new ChartSyncQueue()
     const previous = lazyWorkbookRef.current
     if (previous) {
       clearLazyState(previous)
@@ -6439,12 +6444,6 @@ export function App({
     setVisualEditTick((tick) => tick + 1)
     queueDemoVisualInstallForActiveSheet()
   }
-
-  const chartSyncRef = useRef<{
-    timer: ReturnType<typeof setTimeout> | null
-    dirty: Map<string, CellBounds>
-    pending: Map<string, CellBounds>
-  }>({ timer: null, dirty: new Map(), pending: new Map() })
 
   function queueChartDataSync(sheetId: string, bounds: CellBounds): void {
     queueChartDataSyncImpl(visualSyncContext(), sheetId, bounds)

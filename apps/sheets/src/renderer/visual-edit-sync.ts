@@ -4,6 +4,7 @@
  * the App component passes a VisualSyncContext built fresh per call so refs
  * and state never go stale.
  */
+import type { ChartSyncQueue } from './chart-sync-queue'
 import { parseRange } from '@genoffice/xlsx-gateway/domain/cell-address'
 import { chartCategoryVector, seriesOrientation } from './chart-category-vector'
 import {
@@ -45,13 +46,7 @@ export interface VisualSyncContext {
   adapterRef: { readonly current: InMemoryWorkbookAdapter }
   univerRef: { readonly current: UniverRuntime | null }
   lazyWorkbookRef: { readonly current: LazyWorkbookState | null }
-  chartSyncRef: {
-    readonly current: {
-      timer: ReturnType<typeof setTimeout> | null
-      dirty: Map<string, CellBounds>
-      pending: Map<string, CellBounds>
-    }
-  }
+  chartSyncRef: { readonly current: ChartSyncQueue }
   setMessage: (message: string) => void
   refreshLazyVisuals: (state: LazyWorkbookState, chartKeys?: Iterable<string>) => void
   refreshDemoVisuals: () => void
@@ -65,23 +60,7 @@ export function queueChartDataSync(
   sheetId: string,
   bounds: CellBounds,
 ): void {
-  const previous = ctx.chartSyncRef.current.dirty.get(sheetId)
-  ctx.chartSyncRef.current.dirty.set(
-    sheetId,
-    previous
-      ? {
-          startRow: Math.min(previous.startRow, bounds.startRow),
-          endRow: Math.max(previous.endRow, bounds.endRow),
-          startColumn: Math.min(previous.startColumn, bounds.startColumn),
-          endColumn: Math.max(previous.endColumn, bounds.endColumn),
-        }
-      : bounds,
-  )
-  if (ctx.chartSyncRef.current.timer) clearTimeout(ctx.chartSyncRef.current.timer)
-  ctx.chartSyncRef.current.timer = setTimeout(() => {
-    ctx.chartSyncRef.current.timer = null
-    void runChartDataSync(ctx)
-  }, 500)
+  ctx.chartSyncRef.current.enqueue(sheetId, bounds, (dirty) => runChartDataSync(ctx, dirty))
 }
 
 /// Re-queues the ranges a sync held back while their formulas were still
@@ -92,13 +71,14 @@ export function flushPendingChartDataSync(ctx: VisualSyncContext): void {
   for (const [sheetId, bounds] of pending) queueChartDataSync(ctx, sheetId, bounds)
 }
 
-async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
+async function runChartDataSync(
+  ctx: VisualSyncContext,
+  dirty: ReadonlyMap<string, CellBounds>,
+): Promise<void> {
+  const queue = ctx.chartSyncRef.current
   const runtime = ctx.univerRef.current
   const workbook = runtime?.univerAPI.getActiveWorkbook()
   if (!runtime || !workbook) return
-  const dirty = new Map(ctx.chartSyncRef.current.dirty)
-  ctx.chartSyncRef.current.dirty.clear()
-  if (dirty.size === 0) return
   const state = ctx.lazyWorkbookRef.current
   const sheetNames = new Map(
     workbook.getSheets().map((sheet) => [sheet.getSheetId(), sheet.getSheetName()] as const),
@@ -125,6 +105,21 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
   }
   // Formula cells with no value to read would bake as 0 — a journaled
   // formula on a streamed workbook, or one the engine has not evaluated yet.
+  // Several charts often share a category or value range. Do not keep
+  // these reads across syncs, particularly while formulas are recalculating.
+  const grids = new Map<string, ReturnType<typeof readChartGrid>>()
+  const cachedGrid = (
+    source: LazyWorkbookState,
+    ref: string,
+    resolved: { sheetId: string; range: string },
+  ) => {
+    let grid = grids.get(ref)
+    if (!grid) {
+      grid = readChartGrid(source, runtime, resolved.sheetId, resolved.range)
+      grids.set(ref, grid)
+    }
+    return grid
+  }
   const readValues = async (
     ref: string,
   ): Promise<{ vector: ChartGridValue[]; pendingFormula: boolean } | null> => {
@@ -132,7 +127,7 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
     if (!resolved) return null
     try {
       if (state) {
-        const grid = await readChartGrid(state, runtime, resolved.sheetId, resolved.range)
+        const grid = await cachedGrid(state, ref, resolved)
         return { vector: grid.values.flat(), pendingFormula: grid.pendingFormula }
       }
       const target = workbook.getSheetBySheetId(resolved.sheetId)
@@ -150,8 +145,7 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
     const resolved = resolveRef(ref)
     if (!resolved) return null
     try {
-      if (state)
-        return (await readChartGrid(state, runtime, resolved.sheetId, resolved.range)).values
+      if (state) return (await cachedGrid(state, ref, resolved)).values
       const target = workbook.getSheetBySheetId(resolved.sheetId)
       return target ? (target.getRange(resolved.range).getValues() as ChartGridValue[][]) : null
     } catch {
@@ -166,7 +160,7 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
     const sheetId = resolveRef(ref)?.sheetId
     const bounds = sheetId === undefined ? undefined : dirty.get(sheetId)
     if (sheetId === undefined || !bounds) return
-    const pending = ctx.chartSyncRef.current.pending
+    const pending = queue.pending
     pending.set(sheetId, unionBounds(pending.get(sheetId), bounds))
   }
   const charts: { editKey: string; visualId: string; chart: ChartVisualState }[] = state
@@ -219,7 +213,10 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
             const numeric = typeof value === 'number' ? value : Number(String(value ?? '').trim())
             return Number.isFinite(numeric) ? numeric : 0
           })
-          if (JSON.stringify(values) !== JSON.stringify(series.values)) {
+          if (
+            values.length !== series.values.length ||
+            values.some((v, i) => v !== series.values[i])
+          ) {
             entry.values = values
             entry.valuesRef = series.valuesRef
           }
@@ -232,7 +229,10 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
           : null
         if (vector) {
           const categories = vector.map((value) => String(value ?? '').slice(0, 255))
-          if (JSON.stringify(categories) !== JSON.stringify(series.categories)) {
+          if (
+            categories.length !== series.categories.length ||
+            categories.some((v, i) => v !== series.categories[i])
+          ) {
             entry.categories = categories
             entry.categoriesRef = series.categoriesRef
           }
@@ -240,6 +240,7 @@ async function runChartDataSync(ctx: VisualSyncContext): Promise<void> {
       }
       if (entry.values !== undefined || entry.categories !== undefined) seriesEdits.push(entry)
     }
+    if (queue !== ctx.chartSyncRef.current || runtime !== ctx.univerRef.current) return
     if (seriesEdits.length === 0) {
       if (staleHydration) changed.add(editKey)
       continue

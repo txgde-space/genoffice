@@ -574,6 +574,7 @@ export const tr = {
   appMarginsNormal: 'Kenar boşlukları: normal',
   appMarginsWide: 'Kenar boşlukları: geniş',
   appMarginsNarrow: 'Kenar boşlukları: dar',
+  appMarginsCustom: 'Kenar boşlukları: özel',
   appPaperSizeNote: 'Kağıt boyutu: {name}',
   appPrintScaleNote: 'Yazdırma ölçeği: %{scale}',
   appFitAutomatic: 'otomatik',
@@ -611,6 +612,8 @@ export const tr = {
   appCsvExportNeedsFullLoad:
     'CSV dışa aktarma için çalışma kitabının tamamen yüklenmesi gerekir — yüklemenin bitmesini bekleyin.',
   appCsvExportTooLarge: 'Sayfa CSV olarak dışa aktarılamayacak kadar büyük.',
+  appCsvExportWorkbookTooLarge:
+    'Bu çalışma kitabı belleğe tamamen yüklenemeyecek kadar büyük, bu nedenle CSV olarak dışa aktarılamaz.',
   appCsvExportCanceled: 'CSV dışa aktarma iptal edildi.',
   appCsvExported: '{path} dışa aktarıldı.',
   appCsvExportedActiveOnly:
@@ -652,6 +655,8 @@ export const tr = {
     'Bu grafik türü o düzenlemeyi desteklemiyor; kaydetme durduruldu — grafik değişikliğini geri alın.',
   appSaveErrMoveOverlap:
     'Bir formül, biçimlendirilmiş aralık, çizim veya tablo taşınan satırlara yayılıyor; kaydetme durduruldu — taşımayı geri alın.',
+  appSaveErrPushedOff:
+    'Eklenen satırlar veya sütunlar kullanılan hücreleri sayfanın sonundan dışarı itiyor; kaydetme durduruldu — eklemeyi geri alın.',
   appFromTextCsvTitle: 'Geçerli seçime bir CSV/metin dosyası içe aktar',
   appCsvImported: 'Dosyadan {rows} satır × {columns} sütun {cell} konumuna içe aktarıldı.',
   appCsvEmpty: 'CSV dosyasında veri yok.',
@@ -1122,6 +1127,8 @@ export const tr = {
   appMarginNormal: 'Normal',
   appMarginWide: 'Geniş',
   appMarginNarrow: 'Dar',
+  appMarginCustom: 'Özel',
+  appMarginCustomOpen: 'Özel Kenar Boşlukları…',
   appOrientationLabel: 'Yön',
   appOrientationTitle: 'Yön — {value}',
   appPortrait: 'Dikey',
@@ -1647,4 +1654,21 @@ export const tr = {
   appVisualFlipV: 'Dikey Çevir',
   appVisualFlipH: 'Yatay Çevir',
   appCtxPasteVisual: 'Resim veya Şekil Yapıştır',
+  appCtxFloatCellPicture: 'Kayan Görsele Dönüştür',
+  appCellPictureFloatFailed: 'Bu hücre resmi kayan resme dönüştürülemedi.',
+  appSpellingBtn: 'Yazım Denetimi',
+  appPrevComment: 'Önceki Açıklama',
+  appNextComment: 'Sonraki Açıklama',
+  appWorkbookLinks: 'Çalışma Kitabı Bağlantıları',
+  appAccountingFormat: 'Finansal Sayı Biçimi',
+  appPercentStyle: 'Yüzde Stili',
+  appCommaStyle: 'Virgül Stili',
+  appFillShading: 'Dolgu Rengi',
+  appNumberFormatLabel: 'Sayı Biçimi',
+  appChartCatScatter: 'X Y (Dağılım)',
+  appChartCatCombo: 'Birleşik',
+  appNumTextTitle: 'Metin Olarak Saklanan Sayı',
+  appNumTextBody: 'Bu hücredeki sayı metin biçiminde ya da başında kesme işareti var.',
+  appNumTextConvert: 'Sayıya Dönüştür',
+  appNumTextIgnore: 'Hatayı Yoksay',
 } satisfies Record<keyof typeof zh, string>

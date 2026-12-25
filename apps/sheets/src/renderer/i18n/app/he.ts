@@ -503,6 +503,7 @@ export const he = {
   appMarginsNormal: 'שוליים: רגילים',
   appMarginsWide: 'שוליים: רחבים',
   appMarginsNarrow: 'שוליים: צרים',
+  appMarginsCustom: 'שוליים: מותאמים אישית',
   appPaperSizeNote: 'גודל נייר: {name}',
   appPrintScaleNote: 'קנה מידה להדפסה: {scale}%',
   appFitAutomatic: 'אוטומטי',
@@ -537,6 +538,8 @@ export const he = {
     'חוברת העבודה גדולה מכדי להיטען במלואה לזיכרון, ולכן לא ניתן להדפיס אותה או לייצא אותה ל-PDF.',
   appCsvExportNeedsFullLoad: 'ייצוא CSV דורש חוברת עבודה טעונה במלואה — המתן לסיום הטעינה.',
   appCsvExportTooLarge: 'הגיליון גדול מדי לייצוא כ-CSV.',
+  appCsvExportWorkbookTooLarge:
+    'חוברת העבודה גדולה מכדי להיטען במלואה לזיכרון, ולכן לא ניתן לייצא אותה כ-CSV.',
   appCsvExportCanceled: 'ייצוא ה-CSV בוטל.',
   appCsvExported: '{path} יוצא.',
   appCsvExportedActiveOnly:
@@ -574,6 +577,8 @@ export const he = {
     'סוג תרשים זה אינו תומך בעריכה זו; השמירה הופסקה — בטלו את שינוי התרשים.',
   appSaveErrMoveOverlap:
     'נוסחה, טווח מעוצב, צורה או טבלה חוצים את השורות שהוזזו; השמירה הופסקה — בטלו את ההזזה.',
+  appSaveErrPushedOff:
+    'השורות או העמודות שנוספו דוחפות תאים שבשימוש אל מעבר לסוף הגיליון; השמירה הופסקה — בטלו את ההוספה.',
   appFromTextCsvTitle: 'ייבוא קובץ CSV/טקסט אל הבחירה הנוכחית',
   appCsvImported: 'יובאו {rows} שורות × {columns} עמודות מהקובץ אל {cell}.',
   appCsvEmpty: 'אין נתונים בקובץ ה-CSV.',
@@ -1033,6 +1038,8 @@ export const he = {
   appMarginNormal: 'רגילים',
   appMarginWide: 'רחבים',
   appMarginNarrow: 'צרים',
+  appMarginCustom: 'מותאמים אישית',
+  appMarginCustomOpen: 'שוליים מותאמים אישית…',
   appOrientationLabel: 'כיוון הדפסה',
   appOrientationTitle: 'כיוון הדפסה — {value}',
   appPortrait: 'לאורך',
@@ -1551,6 +1558,8 @@ export const he = {
   appVisualFlipV: 'הפוך אנכית',
   appVisualFlipH: 'הפוך אופקית',
   appCtxPasteVisual: 'הדבק תמונה או צורה',
+  appCtxFloatCellPicture: 'המר לתמונה צפה',
+  appCellPictureFloatFailed: 'לא ניתן היה להמיר את תמונת התא לתמונה צפה.',
 
   // ── Spelling check (F7 / Review ▸ Proofing) ──
   appSpellTitle: 'איות',
@@ -1576,4 +1585,19 @@ export const he = {
   appSpellUnavailable: 'בדיקת האיות אינה זמינה בחלון זה.',
   appSpellReplaceAll: 'החלף הכול ב־«{suggestion}»',
   appSpellChangedAll: 'תוקנו {count} תאים של «{word}».',
+  appSpellingBtn: 'איות',
+  appPrevComment: 'הערה קודמת',
+  appNextComment: 'ההערה הבאה',
+  appWorkbookLinks: 'קישורי חוברת עבודה',
+  appAccountingFormat: 'תבנית מספר חשבונאית',
+  appPercentStyle: 'סגנון אחוזים',
+  appCommaStyle: 'סגנון פסיק',
+  appFillShading: 'צבע מילוי',
+  appNumberFormatLabel: 'תבנית מספר',
+  appChartCatScatter: 'XY (פיזור)',
+  appChartCatCombo: 'משולב',
+  appNumTextTitle: 'מספר המאוחסן כטקסט',
+  appNumTextBody: 'המספר בתא זה בתבנית טקסט או שקודם לו גרש.',
+  appNumTextConvert: 'המר למספר',
+  appNumTextIgnore: 'התעלם מהשגיאה',
 } satisfies Record<keyof typeof zh, string>

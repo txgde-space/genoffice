@@ -541,6 +541,7 @@ export const vi = {
   appMarginsNormal: 'Căn lề: bình thường',
   appMarginsWide: 'Căn lề: rộng',
   appMarginsNarrow: 'Căn lề: hẹp',
+  appMarginsCustom: 'Căn lề: tùy chỉnh',
   appPaperSizeNote: 'Khổ giấy: {name}',
   appPrintScaleNote: 'Tỷ lệ in: {scale}%',
   appFitAutomatic: 'tự động',
@@ -576,6 +577,8 @@ export const vi = {
     'Sổ làm việc này quá lớn để tải đầy đủ vào bộ nhớ, nên không thể in hoặc xuất ra PDF.',
   appCsvExportNeedsFullLoad: 'Xuất CSV cần sổ làm việc được tải đầy đủ — vui lòng đợi tải xong.',
   appCsvExportTooLarge: 'Trang tính quá lớn để xuất dưới dạng CSV.',
+  appCsvExportWorkbookTooLarge:
+    'Sổ làm việc này quá lớn để tải đầy đủ vào bộ nhớ, nên không thể xuất dưới dạng CSV.',
   appCsvExportCanceled: 'Đã hủy xuất CSV.',
   appCsvExported: 'Đã xuất {path}.',
   appCsvExportedActiveOnly:
@@ -616,6 +619,8 @@ export const vi = {
     'Loại biểu đồ này không hỗ trợ chỉnh sửa đó; đã hủy lưu — hãy hoàn tác thay đổi biểu đồ.',
   appSaveErrMoveOverlap:
     'Một công thức, vùng định dạng, hình vẽ hoặc bảng nằm trải dài qua các hàng đã di chuyển; đã hủy lưu — hãy hoàn tác việc di chuyển.',
+  appSaveErrPushedOff:
+    'Các hàng hoặc cột đã chèn đẩy những ô đang dùng ra ngoài cuối trang tính; đã hủy lưu — hãy hoàn tác việc chèn.',
   appFromTextCsvTitle: 'Nhập tệp CSV/văn bản vào vùng chọn hiện tại',
   appCsvImported: 'Đã nhập {rows} hàng × {columns} cột từ tệp vào {cell}.',
   appCsvEmpty: 'Tệp CSV không có dữ liệu.',
@@ -1082,6 +1087,8 @@ export const vi = {
   appMarginNormal: 'Bình thường',
   appMarginWide: 'Rộng',
   appMarginNarrow: 'Hẹp',
+  appMarginCustom: 'Tùy chỉnh',
+  appMarginCustomOpen: 'Lề tùy chỉnh…',
   appOrientationLabel: 'Hướng giấy',
   appOrientationTitle: 'Hướng giấy — {value}',
   appPortrait: 'Dọc',
@@ -1605,6 +1612,8 @@ export const vi = {
   appVisualFlipV: 'Lật dọc',
   appVisualFlipH: 'Lật ngang',
   appCtxPasteVisual: 'Dán ảnh hoặc hình',
+  appCtxFloatCellPicture: 'Chuyển thành ảnh nổi',
+  appCellPictureFloatFailed: 'Không thể chuyển ảnh trong ô này thành ảnh nổi.',
 
   // ── Spelling check (F7 / Review ▸ Proofing) ──
   appSpellTitle: 'Chính tả',
@@ -1630,4 +1639,19 @@ export const vi = {
   appSpellUnavailable: 'Kiểm tra chính tả không khả dụng trong cửa sổ này.',
   appSpellReplaceAll: 'Thay tất cả bằng "{suggestion}"',
   appSpellChangedAll: 'Đã sửa {count} ô chứa "{word}".',
+  appSpellingBtn: 'Chính tả',
+  appPrevComment: 'Chú thích trước',
+  appNextComment: 'Chú thích tiếp theo',
+  appWorkbookLinks: 'Liên kết sổ làm việc',
+  appAccountingFormat: 'Định dạng số kế toán',
+  appPercentStyle: 'Kiểu phần trăm',
+  appCommaStyle: 'Kiểu dấu phẩy',
+  appFillShading: 'Màu tô',
+  appNumberFormatLabel: 'Định dạng số',
+  appChartCatScatter: 'X Y (Tán xạ)',
+  appChartCatCombo: 'Kết hợp',
+  appNumTextTitle: 'Số được lưu dưới dạng văn bản',
+  appNumTextBody: 'Số trong ô này ở định dạng văn bản hoặc có dấu nháy đơn đứng trước.',
+  appNumTextConvert: 'Chuyển thành số',
+  appNumTextIgnore: 'Bỏ qua lỗi',
 } satisfies Record<keyof typeof zh, string>

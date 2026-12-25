@@ -547,6 +547,7 @@ export const hi = {
   appMarginsNormal: 'हाशिये: सामान्य',
   appMarginsWide: 'हाशिये: चौड़े',
   appMarginsNarrow: 'हाशिये: संकीर्ण',
+  appMarginsCustom: 'हाशिये: कस्टम',
   appPaperSizeNote: 'कागज़ का आकार: {name}',
   appPrintScaleNote: 'मुद्रण स्केल: {scale}%',
   appFitAutomatic: 'स्वचालित',
@@ -584,6 +585,8 @@ export const hi = {
   appCsvExportNeedsFullLoad:
     'CSV निर्यात के लिए पूरी तरह लोड की गई कार्यपुस्तिका चाहिए — लोडिंग पूरी होने तक प्रतीक्षा करें।',
   appCsvExportTooLarge: 'शीट बहुत बड़ी है, CSV के रूप में निर्यात नहीं की जा सकती।',
+  appCsvExportWorkbookTooLarge:
+    'यह वर्कबुक इतनी बड़ी है कि इसे पूरी तरह मेमोरी में लोड नहीं किया जा सकता, इसलिए इसे CSV के रूप में निर्यात नहीं किया जा सकता।',
   appCsvExportCanceled: 'CSV निर्यात रद्द किया गया।',
   appCsvExported: '{path} निर्यात किया गया।',
   appCsvExportedActiveOnly:
@@ -624,6 +627,8 @@ export const hi = {
     'यह चार्ट प्रकार उस संपादन का समर्थन नहीं करता; सहेजना रोक दिया गया — चार्ट बदलाव को पूर्ववत करें।',
   appSaveErrMoveOverlap:
     'कोई सूत्र, स्वरूपित श्रेणी, आकृति या तालिका स्थानांतरित पंक्तियों पर फैली है; सहेजना रोक दिया गया — उस स्थानांतरण को पूर्ववत करें।',
+  appSaveErrPushedOff:
+    'डाली गई पंक्तियाँ या स्तंभ उपयोग में आ रहे सेल को शीट के अंत से बाहर धकेल रहे हैं; सहेजना रोक दिया गया — उस सम्मिलन को पूर्ववत करें।',
   appFromTextCsvTitle: 'CSV/पाठ फ़ाइल को वर्तमान चयन में आयात करें',
   appCsvImported: 'फ़ाइल से {rows} पंक्तियाँ × {columns} स्तंभ {cell} में आयात किए गए।',
   appCsvEmpty: 'CSV फ़ाइल में कोई डेटा नहीं है।',
@@ -1091,6 +1096,8 @@ export const hi = {
   appMarginNormal: 'सामान्य',
   appMarginWide: 'चौड़े',
   appMarginNarrow: 'संकीर्ण',
+  appMarginCustom: 'कस्टम',
+  appMarginCustomOpen: 'कस्टम हाशिये…',
   appOrientationLabel: 'अभिविन्यास',
   appOrientationTitle: 'अभिविन्यास — {value}',
   appPortrait: 'पोर्ट्रेट',
@@ -1616,6 +1623,8 @@ export const hi = {
   appVisualFlipV: 'लंबवत पलटें',
   appVisualFlipH: 'क्षैतिज पलटें',
   appCtxPasteVisual: 'चित्र या आकृति पेस्ट करें',
+  appCtxFloatCellPicture: 'फ़्लोटिंग छवि में बदलें',
+  appCellPictureFloatFailed: 'इस कक्ष की छवि को फ़्लोटिंग छवि में बदला नहीं जा सका।',
 
   // ── Spelling check (F7 / Review ▸ Proofing) ──
   appSpellTitle: 'वर्तनी',
@@ -1641,4 +1650,19 @@ export const hi = {
   appSpellUnavailable: 'इस विंडो में वर्तनी जाँच उपलब्ध नहीं है।',
   appSpellReplaceAll: 'सबको "{suggestion}" से बदलें',
   appSpellChangedAll: '"{word}" वाले {count} सेल ठीक किए गए।',
+  appSpellingBtn: 'वर्तनी',
+  appPrevComment: 'पिछली टिप्पणी',
+  appNextComment: 'अगली टिप्पणी',
+  appWorkbookLinks: 'कार्यपुस्तिका लिंक',
+  appAccountingFormat: 'लेखा संख्या स्वरूप',
+  appPercentStyle: 'प्रतिशत शैली',
+  appCommaStyle: 'अल्पविराम शैली',
+  appFillShading: 'भराव रंग',
+  appNumberFormatLabel: 'संख्या स्वरूप',
+  appChartCatScatter: 'X Y (स्कैटर)',
+  appChartCatCombo: 'कॉम्बो',
+  appNumTextTitle: 'पाठ के रूप में संग्रहीत संख्या',
+  appNumTextBody: 'इस सेल की संख्या पाठ स्वरूप में है या उसके पहले एपॉस्ट्रॉफ़ है।',
+  appNumTextConvert: 'संख्या में बदलें',
+  appNumTextIgnore: 'त्रुटि अनदेखी करें',
 } satisfies Record<keyof typeof zh, string>

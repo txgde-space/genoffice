@@ -4,7 +4,9 @@
 /// name in workbook.xml. Untouched attributes and elements stay verbatim.
 
 import { columnIndex, parseRange } from '../domain/cell-address'
+import { MAX_PAGE_MARGIN_INCHES, type PageMarginsSetting } from '../shared/edit-schemas'
 import { parseSheetElements } from './xlsx-sheets'
+import { formulaOnGrid } from './xlsx-structure'
 
 export class PageSetupError extends Error {}
 
@@ -25,7 +27,7 @@ export interface SheetPageSetupState {
   readonly fitToWidth?: number | undefined
   readonly fitToHeight?: number | undefined
   readonly fitToPage?: boolean | undefined
-  readonly margins?: 'normal' | 'wide' | 'narrow' | undefined
+  readonly margins?: PageMarginsSetting | undefined
   readonly printGridlines?: boolean | undefined
   readonly printHeadings?: boolean | undefined
   readonly showGridlines?: boolean | undefined
@@ -396,17 +398,25 @@ export function applyPageSetupState(worksheetXml: string, state: SheetPageSetupS
   }
 
   if (state.margins !== undefined) {
-    const preset = MARGIN_PRESETS[state.margins]
+    const margins =
+      typeof state.margins === 'string' ? MARGIN_PRESETS[state.margins] : state.margins
+    const inches = (edge: keyof typeof margins): string => {
+      const value = margins[edge]
+      if (!Number.isFinite(value) || value < 0 || value > MAX_PAGE_MARGIN_INCHES) {
+        throw new PageSetupError(`Invalid ${edge} page margin.`)
+      }
+      return String(value)
+    }
     xml = mergeElementAttrs(
       xml,
       'pageMargins',
       {
-        left: String(preset.left),
-        right: String(preset.right),
-        top: String(preset.top),
-        bottom: String(preset.bottom),
-        header: String(preset.header),
-        footer: String(preset.footer),
+        left: inches('left'),
+        right: inches('right'),
+        top: inches('top'),
+        bottom: inches('bottom'),
+        header: inches('header'),
+        footer: inches('footer'),
       },
       /<pageSetup\b|<headerFooter\b|<rowBreaks\b|<colBreaks\b|<drawing\b|<legacyDrawing\b|<picture\b|<oleObjects\b|<tableParts\b|<extLst\b/,
     )
@@ -468,7 +478,7 @@ export function applyPrintAreas(
         xml,
         '_xlnm.Print_Area',
         sheetIndex,
-        printArea === null ? null : `${quoted}!${toAbsoluteRange(printArea)}`,
+        printArea === null ? null : `${quoted}!${formulaOnGrid(toAbsoluteRange(printArea))}`,
       )
     }
     if (printTitles !== undefined) {

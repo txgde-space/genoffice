@@ -856,7 +856,8 @@ export async function handleSave(
     ctx.setMessage(t('appSavingEdits', { count: total }))
     const result = await window.desktopApi.saveWorkbookEdits({
       sessionId: state.file.sessionId,
-      mode,
+      // a plain save with nothing left in the journal would be refused
+      mode: firstSaveAs ? 'save-as' : mode,
       ...(restoreWriteBack ? { restoreWriteBack: true } : {}),
       ...(quiet ? { quiet: true } : {}),
       ...(keepsSession ? { keepSession: true } : {}),
@@ -912,6 +913,7 @@ export async function handleSave(
             univerRef: ctx.univerRef,
             lazyWorkbookRef: ctx.lazyWorkbookRef,
             setMessage: ctx.setMessage,
+            reportFullLoadGate: (_verdict, tooLarge) => ctx.setMessage(tooLarge),
             requestSaveAs: () => void handleSave(ctx, 'save-as', quiet),
           },
           result.csvSaveAsPath,
@@ -1086,6 +1088,7 @@ const SAVE_ERROR_PATTERNS = [
   ['overlaps the moved rows', 'appSaveErrMoveOverlap'],
   ['Moving the header row of table', 'appSaveErrMoveOverlap'],
   ['Moving the totals row of table', 'appSaveErrMoveOverlap'],
+  ['off the end of the sheet', 'appSaveErrPushedOff'],
 ] as const
 
 export function localizeSaveError(message: string): string | null {

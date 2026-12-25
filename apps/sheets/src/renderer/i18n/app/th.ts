@@ -522,6 +522,7 @@ export const th = {
   appMarginsNormal: 'ระยะขอบ: ปกติ',
   appMarginsWide: 'ระยะขอบ: กว้าง',
   appMarginsNarrow: 'ระยะขอบ: แคบ',
+  appMarginsCustom: 'ระยะขอบ: กำหนดเอง',
   appPaperSizeNote: 'ขนาดกระดาษ: {name}',
   appPrintScaleNote: 'มาตราส่วนการพิมพ์: {scale}%',
   appFitAutomatic: 'อัตโนมัติ',
@@ -556,6 +557,8 @@ export const th = {
     'เวิร์กบุ๊กนี้ใหญ่เกินกว่าจะโหลดเข้าหน่วยความจำได้ทั้งหมด จึงไม่สามารถพิมพ์หรือส่งออกเป็น PDF ได้',
   appCsvExportNeedsFullLoad: 'การส่งออก CSV ต้องรอให้เวิร์กบุ๊กโหลดเต็มก่อน — รอให้โหลดเสร็จ',
   appCsvExportTooLarge: 'ชีตใหญ่เกินไป ส่งออกเป็น CSV ไม่ได้',
+  appCsvExportWorkbookTooLarge:
+    'เวิร์กบุ๊กนี้ใหญ่เกินกว่าจะโหลดเข้าหน่วยความจำได้ทั้งหมด จึงไม่สามารถส่งออกเป็น CSV ได้',
   appCsvExportCanceled: 'ยกเลิกการส่งออก CSV แล้ว',
   appCsvExported: 'ส่งออก {path} แล้ว',
   appCsvExportedActiveOnly:
@@ -595,6 +598,8 @@ export const th = {
     'แผนภูมิประเภทนี้ไม่รองรับการแก้ไขดังกล่าว ยกเลิกการบันทึกแล้ว — โปรดเลิกทำการเปลี่ยนแปลงแผนภูมินั้น',
   appSaveErrMoveOverlap:
     'มีสูตร ช่วงที่จัดรูปแบบ รูปร่าง หรือตารางคร่อมแถวที่ถูกย้าย ยกเลิกการบันทึกแล้ว — โปรดเลิกทำการย้ายนั้น',
+  appSaveErrPushedOff:
+    'แถวหรือคอลัมน์ที่แทรกดันเซลล์ที่ใช้งานอยู่ออกนอกท้ายแผ่นงาน ยกเลิกการบันทึกแล้ว — โปรดเลิกทำการแทรกนั้น',
   appFromTextCsvTitle: 'นำเข้าไฟล์ CSV/ข้อความไปยังส่วนที่เลือกปัจจุบัน',
   appCsvImported: 'นำเข้า {rows} แถว × {columns} คอลัมน์จากไฟล์ไปยัง {cell} แล้ว',
   appCsvEmpty: 'ไฟล์ CSV ไม่มีข้อมูล',
@@ -1055,6 +1060,8 @@ export const th = {
   appMarginNormal: 'ปกติ',
   appMarginWide: 'กว้าง',
   appMarginNarrow: 'แคบ',
+  appMarginCustom: 'กำหนดเอง',
+  appMarginCustomOpen: 'ระยะขอบแบบกำหนดเอง…',
   appOrientationLabel: 'การวางแนว',
   appOrientationTitle: 'การวางแนว — {value}',
   appPortrait: 'แนวตั้ง',
@@ -1574,6 +1581,8 @@ export const th = {
   appVisualFlipV: 'พลิกแนวตั้ง',
   appVisualFlipH: 'พลิกแนวนอน',
   appCtxPasteVisual: 'วางรูปภาพหรือรูปร่าง',
+  appCtxFloatCellPicture: 'แปลงเป็นรูปภาพลอย',
+  appCellPictureFloatFailed: 'ไม่สามารถแปลงรูปภาพในเซลล์นี้เป็นรูปภาพลอยได้',
 
   // ── Spelling check (F7 / Review ▸ Proofing) ──
   appSpellTitle: 'ตรวจการสะกดคำ',
@@ -1599,4 +1608,19 @@ export const th = {
   appSpellUnavailable: 'การตรวจการสะกดไม่พร้อมใช้งานในหน้าต่างนี้',
   appSpellReplaceAll: 'แทนที่ทั้งหมดด้วย "{suggestion}"',
   appSpellChangedAll: 'แก้ไขแล้ว {count} เซลล์ของ "{word}"',
+  appSpellingBtn: 'การสะกด',
+  appPrevComment: 'ข้อคิดเห็นก่อนหน้า',
+  appNextComment: 'ข้อคิดเห็นถัดไป',
+  appWorkbookLinks: 'ลิงก์เวิร์กบุ๊ก',
+  appAccountingFormat: 'รูปแบบตัวเลขทางบัญชี',
+  appPercentStyle: 'ลักษณะเปอร์เซ็นต์',
+  appCommaStyle: 'ลักษณะจุลภาค',
+  appFillShading: 'สีเติม',
+  appNumberFormatLabel: 'รูปแบบตัวเลข',
+  appChartCatScatter: 'X Y (กระจาย)',
+  appChartCatCombo: 'แบบผสม',
+  appNumTextTitle: 'ตัวเลขที่จัดเก็บเป็นข้อความ',
+  appNumTextBody: 'ตัวเลขในเซลล์นี้อยู่ในรูปแบบข้อความ หรือมีเครื่องหมายอะพอสทรอฟีนำหน้า',
+  appNumTextConvert: 'แปลงเป็นตัวเลข',
+  appNumTextIgnore: 'ละเว้นข้อผิดพลาด',
 } satisfies Record<keyof typeof zh, string>

@@ -580,6 +580,7 @@ export const ja = {
   appMarginsNormal: '余白：標準',
   appMarginsWide: '余白：広い',
   appMarginsNarrow: '余白：狭い',
+  appMarginsCustom: '余白：ユーザー設定',
   appPaperSizeNote: '用紙サイズ：{name}',
   appPrintScaleNote: '印刷の拡大縮小：{scale}%',
   appFitAutomatic: '自動',
@@ -618,6 +619,8 @@ export const ja = {
   appCsvExportNeedsFullLoad:
     'CSV エクスポートにはブックの完全読み込みが必要です — 読み込みの完了をお待ちください。',
   appCsvExportTooLarge: 'シートが大きすぎるため、CSV をエクスポートできません。',
+  appCsvExportWorkbookTooLarge:
+    'このブックは大きすぎて完全に読み込めないため、CSV としてエクスポートできません。',
   appCsvExportCanceled: 'CSV エクスポートをキャンセルしました。',
   appCsvExported: '{path} をエクスポートしました。',
   appCsvExportedActiveOnly:
@@ -659,6 +662,8 @@ export const ja = {
     'このグラフの種類はこの編集をサポートしていないため保存を中止しました — グラフの変更を元に戻してください。',
   appSaveErrMoveOverlap:
     '数式、書式設定された範囲、図形、またはテーブルが移動対象の行にまたがっているため保存を中止しました — 移動を元に戻してください。',
+  appSaveErrPushedOff:
+    '挿入した行または列により、使用中のセルがシートの末尾からはみ出すため保存を中止しました — 挿入を元に戻してください。',
   appFromTextCsvTitle: 'CSV/テキストファイルを現在の選択範囲にインポート',
   appCsvImported: 'ファイルから {rows} 行 × {columns} 列を {cell} にインポートしました。',
   appCsvEmpty: 'CSV ファイルにデータがありません。',
@@ -1138,6 +1143,8 @@ export const ja = {
   appMarginNormal: '標準',
   appMarginWide: '広い',
   appMarginNarrow: '狭い',
+  appMarginCustom: 'ユーザー設定',
+  appMarginCustomOpen: 'ユーザー設定の余白…',
   appOrientationLabel: '印刷の向き',
   appOrientationTitle: '印刷の向き — {value}',
   appPortrait: '縦',
@@ -1667,6 +1674,8 @@ export const ja = {
   appVisualFlipV: '上下反転',
   appVisualFlipH: '左右反転',
   appCtxPasteVisual: '図または図形を貼り付け',
+  appCtxFloatCellPicture: 'フローティング画像に変換',
+  appCellPictureFloatFailed: 'このセル内の画像をフローティング画像に変換できませんでした。',
 
   // ── Spelling check (F7 / Review ▸ Proofing) ──
   appSpellTitle: 'スペル チェック',
@@ -1692,4 +1701,19 @@ export const ja = {
   appSpellUnavailable: 'このウィンドウではスペルチェックを利用できません。',
   appSpellReplaceAll: 'すべて「{suggestion}」に置換',
   appSpellChangedAll: '「{word}」を {count} か所修正しました。',
+  appSpellingBtn: 'スペル チェック',
+  appPrevComment: '前のコメント',
+  appNextComment: '次のコメント',
+  appWorkbookLinks: 'ブックのリンク',
+  appAccountingFormat: '通貨表示形式',
+  appPercentStyle: 'パーセント スタイル',
+  appCommaStyle: '桁区切りスタイル',
+  appFillShading: '塗りつぶしの色',
+  appNumberFormatLabel: '表示形式',
+  appChartCatScatter: '散布図',
+  appChartCatCombo: '組み合わせ',
+  appNumTextTitle: '文字列として保存された数値',
+  appNumTextBody: 'このセルの数値は文字列形式か、先頭にアポストロフィが付いています。',
+  appNumTextConvert: '数値に変換する',
+  appNumTextIgnore: 'エラーを無視する',
 } satisfies Record<keyof typeof zh, string>

@@ -32,6 +32,9 @@ export const he = {
   aiAskSendNow: 'שלח עכשיו',
   aiAskQueue: 'הוסף לתור',
   aiAskUpdate: 'עדכן',
+  aiAskPolish: 'ליטוש',
+  aiAskShorten: 'קיצור',
+  aiAskExpand: 'הרחבה',
   aiChipPolish: 'לטש את הקטע הזה',
   aiChipShorten: 'קצר את הקטע הזה',
   aiChipExpand: 'הרחב את הקטע הזה',
@@ -195,7 +198,6 @@ export const he = {
   aiCmdImages: 'עודכנו {count} תמונות',
   aiCmdToc: 'הוסף תוכן עניינים ({count} ערכים)',
   aiCmdSkipped: ' (דולגו {count} בלוקים מוגנים)',
-  aiStarterMindMap: 'צור מפת חשיבה של המסמך הזה',
   aiMindMapBtn: 'מפת חשיבה AI',
   aiMindMapPrompt:
     'צור מפת חשיבה של המסמך הזה וארגן את הנושאים המרכזיים והמושגים המפתח לפי מבח הסעיפים',

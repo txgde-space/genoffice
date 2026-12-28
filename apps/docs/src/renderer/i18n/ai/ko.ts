@@ -33,6 +33,9 @@ export const ko = {
   aiAskSendNow: '지금 보내기',
   aiAskQueue: '대기열에 추가',
   aiAskUpdate: '업데이트',
+  aiAskPolish: '다듬기',
+  aiAskShorten: '간결하게',
+  aiAskExpand: '늘리기',
   aiChipPolish: '이 문단 다듬기',
   aiChipShorten: '이 문단 간결하게',
   aiChipExpand: '이 내용 확장하기',
@@ -202,7 +205,6 @@ export const ko = {
   aiCmdImages: '이미지 {count}장을 업데이트했습니다',
   aiCmdToc: '목차를 삽입했습니다({count}개 항목)',
   aiCmdSkipped: ' (보호된 블록 {count}개 건너뜀)',
-  aiStarterMindMap: '이 문서의 마인드맵 생성',
   aiMindMapBtn: 'AI 마인드맵',
   aiMindMapPrompt:
     '이 문서의 마인드맵을 생성하고, 장 구조에 따라 주요 주제와 핵심 개념을 정리해 주세요',

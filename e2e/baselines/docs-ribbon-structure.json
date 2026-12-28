@@ -1,31 +1,6 @@
 {
   "Home": [
     {
-      "group": "Genspark AI",
-      "controls": [
-        {
-          "name": "Genspark AI",
-          "tag": "button"
-        },
-        {
-          "name": "AI Summarize",
-          "tag": "button"
-        },
-        {
-          "name": "AI Polish",
-          "tag": "button"
-        },
-        {
-          "name": "AI Format",
-          "tag": "button"
-        },
-        {
-          "name": "AI Mind Map",
-          "tag": "button"
-        }
-      ]
-    },
-    {
       "group": "Convert",
       "controls": [
         {
@@ -119,6 +94,10 @@
           "tag": "button"
         },
         {
+          "name": "Underline",
+          "tag": "button"
+        },
+        {
           "name": "Strikethrough",
           "tag": "button"
         },
@@ -169,7 +148,8 @@
         },
         {
           "name": "Bullets",
-          "tag": "button"
+          "tag": "button",
+          "popup": true
         },
         {
           "name": "Numbering",
@@ -177,7 +157,8 @@
         },
         {
           "name": "Numbering",
-          "tag": "button"
+          "tag": "button",
+          "popup": true
         },
         {
           "name": "Multilevel list: choose or define a multilevel numbering format",
@@ -296,7 +277,8 @@
         },
         {
           "name": "Chart",
-          "tag": "button"
+          "tag": "button",
+          "popup": true
         }
       ]
     },
@@ -647,7 +629,7 @@
           "tag": "button"
         },
         {
-          "name": "Style",
+          "name": "Style APA",
           "tag": "button",
           "popup": true
         },

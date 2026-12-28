@@ -88,11 +88,85 @@ export function zoomAt(camera: Camera, screen: Point, requested: number): Camera
   return { x: screen.x - world.x * zoom, y: screen.y - world.y * zoom, zoom }
 }
 
+/**
+ * The view two fingers leave as they move from `from` to `to` on the screen: zoomed by how far
+ * apart they went, with the spot of the board that was between them still between them.
+ */
+export function pinched(camera: Camera, from: [Point, Point], to: [Point, Point]): Camera {
+  const between = ([a, b]: [Point, Point]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+  const apart = ([a, b]: [Point, Point]) => Math.hypot(a.x - b.x, a.y - b.y)
+  const zoom = Math.min(4, Math.max(0.1, (camera.zoom * apart(to)) / Math.max(1, apart(from))))
+  const world = worldPoint(between(from), camera)
+  const mid = between(to)
+  return { x: mid.x - world.x * zoom, y: mid.y - world.y * zoom, zoom }
+}
+
+const FIT_PAD = { x: 80, y: 55 }
+const FIT_MIN_ZOOM = 0.1
+
+/** Whether a fit shows all of `box`: one too large for the smallest zoom is cut off at its ends. */
+export function fitShows(box: Box, width: number, height: number): boolean {
+  return (
+    box.width * FIT_MIN_ZOOM <= width - 2 * FIT_PAD.x &&
+    box.height * FIT_MIN_ZOOM <= height - 2 * FIT_PAD.y
+  )
+}
+
 export function fitTo(box: Box, width: number, height: number): Camera {
-  const zoom = Math.max(0.1, Math.min(1.5, (width - 160) / box.width, (height - 110) / box.height))
+  const zoom = Math.max(
+    FIT_MIN_ZOOM,
+    Math.min(1.5, (width - 2 * FIT_PAD.x) / box.width, (height - 2 * FIT_PAD.y) / box.height),
+  )
   return {
     x: (width - box.width * zoom) / 2 - box.x * zoom,
     y: (height - box.height * zoom) / 2 - box.y * zoom,
     zoom,
   }
+}
+
+/** The part of the board a window of this size shows, inside the margin a fit leaves. */
+export function viewBox(camera: Camera, width: number, height: number): Box {
+  const { x, y } = worldPoint(FIT_PAD, camera)
+  return {
+    x,
+    y,
+    width: Math.max(0, width - 2 * FIT_PAD.x) / camera.zoom,
+    height: Math.max(0, height - 2 * FIT_PAD.y) / camera.zoom,
+  }
+}
+
+/** The camera that shows all of `box`: moved the least where it fits at this zoom, else fitted to it. */
+export function reveal(camera: Camera, box: Box, width: number, height: number): Camera {
+  const view = viewBox(camera, width, height)
+  if (box.width > view.width + 0.5 || box.height > view.height + 0.5)
+    return fitTo(box, width, height)
+  const shift = (start: number, size: number, from: number, room: number) =>
+    start < from ? from - start : Math.min(0, from + room - start - size)
+  const dx = shift(box.x, box.width, view.x, view.width)
+  const dy = shift(box.y, box.height, view.y, view.height)
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return camera
+  return { ...camera, x: camera.x + dx * camera.zoom, y: camera.y + dy * camera.zoom }
+}
+
+/**
+ * How far a stretch of the screen from `lo` to `hi` moves to show in the `size` from `from`,
+ * `room` clear of its edges: not at all when all of it shows already, and by its start when it
+ * is longer than the room there is.
+ */
+export function panToShow(lo: number, hi: number, from: number, size: number, room: number) {
+  if (lo >= from && hi <= from + size) return 0
+  if (hi - lo > size - 2 * room || lo < from + room) return from + room - lo
+  return from + size - room - hi
+}
+
+/**
+ * The part of a stretch from `lo` to `hi` left clear by a panel docked to one `side` of it and
+ * lying over it from `from` to `to`, measured from `lo`: what lies past the panel's inner edge.
+ * All of it when the panel does not lie over it.
+ */
+export function clearSpan(lo: number, hi: number, side: 'left' | 'right', from = hi, to = hi) {
+  if (to <= lo || from >= hi || to <= from) return { from: 0, size: hi - lo }
+  return side === 'left'
+    ? { from: Math.min(to, hi) - lo, size: hi - Math.min(to, hi) }
+    : { from: 0, size: Math.max(from, lo) - lo }
 }

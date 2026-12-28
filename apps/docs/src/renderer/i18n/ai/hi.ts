@@ -34,6 +34,9 @@ export const hi = {
   aiAskSendNow: 'अभी भेजें',
   aiAskQueue: 'कतार में जोड़ें',
   aiAskUpdate: 'अपडेट करें',
+  aiAskPolish: 'निखारें',
+  aiAskShorten: 'छोटा करें',
+  aiAskExpand: 'विस्तार करें',
   aiChipPolish: 'इस अंश को परिष्कृत करें',
   aiChipShorten: 'इस अंश को संक्षिप्त करें',
   aiChipExpand: 'इस अंश का विस्तार करें',
@@ -203,7 +206,6 @@ export const hi = {
   aiCmdImages: '{count} चित्र अपडेट किए गए',
   aiCmdToc: 'विषय-सूची सम्मिलित की गई ({count} प्रविष्टियाँ)',
   aiCmdSkipped: ' ({count} सुरक्षित ब्लॉक छोड़े गए)',
-  aiStarterMindMap: 'इस दस्तावेज़ का माइंड मैप बनाएँ',
   aiMindMapBtn: 'AI माइंड मैप',
   aiMindMapPrompt:
     'इस दस्तावेज़ का माइंड मैप बनाएँ और मुख्य विषयों तथा प्रमुख अवधारणाओं को अनुभाग संरचना के अनुसार व्यवस्थित करें',

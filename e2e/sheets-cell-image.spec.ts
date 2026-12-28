@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Page } from '@playwright/test'
 import { launchShell, closeAndSaveVideo, waitForPageWithUrl, screenshotPath } from './helpers'
+import { cellCentre } from './sheets-grid'
 
-// the drag-select check reads the selection through Univer's Facade
+// the selection and the cell positions are read through Univer's Facade
 process.env.GENOFFICE_DEBUG_HOOKS = '1'
 
 const FIXTURE = resolve(__dirname, '../apps/sheets/fixtures/generated/compatibility-basic.xlsx')
@@ -18,16 +19,9 @@ async function waitForWorkbook(page: Page): Promise<void> {
   await page.waitForTimeout(1_500)
 }
 
-async function gridOrigin(page: Page): Promise<{ x: number; y: number }> {
-  const grid = await page.evaluate(() => {
-    for (const canvas of document.querySelectorAll('canvas')) {
-      const rect = canvas.getBoundingClientRect()
-      if (rect.width > 500 && rect.height > 300) return { x: rect.x, y: rect.y }
-    }
-    return null
-  })
-  if (!grid) throw new Error('worksheet canvas not found')
-  return { x: grid.x + 46, y: grid.y + 24 }
+async function clickCell(page: Page, row: number, column: number): Promise<void> {
+  const { x, y } = await cellCentre(page, row, column)
+  await page.mouse.click(x, y)
 }
 
 /// [startRow, startColumn, endRow, endColumn] of the active selection.
@@ -90,7 +84,6 @@ test.describe('sheets: picture in cell', () => {
     try {
       const sheets = await waitForPageWithUrl(first.app, '://sheets/')
       await waitForWorkbook(sheets)
-      const origin = await gridOrigin(sheets)
       const nameBox = sheets.locator('[data-u-comp="defined-name"] input')
 
       // A floating picture first (Insert → Icons renders one at A1).
@@ -143,7 +136,7 @@ test.describe('sheets: picture in cell', () => {
       await expect(viewer).toHaveCount(0)
 
       // A second picture, anchored to E5, stays a floating file picture.
-      await sheets.mouse.click(origin.x + 74 * 4 + 37, origin.y + 20 * 4 + 10)
+      await clickCell(sheets, 4, 4)
       await expect(nameBox).toHaveValue('E5')
       await insertIconPicture(sheets)
       await expect(picture).toHaveCount(1)
@@ -223,8 +216,6 @@ test.describe('sheets: picture in cell', () => {
     const scratch = await mkdtemp(join(tmpdir(), 'genoffice-cell-image-clear-e2e-'))
     const workbook = join(scratch, 'cell-image-clear.xlsx')
     await copyFile(FIXTURE, workbook)
-    const cellCentre = (origin: { x: number; y: number }, column: number, row: number) =>
-      [origin.x + 74 * column + 37, origin.y + 20 * row + 10] as const
 
     // ── session 1: a picture placed this session ──
     const first = await launchShell({
@@ -235,7 +226,6 @@ test.describe('sheets: picture in cell', () => {
     try {
       const sheets = await waitForPageWithUrl(first.app, '://sheets/')
       await waitForWorkbook(sheets)
-      const origin = await gridOrigin(sheets)
       const nameBox = sheets.locator('[data-u-comp="defined-name"] input')
       const picture = sheets.locator('.xlsx-image')
       const cellImage = sheets.locator('.xlsx-cell-image')
@@ -246,18 +236,20 @@ test.describe('sheets: picture in cell', () => {
       await expect(cellImage).toHaveCount(1, { timeout: 10_000 })
 
       // A click on the picture cell selects it; a drag from it extends.
-      await sheets.mouse.click(...cellCentre(origin, 2, 2))
+      await clickCell(sheets, 2, 2)
       await expect(nameBox).toHaveValue('C3')
-      await sheets.mouse.click(...cellCentre(origin, 0, 0))
+      await clickCell(sheets, 0, 0)
       await expect(nameBox).toHaveValue('A1')
-      await sheets.mouse.click(...cellCentre(origin, 2, 2))
-      await sheets.mouse.move(...cellCentre(origin, 0, 0))
+      await clickCell(sheets, 2, 2)
+      const a1 = await cellCentre(sheets, 0, 0)
+      const b2 = await cellCentre(sheets, 1, 1)
+      await sheets.mouse.move(a1.x, a1.y)
       await sheets.mouse.down()
-      await sheets.mouse.move(...cellCentre(origin, 1, 1), { steps: 5 })
+      await sheets.mouse.move(b2.x, b2.y, { steps: 5 })
       await sheets.mouse.up()
       await expect.poll(() => activeRange(sheets)).toEqual([0, 0, 1, 1])
 
-      await sheets.mouse.click(...cellCentre(origin, 1, 0))
+      await clickCell(sheets, 0, 1)
       await sheets.keyboard.press('ArrowLeft')
       await expect(nameBox).toHaveValue('A1')
       await sheets.keyboard.press('Delete')
@@ -270,7 +262,7 @@ test.describe('sheets: picture in cell', () => {
       await expect(cellImage).toHaveCount(1, { timeout: 10_000 })
 
       // A second picture in E5, so the file carries two.
-      await sheets.mouse.click(...cellCentre(origin, 4, 4))
+      await clickCell(sheets, 4, 4)
       await expect(nameBox).toHaveValue('E5')
       await insertIconPicture(sheets)
       await picture.click({ button: 'right' })
@@ -296,12 +288,11 @@ test.describe('sheets: picture in cell', () => {
     try {
       const sheets = await waitForPageWithUrl(second.app, '://sheets/')
       await waitForWorkbook(sheets)
-      const origin = await gridOrigin(sheets)
       const nameBox = sheets.locator('[data-u-comp="defined-name"] input')
       const cellImage = sheets.locator('.xlsx-cell-image')
       await expect(cellImage).toHaveCount(2, { timeout: 15_000 })
 
-      await sheets.mouse.click(...cellCentre(origin, 3, 4))
+      await clickCell(sheets, 4, 3)
       await sheets.keyboard.press('ArrowRight')
       await expect(nameBox).toHaveValue('E5')
       await sheets.keyboard.press('Delete')
@@ -316,7 +307,7 @@ test.describe('sheets: picture in cell', () => {
       await expect(cellImage).toHaveCount(1, { timeout: 15_000 })
 
       // A typed value replaces the picture.
-      await sheets.mouse.click(...cellCentre(origin, 1, 0))
+      await clickCell(sheets, 0, 1)
       await sheets.keyboard.press('ArrowLeft')
       await expect(nameBox).toHaveValue('A1')
       await sheets.keyboard.type('hello', { delay: 50 })
@@ -330,6 +321,104 @@ test.describe('sheets: picture in cell', () => {
       }).toPass({ timeout: 20_000 })
     } finally {
       await closeAndSaveVideo(second, 'sheets-cell-image-clear-file')
+    }
+  })
+
+  test('a picture in a cell converts to a floating picture (genoffice#3270)', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'genoffice-cell-image-float-e2e-'))
+    const workbook = join(scratch, 'cell-image-float.xlsx')
+    await copyFile(FIXTURE, workbook)
+
+    // ── session 1: put a picture in A1 and save it into the file ──
+    const first = await launchShell({
+      onboardingSeen: true,
+      videoDir: 'sheets-cell-image-float',
+      openFile: workbook,
+    })
+    try {
+      const sheets = await waitForPageWithUrl(first.app, '://sheets/')
+      await waitForWorkbook(sheets)
+      await insertIconPicture(sheets)
+      await sheets.locator('.xlsx-image').click({ button: 'right' })
+      await sheets.getByRole('button', { name: 'Embed Image in Cell' }).click()
+      await expect(sheets.locator('.xlsx-cell-image')).toHaveCount(1, { timeout: 10_000 })
+      await saveWorkbook(first.app)
+      await expect(() => {
+        expect(sheetXml(workbook)).toMatch(/r="A1"[^>]*vm="/)
+      }).toPass({ timeout: 20_000 })
+    } finally {
+      await closeAndSaveVideo(first, 'sheets-cell-image-float')
+    }
+
+    // ── session 2: the file's picture leaves its cell, undo puts it back ──
+    const second = await launchShell({
+      onboardingSeen: true,
+      videoDir: 'sheets-cell-image-float-file',
+      openFile: workbook,
+    })
+    try {
+      const sheets = await waitForPageWithUrl(second.app, '://sheets/')
+      await waitForWorkbook(sheets)
+      const picture = sheets.locator('.xlsx-image')
+      const cellImage = sheets.locator('.xlsx-cell-image')
+      await expect(cellImage).toHaveCount(1, { timeout: 15_000 })
+      const before = await cellImage.boundingBox()
+      await sheets.screenshot({ path: screenshotPath('sheets-cell-image-before-float') })
+
+      const convert = async (): Promise<void> => {
+        const box = await cellImage.boundingBox()
+        if (!box) throw new Error('cell picture not shown')
+        const centre = [box.x + box.width / 2, box.y + box.height / 2] as const
+        await sheets.mouse.click(...centre)
+        await expect(sheets.locator('[data-u-comp="defined-name"] input')).toHaveValue('A1')
+        await sheets.mouse.click(...centre, { button: 'right' })
+        await sheets.getByText('Convert to Floating Image', { exact: true }).click()
+        await expect(cellImage).toHaveCount(0, { timeout: 10_000 })
+        await expect(picture).toHaveCount(1)
+      }
+      await convert()
+      // The picture stays where the cell showed it.
+      const after = await picture.boundingBox()
+      const centre = (box: { x: number; y: number; width: number; height: number } | null) =>
+        box ? [box.x + box.width / 2, box.y + box.height / 2] : [Number.NaN, Number.NaN]
+      const [beforeX = 0, beforeY = 0] = centre(before)
+      const [afterX = 0, afterY = 0] = centre(after)
+      expect(Math.abs(afterX - beforeX)).toBeLessThan(2)
+      expect(Math.abs(afterY - beforeY)).toBeLessThan(2)
+      // The cell overlay sits a little inside the gridlines.
+      expect(after?.width ?? 0).toBeLessThanOrEqual((before?.width ?? 0) + 4)
+      expect(after?.height ?? 0).toBeLessThanOrEqual((before?.height ?? 0) + 4)
+      await sheets.screenshot({ path: screenshotPath('sheets-cell-image-floated') })
+
+      await clickCell(sheets, 6, 4)
+      await sheets.keyboard.press('ControlOrMeta+z')
+      await expect(cellImage).toHaveCount(1, { timeout: 10_000 })
+      await expect(picture).toHaveCount(0)
+      await convert()
+
+      await saveWorkbook(second.app)
+      await expect(() => {
+        const xml = sheetXml(workbook)
+        expect(xml).not.toMatch(/r="A1"[^>]*vm="/)
+        expect(xml).toContain('<drawing ')
+      }).toPass({ timeout: 20_000 })
+    } finally {
+      await closeAndSaveVideo(second, 'sheets-cell-image-float-file')
+    }
+
+    // ── session 3: the saved file reopens with a floating picture only ──
+    const third = await launchShell({
+      onboardingSeen: true,
+      videoDir: 'sheets-cell-image-float-reopen',
+      openFile: workbook,
+    })
+    try {
+      const sheets = await waitForPageWithUrl(third.app, '://sheets/')
+      await waitForWorkbook(sheets)
+      await expect(sheets.locator('.xlsx-image')).toHaveCount(1, { timeout: 15_000 })
+      await expect(sheets.locator('.xlsx-cell-image')).toHaveCount(0)
+    } finally {
+      await closeAndSaveVideo(third, 'sheets-cell-image-float-reopen')
     }
   })
 })

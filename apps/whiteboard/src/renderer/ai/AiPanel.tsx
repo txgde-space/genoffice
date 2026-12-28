@@ -3,7 +3,6 @@ import { createIpcTransport, streamText } from '@genoffice/agent-core'
 import type { Lang } from '@genoffice/i18n'
 import {
   AiModelPicker,
-  AiPanelSideButton,
   AiTypingIndicator,
   GensparkChat,
   GensparkComposer,
@@ -17,8 +16,7 @@ import {
 } from '@genoffice/ui'
 import type { WhiteboardAiApi, WhiteboardApi } from '../../shared/api'
 import { fitPicture } from './fit-picture'
-import type { Board } from '../../shared/board'
-import { Icon } from '../icons'
+import { FL_STACK, Icon } from '../icons'
 import { summarizeOps, type OpName, type RejectedOp, type RejectReason } from '../../ops'
 import {
   BOARD_SYSTEM_PROMPT,
@@ -26,6 +24,7 @@ import {
   buildBoardRequest,
   parseBoardReply,
   type BoardReply,
+  type Titled,
 } from './board-assistant'
 import type { StringKey } from '../i18n/locale'
 import { translateFor } from '../i18n/locale'
@@ -35,6 +34,7 @@ interface Request {
   user: string
   // the object each short id in `user` stands for
   ids: ReadonlyMap<string, string>
+  page: string
 }
 
 const OP_LABEL: Record<OpName, StringKey> = {
@@ -73,6 +73,7 @@ interface Message {
   prompt: string
   reply: BoardReply
   ids: ReadonlyMap<string, string>
+  page: string
   inserted?: boolean
   rejected?: RejectedOp[]
 }
@@ -83,9 +84,11 @@ export function AiPanel({
   open,
   hasModelSettings,
   board,
+  page,
   selection,
   asked,
   generatePicture,
+  view,
   onClose,
   onInsert,
 }: {
@@ -93,16 +96,21 @@ export function AiPanel({
   lang: Lang
   open: boolean
   hasModelSettings: boolean
-  board: Board
+  board: Titled
+  /** the page `board` is: a reply goes onto the page it was asked on */
+  page: string
   selection: ReadonlySet<string>
   /** a request spoken to voice control: sent as it arrives, and its reply goes onto the board */
   asked?: { text: string; nonce: number }
   /** absent where no image can be generated: the assistant is then not told about pictures */
   generatePicture?: WhiteboardApi['generatePicture']
+  /** the part of the board on screen, which "the top right corner" is a corner of */
+  view(): { x: number; y: number; width: number; height: number } | undefined
   onClose(): void
   onInsert(
     reply: BoardReply,
     ids: ReadonlyMap<string, string>,
+    page: string,
   ): false | { applied: boolean; rejected: RejectedOp[] }
 }) {
   const t = translateFor(lang)
@@ -195,7 +203,8 @@ export function AiPanel({
     if (!prompt || run.current) return
     const request = retry ?? {
       prompt,
-      ...buildBoardRequest(board, selection, sendScope, prompt, history),
+      page,
+      ...buildBoardRequest(board, selection, sendScope, prompt, history, view()),
     }
     const controller = new AbortController()
     run.current = controller
@@ -261,13 +270,14 @@ export function AiPanel({
         if (controller.signal.aborted) return
       }
       // nobody is at the panel to press Apply for a spoken request
-      const outcome = spoken !== undefined && insert.current(reply, request.ids)
+      const outcome = spoken !== undefined && insert.current(reply, request.ids, request.page)
       setHistory((last) => [
         ...last,
         {
           prompt,
           reply,
           ids: request.ids,
+          page: request.page,
           ...(outcome ? { inserted: outcome.applied, rejected: outcome.rejected } : {}),
         },
       ])
@@ -320,10 +330,9 @@ export function AiPanel({
       data-side={side}
       hidden={!open}
       title="Genspark"
-      aria-label="Genspark AI"
+      aria-label="Genspark"
       actions={
         <>
-          <AiPanelSideButton lang={lang} onMove={api.setPanelSide} />
           {(history.length > 0 || failed) && (
             <button
               className="ai-header-btn"
@@ -332,7 +341,7 @@ export function AiPanel({
               aria-label={t('aiNewChat')}
               onClick={resetChat}
             >
-              <IconNewChat size={16} />
+              <IconNewChat size={15} />
             </button>
           )}
           <button
@@ -353,9 +362,7 @@ export function AiPanel({
             title={t('aiEmptyTitle')}
             body={
               <>
-                {t('aiEmptyHintTopic')}
-                <br />
-                {t('aiEmptyHintHelp')}
+                {t('aiEmptyHintTopic')} {t('aiEmptyHintHelp')}
               </>
             }
             prompts={[
@@ -368,12 +375,8 @@ export function AiPanel({
                 onSelect: () => startDraft(t('aiPromptFlowchartDraft')),
               },
               {
-                label: t('aiPromptSwimlane'),
-                onSelect: () => startDraft(t('aiPromptSwimlaneDraft')),
-              },
-              {
-                label: t('aiPromptOrgChart'),
-                onSelect: () => startDraft(t('aiPromptOrgChartDraft')),
+                label: t('aiPromptTree'),
+                onSelect: () => startDraft(t('aiPromptTreeDraft')),
               },
               {
                 label: t('aiPromptSummarize'),
@@ -382,6 +385,10 @@ export function AiPanel({
               {
                 label: t('aiPromptGroup'),
                 onSelect: () => startDraft(t('aiPromptGroupDraft'), true),
+              },
+              {
+                label: t('aiPromptActions'),
+                onSelect: () => startDraft(t('aiPromptActionsDraft'), true),
               },
             ]}
           />
@@ -428,7 +435,7 @@ export function AiPanel({
                 type="button"
                 disabled={item.inserted}
                 onClick={() => {
-                  const outcome = onInsert(item.reply, item.ids)
+                  const outcome = onInsert(item.reply, item.ids, item.page)
                   if (outcome)
                     setHistory((last) =>
                       last.map((message, i) =>
@@ -439,7 +446,7 @@ export function AiPanel({
                     )
                 }}
               >
-                <Icon name={item.inserted ? 'board' : 'add'} />
+                <Icon name={item.inserted ? 'inserted' : 'insert'} size={FL_STACK} />
                 {item.reply.ops?.length
                   ? t(item.inserted ? 'aiApplied' : 'aiApply')
                   : t(item.inserted ? 'aiInserted' : 'aiInsert')}

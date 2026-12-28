@@ -1,8 +1,15 @@
 import ReactDOM from 'react-dom/client'
 import { htmlDir, htmlLang, type Lang } from '@genoffice/i18n'
-import { applyAiPanelPrefs, installScreenTips } from '@genoffice/ui'
+import {
+  applyAiPanelPrefs,
+  registerAiPanelPrefsWriter,
+  installDialogDrag,
+  installScreenTips,
+} from '@genoffice/ui'
 
 import '@genoffice/ui/tokens.css'
+// the drawn ribbon glyphs' colour classes (read the --wd-ico-* tokens above)
+import '@genoffice/ui/word-glyph.css'
 import '@genoffice/ui/screentip.css'
 import '@genoffice/ui/ai-model-picker.css'
 import '@genoffice/ui/ai-queue-strip.css'
@@ -16,9 +23,12 @@ import '@genoffice/ui/markdown.css'
 import 'katex/dist/katex.min.css'
 import '@genoffice/ui/ai-panel-prefs.css'
 import '@genoffice/ui/ai-scope-quote.css'
+import '@genoffice/ui/ai-panel-look.css'
 import '@genoffice/ui/ai-composer.css'
+import '@genoffice/ui/ai-ask-popover.css'
 import '@genoffice/ui/image-viewer.css'
 import '@univerjs/preset-sheets-core/lib/index.css'
+import '@genoffice/ui/dialog-base.css'
 
 import { App } from './App'
 import {
@@ -32,6 +42,16 @@ import { separatorsForLocale, setNumberSeparators } from './number-separators'
 import { setRegionalFormat } from './regional-format'
 import type { DocTheme, UiTheme } from '../shared/desktop-api'
 import './styles.css'
+import '@genoffice/ui/dialog.css'
+import './dialogs.css'
+import './dialogs-format.css'
+import './dialogs-page.css'
+import './dialogs-data.css'
+import './dialogs-insert.css'
+import './dialogs-tools.css'
+import './dialogs-objects.css'
+import './dialogs-engine.css'
+import { installEngineDialogs } from './engine-dialogs'
 
 if (import.meta.hot) {
   import.meta.hot.on('vite:beforeUpdate', ({ updates }) => {
@@ -46,6 +66,8 @@ const root = document.getElementById('root')
 if (!root) throw new Error('Missing application root.')
 
 installScreenTips()
+installDialogDrag()
+installEngineDialogs()
 installCanvasFontFallback()
 
 function applyTheme(theme: UiTheme): void {
@@ -121,6 +143,9 @@ async function bootstrap(): Promise<void> {
     .then(applyAiPanelPrefs)
     .catch(() => {})
   window.desktopApi?.onAiPanelPrefsChanged?.(applyAiPanelPrefs)
+  registerAiPanelPrefsWriter(
+    (patch) => window.desktopApi?.setAiPanelPrefs?.(patch) ?? Promise.resolve(),
+  )
   ReactDOM.createRoot(root!).render(
     <LocaleProvider initial={lang}>
       <App queuedWorkbookAtBoot={queuedWorkbookAtBoot === true} />

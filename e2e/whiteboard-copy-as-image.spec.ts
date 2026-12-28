@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { blankBoard } from '../apps/whiteboard/src/shared/board'
+import { onePage } from '../apps/whiteboard/tests/one-page'
 import { launchShell, closeAndSaveVideo, waitForPageWithUrl } from './helpers'
 
 test('the selected objects are copied as a picture of just those objects', async () => {
@@ -21,10 +21,7 @@ test('the selected objects are copied as a picture of just those objects', async
   })
   await writeFile(
     source,
-    JSON.stringify({
-      ...blankBoard('picture'),
-      shapes: [box('a', 100, '#ff0000'), box('b', 600, '#00ff00')],
-    }),
+    JSON.stringify(onePage([box('a', 100, '#ff0000'), box('b', 600, '#00ff00')], 'picture')),
   )
   const launched = await launchShell({
     onboardingSeen: true,
@@ -35,7 +32,7 @@ test('the selected objects are copied as a picture of just those objects', async
     const { app } = launched
     const board = await waitForPageWithUrl(app, '://whiteboard/')
     await expect(board.locator('[data-shape]')).toHaveCount(2)
-    const ai = board.locator('button[aria-label="Genspark AI"][aria-pressed="true"]')
+    const ai = board.locator('button[aria-label="Genspark"][aria-pressed="true"]')
     if (await ai.count()) await ai.click()
     await app.evaluate(({ clipboard }) => clipboard.clear())
     // the size of the picture on the clipboard and its fill, read left of the label; the

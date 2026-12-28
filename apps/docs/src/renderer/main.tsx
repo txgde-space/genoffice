@@ -7,6 +7,8 @@ import { setAuthorName } from './author-name'
 import { LocaleProvider, setModuleLang } from './i18n/locale'
 import type { DocTheme, UiTheme } from '../shared/ipc'
 import '@genoffice/ui/tokens.css'
+import '@genoffice/ui/word-glyph.css'
+import '@genoffice/ui/ink-pens.css'
 import '@genoffice/ui/screentip.css'
 import '@genoffice/ui/ai-model-picker.css'
 import '@genoffice/ui/ai-queue-strip.css'
@@ -22,14 +24,29 @@ import '@genoffice/ui/ai-panel-prefs.css'
 import '@genoffice/ui/ai-scope-quote.css'
 import '@genoffice/ui/image-viewer.css'
 import '@genoffice/ui/genspark-panel.css'
+import '@genoffice/ui/ai-panel-look.css'
 import '@genoffice/ui/ai-composer.css'
+import '@genoffice/ui/ai-ask-popover.css'
+import '@genoffice/ui/dialog-base.css'
 import './styles.css'
+import '@genoffice/ui/dialog.css'
+import './dialogs.css'
+import './dialogs-format.css'
+import './dialogs-page.css'
+import './dialogs-insert.css'
+import './dialogs-review.css'
 import './fonts/fonts.css'
-import { applyAiPanelPrefs, installScreenTips } from '@genoffice/ui'
+import {
+  applyAiPanelPrefs,
+  registerAiPanelPrefsWriter,
+  installDialogDrag,
+  installScreenTips,
+} from '@genoffice/ui'
 import { connectAppWideMeasurementUnit } from './units'
 import { setAltChunkHtmlConverter } from '@genoffice/docx-engine'
 
 installScreenTips()
+installDialogDrag()
 installKeyLayer()
 if (window.desktop?.convertAltChunkHtml) {
   setAltChunkHtmlConverter((html) => window.desktop.convertAltChunkHtml(html))
@@ -86,6 +103,9 @@ async function bootstrap(): Promise<void> {
     .then(applyAiPanelPrefs)
     .catch(() => {})
   window.desktop?.onAiPanelPrefsChanged?.(applyAiPanelPrefs)
+  registerAiPanelPrefsWriter(
+    (patch) => window.desktop?.setAiPanelPrefs?.(patch) ?? Promise.resolve(),
+  )
   await window.desktop
     ?.getAuthorName?.()
     .then(setAuthorName)

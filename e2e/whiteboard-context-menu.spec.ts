@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { blankBoard } from '../apps/whiteboard/src/shared/board'
+import { onePage } from '../apps/whiteboard/tests/one-page'
 import { launchShell, closeAndSaveVideo, waitForPageWithUrl } from './helpers'
 
 test('a right-click opens a menu for the object under it, and for the empty canvas', async () => {
@@ -19,10 +19,7 @@ test('a right-click opens a menu for the object under it, and for the empty canv
     color: '#bfdbfe',
     text: id,
   })
-  await writeFile(
-    source,
-    JSON.stringify({ ...blankBoard('menu'), shapes: [box('a', 100), box('b', 400)] }),
-  )
+  await writeFile(source, JSON.stringify(onePage([box('a', 100), box('b', 400)], 'menu')))
   const launched = await launchShell({
     onboardingSeen: true,
     videoDir: 'whiteboard-context-menu',
@@ -35,7 +32,7 @@ test('a right-click opens a menu for the object under it, and for the empty canv
     const item = (name: string) => menu.getByRole('menuitem', { name })
     await expect(shapes).toHaveCount(2)
     // the AI panel would cover the left of the board in a narrow window
-    const ai = board.locator('button[aria-label="Genspark AI"][aria-pressed="true"]')
+    const ai = board.locator('button[aria-label="Genspark"][aria-pressed="true"]')
     if (await ai.count()) await ai.click()
 
     // the object under the pointer becomes the selection the menu acts on

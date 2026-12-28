@@ -1,6 +1,12 @@
 import JSZip from 'jszip'
-import { describe, expect, it } from 'vitest'
-import { readVsdx, writeVsdx, type VisioPath, type VsdxDrawPage } from '../src/index'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  readVsdx,
+  writeVsdx,
+  type VisioPath,
+  type VsdxDrawPage,
+  type VsdxDrawShape,
+} from '../src/index'
 import { PNG } from './fixture'
 
 const square = (x: number, y: number, width: number, height: number): VisioPath => ({
@@ -192,7 +198,48 @@ describe('writeVsdx', () => {
   it('writes an empty page for a drawing with none, and the same bytes each time', async () => {
     const empty = await writeVsdx([])
     expect((await readVsdx(empty)).pages).toHaveLength(1)
-    expect(Array.from(await writeVsdx([]))).toEqual(Array.from(empty))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.now() + 90_000)
+      expect(Array.from(await writeVsdx([]))).toEqual(Array.from(empty))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives a reader without gradient stops a two-colour pattern and underlined words', async () => {
+    const stops = [
+      { offset: 0, color: '#ffffff' },
+      { offset: 1, color: '#c0c0c0' },
+    ]
+    const shape = (y: number, gradient: VsdxDrawShape['gradient']): VsdxDrawShape => ({
+      box: { x: 0, y, width: 100, height: 50 },
+      paths: [square(0, y, 100, 50)],
+      fill: '#ffffff',
+      gradient,
+      text: {
+        value: 'a',
+        size: 12,
+        color: '#000000',
+        underline: true,
+        align: 'center',
+        vertical: 'middle',
+      },
+    })
+    const bytes = await writeVsdx(
+      page([
+        shape(0, { kind: 'radial', cx: 1, cy: 1, stops }),
+        shape(100, { kind: 'linear', angle: 90, stops }),
+      ]),
+    )
+    const xml = await (await JSZip.loadAsync(bytes)).file('visio/pages/page1.xml')!.async('string')
+    expect(xml.match(/N="FillPattern" V="(\d+)"/g)).toEqual([
+      'N="FillPattern" V="39"',
+      'N="FillPattern" V="28"',
+    ])
+    expect(xml.match(/N="FillBkgnd" V="#c0c0c0"/g)).toHaveLength(2)
+    const doc = await readVsdx(bytes)
+    expect(doc.pages[0].shapes.map((item) => item.textStyle.underline)).toEqual([true, true])
   })
 
   it('writes a fill that shows through or runs through stops, and the heads of a line', async () => {

@@ -1,6 +1,5 @@
 import {
   aiPanelWidthAtPointer,
-  AiPanelSideButton,
   AiModelPicker,
   type AiModelPickerBridge,
   AiRollbackButton,
@@ -14,6 +13,9 @@ import {
   planWorkSessions,
   settleRolledBack,
   unmarkRolledBack,
+  IconNewChat,
+  IconSidebarCollapse,
+  aiReplyStyleSuffix,
 } from '@genoffice/ui'
 import {
   AI_PANEL_WIDTH_DEFAULT,
@@ -23,7 +25,7 @@ import {
   saveAiPanelWidth,
 } from '@genoffice/ui'
 import { memo, useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactElement } from 'react'
 import { AgentLoop, composeSkills, withAttachedSkills } from '@genoffice/agent-core'
 import type { AgentImage } from '@genoffice/agent-core'
 import type { AiSettings } from '@genoffice/ai-provider'
@@ -786,7 +788,7 @@ export const AiPanel = memo(function AiPanel({
         ),
       ]),
       captureSnapshot: () => depsRef.current.getSnapshot(),
-      systemSuffix: () => aiLangDirective(langRef.current),
+      systemSuffix: () => aiReplyStyleSuffix(() => aiLangDirective(langRef.current)),
       events: {
         onText: (text) => patchLast({ text }),
         onToolStart: (call) => {
@@ -1164,8 +1166,12 @@ export const AiPanel = memo(function AiPanel({
     if (!preset || preset.nonce === presetNonceRef.current) return
     presetNonceRef.current = preset.nonce
     // while a run is active the request lands in the composer as the user phrased it, never as protocol text
-    if (loopRef.current?.busy) setPrompt(preset.displayText ?? preset.text)
-    else send(preset.text, preset.displayText, false, undefined, preset.scope)
+    if (busy || loopRef.current?.busy) {
+      // it waits after what is typed there
+      const waiting = preset.displayText ?? preset.text
+      setPrompt((typed) => (typed.trim() ? `${typed}\n${waiting}` : waiting))
+      inputRef.current?.focus()
+    } else send(preset.text, preset.displayText, false, undefined, preset.scope)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset])
 
@@ -1278,10 +1284,6 @@ export const AiPanel = memo(function AiPanel({
           Genspark
         </span>
         <div className="ai-panel-header-actions">
-          <AiPanelSideButton
-            lang={lang}
-            onMove={(side) => window.htmlApi.setAiPanelPrefs({ side })}
-          />
           {chat.length > 0 && (
             <button
               className="ai-header-btn"
@@ -1301,7 +1303,7 @@ export const AiPanel = memo(function AiPanel({
               data-tip={t('aiNewChat')}
               aria-label={t('aiNewChat')}
             >
-              <IconNewChat />
+              <IconNewChat size={15} />
             </button>
           )}
           <button
@@ -1310,7 +1312,7 @@ export const AiPanel = memo(function AiPanel({
             data-tip={t('aiCollapsePanel')}
             aria-label={t('aiCollapsePanel')}
           >
-            <IconCollapse />
+            <IconSidebarCollapse size={15} />
           </button>
         </div>
       </header>
@@ -1703,6 +1705,7 @@ export const AiPanel = memo(function AiPanel({
         )}
         {attachNotice && <div className="ai-attach-notice">{attachNotice}</div>}
         <AiComposer
+          replyStyleLang={lang}
           queueStrip={
             <AiQueueStrip
               items={msgQueue.queued}
@@ -1749,54 +1752,6 @@ export const AiPanel = memo(function AiPanel({
     </aside>
   )
 })
-
-function Svg({ children }: { children: ReactNode }): ReactElement {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-      aria-hidden
-    >
-      {children}
-    </svg>
-  )
-}
-
-function IconNewChat(): ReactElement {
-  return (
-    <Svg>
-      <path
-        d="M13.5 7.2v-3A1.7 1.7 0 0 0 11.8 2.5H4.2a1.7 1.7 0 0 0-1.7 1.7v6.1a1.7 1.7 0 0 0 1.7 1.7h1.1v2l2.6-2h1.3"
-        strokeLinejoin="round"
-      />
-      <path d="M12.2 9.4v4M10.2 11.4h4" />
-    </Svg>
-  )
-}
-
-function IconCollapse(): ReactElement {
-  return (
-    <svg
-      width={15}
-      height={15}
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.248"
-      strokeLinecap="round"
-      aria-hidden
-    >
-      <rect x="1.5" y="2.5" width="13" height="11" rx="1" />
-      <path d="M5.5 2.5v11" />
-      <path d="M12.5 8H8.1M9.8 5.9 7.7 8l2.1 2.1" strokeWidth="1.248" strokeLinejoin="round" />
-    </svg>
-  )
-}
 
 /** Genspark brand mark, inline for crisp device-resolution rendering */
 export function GensparkMark({ size = 18 }: { size?: number }): React.JSX.Element {

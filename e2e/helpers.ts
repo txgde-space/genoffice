@@ -6,7 +6,13 @@
  * and never collide with a running install's single-instance lock.
  * Build first: `npm run build:all`.
  */
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import {
+  _electron as electron,
+  expect,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -35,6 +41,8 @@ interface LaunchOptions {
   openFile?: string
   /** extra environment variables for the launched app */
   env?: Record<string, string>
+  /** Chromium switches, ahead of the app path (a forced device scale factor for one) */
+  switches?: string[]
 }
 
 export interface LaunchedApp {
@@ -69,6 +77,11 @@ export async function launchShell(options: LaunchOptions): Promise<LaunchedApp> 
   // and they never leak into the argv the app parses for documents to open.
   const args: string[] = []
   if (process.platform === 'linux') args.push('--no-sandbox', '--disable-gpu')
+  // Anything the app encrypts with safeStorage (the Markdown image host key)
+  // must stay out of the real macOS keychain during a test run: a test build
+  // would share the installed app's "Safe Storage" item and make macOS prompt.
+  if (process.platform === 'darwin') args.push('--use-mock-keychain')
+  if (options.switches) args.push(...options.switches)
   args.push(SHELL_DIR)
   if (options.openFile) args.push(options.openFile)
   const app = await electron.launch({
@@ -291,4 +304,29 @@ export async function freeMcpPort(): Promise<number> {
     if (free) return port
   }
   throw new Error('no free port found below the ephemeral range')
+}
+
+/**
+ * Bring a ribbon control on screen. A narrow window folds its group into one button, a
+ * frame or two after the tab opens, so where the control sits is asked until it holds.
+ */
+export async function revealInGroup(control: Locator, folded: Locator): Promise<void> {
+  await expect(async () => {
+    if (!(await control.isVisible()) && (await folded.getAttribute('aria-expanded')) !== 'true')
+      await folded.click({ timeout: 1_000 })
+    await control.page().waitForTimeout(100)
+    expect(await control.isVisible()).toBe(true)
+  }).toPass({ timeout: 15_000 })
+}
+
+/** The same for any control of the band: its own group is the one to open. Returns the control. */
+export async function reveal(control: Locator): Promise<Locator> {
+  const target = control.first()
+  await revealInGroup(
+    target,
+    target.locator(
+      'xpath=ancestor::*[@data-ribbon-group][1]/button[contains(@class,"rb-group-fold")]',
+    ),
+  )
+  return target
 }

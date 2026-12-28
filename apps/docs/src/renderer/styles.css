@@ -11,6 +11,17 @@
   --accent-dark: var(--word-blue-dark);
   --accent-soft: #e8f1fb;
 
+  /* Word for Mac's light chrome, sampled off the running app in sRGB with its
+     window frontmost (an inactive Word window greys the band to e8): one
+     near-white band from title bar through ribbon and again for the status
+     bar, mid-grey rules against the canvas, and a canvas a step darker */
+  --ribbon-frame-bg: #f5f5f5;
+  --canvas: #ececec;
+  --docs-ribbon-rule: #cccccc;
+  --docs-status-rule: #c1c1c1;
+  /* Word's ribbon ⌄ ink, darker than the glyph grey */
+  --docs-caret-ink: #3a3a38;
+
   /* Pages-flavoured chrome (measured off Pages' toolbar and inspector) */
   /* toolbar ink: a step lighter than the gray ramp's 700/500 pair, toward
      Pages' toolbar grey (its glyphs measure ~39% and captions ~44% grey on
@@ -22,8 +33,7 @@
   --docs-pg-pressed: var(--toolbar-pressed);
   --docs-pg-sidebar: var(--toolbar-well);
   --docs-pg-hairline: var(--toolbar-hairline);
-  /* group dividers: a band-tall line reads heavier than an edge hairline of
-     the same grey, so it gets about two thirds of the hairline's contrast */
+  /* every divider on the band, between groups and inside them: one colour */
   --docs-pg-divider: var(--toolbar-divider);
   --docs-pg-field-border: var(--toolbar-field-border);
 
@@ -48,17 +58,19 @@
   --docs-brand-ghost: rgb(15 127 255 / 8%);
   --docs-brand-ghost-weak: rgb(15 127 255 / 6%);
   --docs-brand-ring: rgb(15 127 255 / 40%);
-  --docs-focus-ring: rgb(35 36 37 / 20%);
-  --docs-input-focus: #0f7fff;
-  --docs-input-ring: rgb(15 127 255 / 10%);
-  --docs-error-ring: rgb(239 68 68 / 10%);
+  --docs-focus-ring: var(--dlg-focus-ring);
+  --docs-input-focus: var(--dlg-input-focus);
   --docs-scroll-thumb: rgb(0 0 0 / 25%);
   --docs-tooltip-bg: #232425;
   --docs-tooltip-ink: #ffffff;
   --docs-statusbar-bg: #f3f4f6;
   --docs-statusbar-border: #e1e4e8;
   --docs-statusbar-hover: rgb(0 0 0 / 8%);
-  --docs-zoom-slider: #8a8886;
+  /* status bar zoom track / knob and current-view plate (Word for Mac) */
+  --docs-zoom-slider: #a8a8a8;
+  --docs-zoom-knob: #ffffff;
+  --docs-zoom-knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 2px rgb(0 0 0 / 22%);
+  --docs-status-view-on: rgb(0 0 0 / 25%);
   --docs-ruler-bg: #f3f2f1;
   --docs-ruler-tick: #b9b9b9;
   --docs-ruler-border: #d6d6d6;
@@ -69,15 +81,34 @@
   --docs-ruler-btn-ink: #333;
   --docs-ruler-tab-guide: #aaa;
   --docs-ruler-zone: rgb(0 0 0 / 8%);
+  /* Word for Mac ruler (measured from Word 16): band, hairline, under-strip,
+     margin zone, numbers, ticks, default-tab marks, indent marker outline/fill */
+  --docs-ruler-band: #fdfdfd;
+  --docs-ruler-edge: #e3e3e3;
+  --docs-ruler-strip: #f5f5f5;
+  --docs-ruler-margin: #dfdfdf;
+  --docs-ruler-num: #808080;
+  --docs-ruler-mark: #c0c0c0;
+  --docs-ruler-tabmark: #939393;
+  --docs-ruler-marker-line: #838383;
+  --docs-ruler-marker-fill: #fff;
   --docs-gap-cut: #b6c2d2;
+  /* styles guides: a style's number in the Styles pane and beside its paragraphs */
+  --docs-guide-1: light-dark(#1b66c9, #7cb4ff);
+  --docs-guide-2: light-dark(#b4460f, #ffab7d);
+  --docs-guide-3: light-dark(#0f7a4f, #63d6a0);
+  --docs-guide-4: light-dark(#7a3ff2, #c3a4ff);
+  --docs-guide-5: light-dark(#c2255c, #ff94b8);
+  --docs-guide-6: light-dark(#0b7285, #62cfe0);
+  --docs-guide-7: light-dark(#846100, #e8c04e);
+  --docs-guide-8: light-dark(#5c6470, #b4bcc8);
+  --docs-guide-ink: light-dark(#ffffff, #16181b);
   --docs-pv-canvas: #525659;
   --docs-overlay: rgb(0 0 0 / 50%);
   --docs-page-shadow: 0 1px 3px rgb(0 0 0 / 28%), 0 4px 16px rgb(0 0 0 / 10%);
   --docs-gap-inset: inset 0 8px 8px -8px rgb(0 0 0 / 35%), inset 0 -3px 3px -3px rgb(0 0 0 / 18%);
   --docs-shadow-menu: 0 8px 24px rgb(0 0 0 / 18%);
   --docs-shadow-ctx: 0 8px 28px rgb(0 0 0 / 22%);
-  --docs-shadow-modal: 0 3px 30px rgb(0 0 0 / 8%);
-  --docs-shadow-modal-gs: 0 12px 40px rgb(0 0 0 / 16%);
   --docs-shadow-chip: 0 2px 8px rgb(0 0 0 / 12%);
   --docs-shadow-tooltip: 0 4px 6px rgb(0 0 0 / 10%);
   --docs-shadow-toast: 0 4px 16px rgb(0 0 0 / 18%);
@@ -87,9 +118,7 @@
   --on-accent: var(--docs-on-accent);
   --docs-on-accent-dim: rgb(255 255 255 / 75%);
   --docs-comment-accent: #e8a33d;
-  --docs-badge-gradient: linear-gradient(135deg, #6a5cff 0%, #2b88f8 55%, #29c3a6 120%);
   --docs-shadow-badge: 0 2px 6px rgb(74 92 255 / 25%);
-  --docs-shadow-badge-strong: 0 2px 6px rgb(74 92 255 / 35%);
   --docs-chip-remove-bg: #000;
   --docs-chip-remove-hover: #4b4e51;
   --docs-chip-remove-ink: #fff;
@@ -229,6 +258,12 @@
 
 [data-theme='dark'] {
   --word-blue: #4a9eff;
+  /* the dark theme keeps the shared dark chrome (tokens.css) */
+  --ribbon-frame-bg: #1a1a1a;
+  --canvas: #2b2b2b;
+  --docs-ribbon-rule: var(--toolbar-hairline);
+  --docs-status-rule: var(--toolbar-hairline);
+  --docs-caret-ink: #d6d6d6;
 
   --word-blue-dark: #3a8eef;
   --word-heading: #6cabf0;
@@ -255,17 +290,16 @@
   --docs-brand-ghost: rgb(74 158 255 / 14%);
   --docs-brand-ghost-weak: rgb(74 158 255 / 10%);
   --docs-brand-ring: rgb(74 158 255 / 45%);
-  --docs-focus-ring: rgb(228 228 228 / 25%);
-  --docs-input-focus: #4a9eff;
-  --docs-input-ring: rgb(74 158 255 / 20%);
-  --docs-error-ring: rgb(242 139 130 / 20%);
   --docs-scroll-thumb: rgb(255 255 255 / 28%);
   --docs-tooltip-bg: #e4e4e4;
   --docs-tooltip-ink: #1e1e1e;
   --docs-statusbar-bg: #252525;
   --docs-statusbar-border: #3a3a3a;
   --docs-statusbar-hover: rgb(255 255 255 / 10%);
-  --docs-zoom-slider: #8a8a8a;
+  --docs-zoom-slider: #5c5c5c;
+  --docs-zoom-knob: #cfcfcf;
+  --docs-zoom-knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 45%);
+  --docs-status-view-on: rgb(255 255 255 / 20%);
   --docs-ruler-bg: #2d2d2d;
   --docs-ruler-tick: #6a6a6a;
   --docs-ruler-border: #444;
@@ -276,6 +310,15 @@
   --docs-ruler-btn-ink: #d0d0d0;
   --docs-ruler-tab-guide: #777;
   --docs-ruler-zone: rgb(255 255 255 / 10%);
+  --docs-ruler-band: #2a2a2a;
+  --docs-ruler-edge: #444;
+  --docs-ruler-strip: #262626;
+  --docs-ruler-margin: #3d3d3d;
+  --docs-ruler-num: #a0a0a0;
+  --docs-ruler-mark: #5f5f5f;
+  --docs-ruler-tabmark: #8a8a8a;
+  --docs-ruler-marker-line: #a6a6a6;
+  --docs-ruler-marker-fill: #2a2a2a;
   --docs-gap-cut: #56606c;
   --docs-pv-canvas: #1f1f1f;
   --docs-overlay: rgb(0 0 0 / 55%);
@@ -283,8 +326,6 @@
   --docs-gap-inset: inset 0 8px 8px -8px rgb(0 0 0 / 65%), inset 0 -3px 3px -3px rgb(0 0 0 / 40%);
   --docs-shadow-menu: 0 8px 24px rgb(0 0 0 / 55%);
   --docs-shadow-ctx: 0 8px 28px rgb(0 0 0 / 60%);
-  --docs-shadow-modal: 0 20px 50px rgb(0 0 0 / 65%);
-  --docs-shadow-modal-gs: 0 20px 50px rgb(0 0 0 / 65%);
   --docs-shadow-chip: 0 2px 8px rgb(0 0 0 / 40%);
   --docs-shadow-tooltip: 0 4px 6px rgb(0 0 0 / 30%);
   --docs-shadow-toast: 0 4px 16px rgb(0 0 0 / 45%);
@@ -293,6 +334,11 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
     --word-blue: #4a9eff;
+    --ribbon-frame-bg: #1a1a1a;
+    --canvas: #2b2b2b;
+    --docs-ribbon-rule: var(--toolbar-hairline);
+    --docs-status-rule: var(--toolbar-hairline);
+    --docs-caret-ink: #d6d6d6;
 
     --word-blue-dark: #3a8eef;
     --word-heading: #6cabf0;
@@ -319,17 +365,16 @@
     --docs-brand-ghost: rgb(74 158 255 / 14%);
     --docs-brand-ghost-weak: rgb(74 158 255 / 10%);
     --docs-brand-ring: rgb(74 158 255 / 45%);
-    --docs-focus-ring: rgb(228 228 228 / 25%);
-    --docs-input-focus: #4a9eff;
-    --docs-input-ring: rgb(74 158 255 / 20%);
-    --docs-error-ring: rgb(242 139 130 / 20%);
     --docs-scroll-thumb: rgb(255 255 255 / 28%);
     --docs-tooltip-bg: #e4e4e4;
     --docs-tooltip-ink: #1e1e1e;
     --docs-statusbar-bg: #252525;
     --docs-statusbar-border: #3a3a3a;
     --docs-statusbar-hover: rgb(255 255 255 / 10%);
-    --docs-zoom-slider: #8a8a8a;
+    --docs-zoom-slider: #5c5c5c;
+    --docs-zoom-knob: #cfcfcf;
+    --docs-zoom-knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 45%);
+    --docs-status-view-on: rgb(255 255 255 / 20%);
     --docs-ruler-bg: #2d2d2d;
     --docs-ruler-tick: #6a6a6a;
     --docs-ruler-border: #444;
@@ -340,6 +385,15 @@
     --docs-ruler-btn-ink: #d0d0d0;
     --docs-ruler-tab-guide: #777;
     --docs-ruler-zone: rgb(255 255 255 / 10%);
+    --docs-ruler-band: #2a2a2a;
+    --docs-ruler-edge: #444;
+    --docs-ruler-strip: #262626;
+    --docs-ruler-margin: #3d3d3d;
+    --docs-ruler-num: #a0a0a0;
+    --docs-ruler-mark: #5f5f5f;
+    --docs-ruler-tabmark: #8a8a8a;
+    --docs-ruler-marker-line: #a6a6a6;
+    --docs-ruler-marker-fill: #2a2a2a;
     --docs-gap-cut: #56606c;
     --docs-pv-canvas: #1f1f1f;
     --docs-overlay: rgb(0 0 0 / 55%);
@@ -347,8 +401,6 @@
     --docs-gap-inset: inset 0 8px 8px -8px rgb(0 0 0 / 65%), inset 0 -3px 3px -3px rgb(0 0 0 / 40%);
     --docs-shadow-menu: 0 8px 24px rgb(0 0 0 / 55%);
     --docs-shadow-ctx: 0 8px 28px rgb(0 0 0 / 60%);
-    --docs-shadow-modal: 0 20px 50px rgb(0 0 0 / 65%);
-    --docs-shadow-modal-gs: 0 20px 50px rgb(0 0 0 / 65%);
     --docs-shadow-chip: 0 2px 8px rgb(0 0 0 / 40%);
     --docs-shadow-tooltip: 0 4px 6px rgb(0 0 0 / 30%);
     --docs-shadow-toast: 0 4px 16px rgb(0 0 0 / 45%);
@@ -909,9 +961,7 @@ html.genoffice-popover-open .ribbon-tabs {
  * hasText and getByRole(name) both read it) but take it out of the visual
  * flow. display: none here would strip the accessible name and break the
  * getByRole('button', { name }) selectors across the e2e suite. */
-.ribbon-compact .rb-big > span:not(.rb-big-icon),
-.rb-group-tight .rb-big > span:not(.rb-big-icon),
-.rb-big.rb-big-tight > span:not(.rb-big-icon) {
+.ribbon-compact .rb-big > span:not(.rb-big-icon) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -989,25 +1039,6 @@ html.genoffice-popover-open .ribbon-tabs {
   gap: 8px;
 }
 
-/* Pen slots stack a 28px glyph over the stroke bar: 58px in a 40px band. */
-.ribbon-compact .ink-pen-slot {
-  flex-direction: row;
-  width: auto;
-  height: 32px;
-  padding: 1px 4px;
-  gap: 4px;
-}
-
-.ribbon-compact .ink-pen-bar {
-  width: 14px;
-}
-
-/* the armed slot's caret follows the glyph */
-.ribbon-compact .ink-pen-caret {
-  display: inline-flex;
-  align-items: center;
-}
-
 /* Page Layout: two columns each stacking two controls, 28 + 5 + 28 = 61px. */
 .ribbon-compact .layout-para {
   gap: 6px;
@@ -1069,27 +1100,6 @@ html.genoffice-popover-open .ribbon-tabs {
   bottom: -3px;
   width: auto;
   border: 1px solid var(--docs-swatch-outline);
-}
-
-/* AI badge marking AI-backed entry points (ribbon buttons and context-menu items), same look as slides */
-.copilot-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  color: var(--docs-on-accent);
-  background: var(--docs-badge-gradient);
-  box-shadow: var(--docs-shadow-badge-strong);
-}
-
-.copilot-badge-menu {
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  margin-right: 6px;
-  flex-shrink: 0;
 }
 
 .rb-big:hover:not(:disabled) .rb-big-icon {
@@ -1193,11 +1203,6 @@ html.genoffice-popover-open .ribbon-tabs {
 .rb-col.rb-pair {
   justify-content: center;
   gap: 6px;
-}
-
-.rb-group-tight .rb-big,
-.rb-big.rb-big-tight {
-  position: relative;
 }
 
 .rb-big-glyph {
@@ -1508,30 +1513,6 @@ html.genoffice-popover-open .ribbon-tabs {
   cursor: default;
 }
 
-/* True split buttons (icon action + caret dropdown) read as one pill, matching
-   the slides rb-split model: hovering either zone washes both edge to edge,
-   and the zone under the pointer (or whose dropdown is open) darkens a step.
-   :has(> .rb-icon + .rb-caret) keeps the font-family/size comboboxes (input +
-   caret) and lone-button wraps out. */
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-icon {
-  border-radius: 3px 0 0 3px;
-}
-
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret {
-  height: 30px;
-}
-
-.rb-split-wrap:has(> .rb-icon + .rb-caret):hover > .rb-icon:not(:disabled),
-.rb-split-wrap:has(> .rb-icon + .rb-caret):hover > .rb-caret:not(:disabled) {
-  background: var(--hover);
-}
-
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-icon:hover:not(:disabled),
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret:hover:not(:disabled),
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret.active {
-  background: var(--active-bg);
-}
-
 /* same footprint as the plain .rb-caret — a wider zone reads as a gap
    between the icon and the chevron */
 .rb-color-caret {
@@ -1724,6 +1705,22 @@ html.genoffice-popover-open .ribbon-tabs {
      keeping the 1:16 stroke standard */
   width: 24px;
   height: 24px;
+}
+
+/* Home ▸ Genspark AI ⌄ menu: the one-click AI actions, in their brand glyphs */
+.spacing-menu.ai-menu button > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-brand-secondary);
+}
+
+.spacing-menu.ai-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.spacing-menu.ai-menu button:disabled:hover {
+  background: none;
 }
 
 .spacing-menu {
@@ -1980,6 +1977,10 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .table-picker-custom:hover {
   background: var(--hover);
+}
+
+.doc-table-handles {
+  display: contents;
 }
 
 /* Word-style table move handle at the hovered table's top-left corner */
@@ -2323,7 +2324,7 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .equation-preview-error {
   font-size: 12px;
-  color: var(--danger);
+  color: var(--dlg-error);
   font-family: system-ui, sans-serif;
 }
 
@@ -2386,6 +2387,140 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .layout-menu button.active {
   background: var(--active-bg);
+}
+
+/* Insert > Chart: Word for Mac's family menu, a 16px glyph, the name and a ▶;
+   the family's types fly out to the right on hover or keyboard focus */
+.chart-menu {
+  min-width: 180px;
+}
+
+.chart-menu-family {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: default;
+  outline: none;
+}
+
+.chart-menu-family:hover,
+.chart-menu-family:focus-within {
+  background: var(--hover);
+}
+
+.chart-menu-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.chart-menu-arrow {
+  font-size: 9px;
+  color: var(--text-dim);
+}
+
+.chart-submenu {
+  position: absolute;
+  top: -6px;
+  left: calc(100% + 4px);
+  display: none;
+  min-width: 140px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: var(--docs-shadow-menu);
+}
+
+/* a bridge over the 4px gap so the pointer can cross into the fly-out */
+.chart-submenu::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 6px;
+}
+
+.chart-menu-family:hover > .chart-submenu,
+.chart-menu-family:focus-within > .chart-submenu {
+  display: block;
+}
+
+/* the fly-out is Word's gallery: a grey section bar, then picture tiles */
+.chart-submenu {
+  min-width: 0;
+  padding: 0 0 6px;
+  overflow: hidden;
+}
+
+.chart-gallery-head {
+  padding: 5px 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.chart-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 112px);
+  gap: 6px;
+  padding: 0 6px;
+}
+
+.layout-menu .chart-gallery-tile {
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 112px;
+  padding: 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface);
+}
+
+.layout-menu .chart-gallery-tile:not(:disabled):hover {
+  background: var(--hover);
+  border-color: var(--wd-ico-blue);
+}
+
+.layout-menu .chart-gallery-tile > span {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.chart-thumb {
+  flex: none;
+  /* 48-unit artboard drawn at 76px: 0.7 units keeps a ~1.1px line */
+  width: 76px;
+  height: 76px;
+  stroke-width: 0.7;
+}
+
+.chart-thumb .chart-thumb-axis {
+  stroke: var(--text-dim);
+}
+
+.chart-thumb .chart-thumb-line {
+  stroke-width: 1.2;
+}
+
+.chart-thumb .chart-thumb-soft {
+  stroke: var(--wd-ico-blue);
+  stroke-width: 1.2;
+  opacity: 0.45;
+}
+
+.chart-thumb .chart-thumb-accent {
+  stroke: var(--wd-ico-orange);
 }
 
 .layout-menu-head {
@@ -2731,7 +2866,8 @@ th[data-rev-fmt] {
 /* Design: the style sets take what room the window leaves, a whole card at a time */
 .style-set-group {
   flex-shrink: 1;
-  min-width: 0;
+  /* down to two cards; with less room than that the group folds */
+  min-width: min-content;
 }
 
 .style-set-group .ribbon-group-items > :not(.style-set-wrap) {
@@ -2758,6 +2894,7 @@ th[data-rev-fmt] {
   flex-wrap: wrap;
   gap: 3px;
   height: 62px;
+  min-width: 196px;
   max-width: 888px;
   overflow: hidden;
 }
@@ -2940,16 +3077,57 @@ th[data-rev-fmt] {
   border: 1px solid var(--border);
 }
 
+/* Word for Mac's theme Fonts menu: a large "Aa" in the scheme's own faces,
+   then three left-aligned lines - the scheme name, the heading font set in
+   the heading face, the body font set in the body face */
+.theme-list:has(.theme-font-sample) {
+  min-width: 260px;
+  padding: 6px;
+}
+
+.theme-list:has(.theme-font-sample) button {
+  gap: 12px;
+  padding: 6px 12px 6px 10px;
+  text-align: start;
+}
+
 .theme-list .theme-font-sample {
-  width: 34px;
-  font-size: 20px;
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  line-height: 42px;
+}
+
+.theme-list .theme-font-sample > span {
+  font-size: 24px;
   color: var(--text);
 }
 
 .theme-list .theme-font-names {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  text-align: start;
+}
+
+.theme-list .theme-font-names > .theme-font-name {
   font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--text);
+}
+
+.theme-list .theme-font-names > .theme-font-face {
+  font-size: 13px;
+  line-height: 17px;
   color: var(--text);
 }
 
@@ -3097,76 +3275,138 @@ th[data-rev-fmt] {
 
 /* Styles pane (Word for Mac): docked on the right like the comments pane */
 .styles-pane {
-  width: 264px;
+  box-sizing: border-box;
+  width: 296px;
   flex: none;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
+  border-inline-start: 1px solid var(--pfp-line);
+  background: var(--pfp-page);
+  color: var(--text);
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
 .styles-pane-section {
-  margin: 8px 10px 2px;
-  font-size: 12px;
-  color: var(--text-dim);
+  margin: 8px var(--pfp-edge) 4px;
 }
 
 .styles-pane-current {
-  width: auto;
-  margin: 0 10px;
+  margin: 0 var(--pfp-edge);
+}
+
+.styles-pane-current > .style-card {
+  padding-inline-end: 30px;
   cursor: default;
 }
 
+.styles-pane-current > .style-card:hover {
+  border-color: var(--color-border-default);
+  background: var(--surface);
+}
+
 .styles-pane-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin: 8px 10px 0;
+  margin: 8px var(--pfp-edge) 4px;
 }
 
 .styles-pane-actions .styles-pane-new {
-  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.styles-pane-clear .style-card-preview {
-  font-size: 12.5px;
-}
-
-.styles-pane-search {
-  margin: 2px 10px 4px;
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12.5px;
-}
-
-.styles-pane-search:focus {
-  outline: none;
-  border-color: var(--accent);
+.styles-pane.gs-controls .dlg-input.styles-pane-search {
+  flex: none;
+  width: auto;
+  margin: 0 var(--pfp-edge) 4px;
 }
 
 .styles-pane-list {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 10px 8px;
+  padding: 4px var(--pfp-edge) 8px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
+}
+
+.styles-pane-empty {
+  padding: 8px 0;
+  color: var(--text-dim);
+}
+
+.styles-pane .style-card {
+  border-color: var(--color-border-default);
+  border-radius: var(--ctl-radius);
+}
+
+.styles-pane .style-card.active {
+  border-color: var(--text);
+  background: var(--surface);
 }
 
 .style-pane-card,
 .style-pane-row {
   flex-direction: row;
   justify-content: space-between;
+  box-sizing: border-box;
   width: 100%;
-  height: auto;
-  min-height: 34px;
-  padding: 5px 8px;
+  height: 24px;
+  padding: 0 8px;
   gap: 8px;
   text-align: left;
+}
+
+/* Word for Mac: the hovered or current style shows an arrow at its right
+   edge; it drops the style's menu below the row */
+.style-pane-item {
+  position: relative;
+  display: flex;
+}
+
+.style-pane-item > .style-pane-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.style-pane-drop {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.style-pane-item:hover > .style-pane-drop,
+.styles-pane-current > .style-pane-drop,
+.style-pane-item:has(> .style-pane-card.active) > .style-pane-drop,
+.style-pane-drop.open,
+.style-pane-drop:focus-visible {
+  display: flex;
+}
+
+.style-pane-drop:hover,
+.style-pane-drop.open {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* keep the name clear of the arrow when it shows */
+.style-pane-item:hover > .style-pane-card,
+.style-pane-item:has(> .style-pane-card.active) > .style-pane-card,
+.style-pane-item:has(> .style-pane-drop.open) > .style-pane-card {
+  padding-inline-end: 30px;
 }
 
 .style-pane-card .style-card-preview,
@@ -3176,59 +3416,29 @@ th[data-rev-fmt] {
   text-overflow: ellipsis;
 }
 
-.style-pane-kind {
-  flex: none;
-  font-size: 11px;
-  color: var(--text-dim);
+/* as in Word for Mac the previews keep the style's face, weight, slant and
+   colour but only a hint of its size */
+.styles-pane .style-card-preview {
+  font-size: 13px;
+  line-height: 22px;
+  /* centred by its capitals: faces differ in the room they keep above and below */
+  text-box: trim-both cap alphabetic;
+  padding-block: 6px;
 }
 
 .styles-pane-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px 8px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--text-dim);
+  gap: 10px;
+  padding: 8px var(--pfp-edge);
+  border-top: 1px solid var(--pfp-line);
 }
 
-.styles-pane-foot label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.styles-pane-foot select {
+.styles-pane-foot .pfp-dd.wide {
   flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 2px 4px;
 }
-
-.styles-pane-new {
-  flex: none;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-  padding: 3px 8px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.styles-pane-new:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.styles-pane-new:disabled {
-  opacity: 0.45;
-  cursor: default;
+.styles-pane-guides {
+  padding: 0 var(--pfp-edge) 8px;
 }
 
 .styles-pane-menu-backdrop {
@@ -3237,8 +3447,20 @@ th[data-rev-fmt] {
   z-index: 199;
 }
 
-.modal.style-dialog {
-  width: 560px;
+.styles-pane-menu-backdrop .ctx-menu,
+.styles-pane-menu-backdrop .ctx-item {
+  outline: none;
+}
+
+/* the item with the focus is the one marked, by the pointer or by the arrow keys */
+.styles-pane-menu-backdrop .ctx-item:hover:not(:disabled, :focus) {
+  background: none;
+  color: var(--text);
+}
+
+.styles-pane-menu-backdrop .ctx-item:focus {
+  background: var(--word-blue);
+  color: var(--docs-on-accent);
 }
 
 .style-dialog .font-dialog-row + .font-dialog-row {
@@ -3249,25 +3471,10 @@ th[data-rev-fmt] {
   flex: 0 0 84px !important;
 }
 
-.style-dialog-color {
-  flex: 0 0 72px !important;
-}
-
 .style-dialog-error {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--danger);
-}
-
-.style-dialog-preview {
-  margin-top: 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--color-bg-page);
-  color: var(--text);
-  overflow: hidden;
-  white-space: nowrap;
+  color: var(--dlg-error);
 }
 
 /* ================= workspace / document canvas ================= */
@@ -3414,6 +3621,27 @@ th[data-rev-fmt] {
   user-select: none;
 }
 
+/* genoffice#2809: a paragraph ending in a line break (an empty one too) has
+   its last line closed by the break. In flow the mark would open one more
+   line, so it is lifted out of flow onto that line */
+.show-marks .doc-page :is(p, h1, h2, h3, h4):has(> br.ProseMirror-trailingBreak:last-child)::after {
+  position: absolute;
+  font-size: inherit;
+  margin-left: 0;
+  transform: translateY(-100%) scale(0.85);
+  transform-origin: 0 80%;
+}
+
+/* a page or column break closing the paragraph: its chip runs to the margin and stands for the mark */
+.show-marks
+  .doc-page
+  :is(p, h1, h2, h3, h4):has(> br.ProseMirror-trailingBreak:last-child):has(
+    > br:is(.doc-page-br, .doc-col-br) + br.ProseMirror-trailingBreak,
+    > * > br:is(.doc-page-br, .doc-col-br):last-child
+  )::after {
+  content: none;
+}
+
 /* break marks (formatting-marks.ts widgets, show-marks only): Word's dashed
    "Page Break" / "Section Break (Next Page)" chip at the break, arrows for
    line / text-wrapping breaks; a section-break paragraph's chip replaces its ¶ */
@@ -3481,6 +3709,33 @@ th[data-rev-fmt] {
 
 .doc-fmt-spaces path {
   fill: var(--docs-paper-mark);
+}
+
+/* a strip between pages is inside the page: its open editor's tabs get their arrow from the layer below */
+.show-marks .doc-page .page-hf .doc-tab::after {
+  content: none;
+}
+
+/* header and footer marks (genoffice#2809): drawn over the strips from the
+   rendered text (hf-marks.ts), above a strip that is open for editing */
+.doc-fmt-hf {
+  display: none;
+}
+
+.show-marks .doc-fmt-hf {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 100px;
+  height: 1px;
+  overflow: visible;
+  opacity: 0.55;
+  fill: var(--docs-paper-mark);
+  direction: ltr;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* tab mark (genspark-ai/genoffice#2809): Word's arrow at the start of each tab's
@@ -3569,16 +3824,9 @@ th[data-rev-fmt] {
   user-select: none;
 }
 
-/* multi-column layout (w:cols) */
-.doc-page {
-  column-count: var(--page-cols, auto);
-  column-gap: 28px;
-  column-fill: auto;
-}
-
-/* mixed-column canvas layout (sections with differing column specs): blocks keep the
-   engine's stacked flow and are painted into their column slot by a per-block width +
-   constant translate; the width also applies in preview clones (line breaks must match) */
+/* multi-column layout (w:cols): blocks keep the engine's stacked flow and are painted
+   into their column slot by a per-block width + constant translate; the width also
+   applies in preview clones (line breaks must match) */
 .doc-page .doc-col-block {
   width: var(--col-w, auto);
 }
@@ -3654,6 +3902,34 @@ th[data-rev-fmt] {
   break-before: column;
   margin-top: var(--cut-lift, 0px);
 }
+/* the two columns differ in width (cut shape's narrow float): the fragments are
+   as wide as the wider column, and a float narrows the lines of the narrower
+   one - left of a narrower head, whose lines end at the column gap, right of a
+   narrower tail. They stand in for the split float, which the measuring states
+   and the clones keep. */
+.doc-page .doc-col-cut-float {
+  display: none;
+}
+.editor-scroll
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-cut
+  .doc-col-cut-float {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+.doc-page .doc-col-cut-float-head {
+  float: left;
+}
+.doc-page .doc-col-cut-float-tail {
+  float: right;
+}
+.editor-scroll
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  :is(.doc-col-cut, .doc-col-turn)
+  .doc-col-split-float {
+  display: none;
+}
 
 /* a paragraph cut at a page turn, from the page's last column to the next
    page's first (columnLayoutSpecs turn shape): one element spanning both
@@ -3669,16 +3945,37 @@ th[data-rev-fmt] {
 }
 .editor-scroll .doc-page:not(.measuring-columns):not(.measuring-natural) .doc-col-turn {
   display: flow-root;
-  width: calc(var(--col-w) + var(--turn-f)) !important;
+  width: calc(var(--col-w) + var(--turn-span, var(--turn-f))) !important;
   max-width: none !important;
   margin-bottom: var(--turn-mb) !important;
 }
+/* a turned paragraph's box reaches left over the other columns for as long as
+   its head is tall, with nothing of its own there (the head float). It paints
+   after the blocks at the bottom of those columns, so a click on their last
+   lines landed in this paragraph. That corner is cut out of the box:
+   everything right of it and below it stays, the page gap's bleed included.
+   Plain-text paragraphs only (doc-col-clip). */
+.editor-scroll
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-turn.doc-col-clip {
+  clip-path: polygon(
+    calc(var(--turn-f) - 2px) -100000px,
+    100000px -100000px,
+    100000px 100000px,
+    -100000px 100000px,
+    -100000px var(--turn-head, 0px),
+    calc(var(--turn-f) - 2px) var(--turn-head, 0px)
+  );
+}
+/* columns of different widths: the element reaches from the tail column's left
+   to the head column's right (--turn-span), and the tail float leaves the tail
+   lines their own column's width (--turn-ft) */
 .editor-scroll
   .doc-page:not(.measuring-columns):not(.measuring-natural)
   .doc-col-turn
   .doc-col-turn-float {
   display: block;
-  width: var(--turn-f);
+  width: var(--turn-ft, var(--turn-f));
   pointer-events: none;
   user-select: none;
 }
@@ -3695,10 +3992,249 @@ th[data-rev-fmt] {
   margin-top: var(--gap-turn-mt) !important;
 }
 
+/* a table painted into columns that comes out shorter under the canvas zoom
+   keeps the height its layout at zoom 1 had (settleColumnFlowHeights): borders
+   snap to whole device pixels there, and the columns after the table are
+   translated by offsets measured at zoom 1. Display-state only. */
+.editor-scroll .doc-page:not(.measuring-columns):not(.measuring-natural) > table.doc-col-block {
+  height: var(--col-flow-h, auto);
+}
+
+/* a table whose rows run on through several columns (columnLayoutSpecs table
+   shape): the element is painted as a multicol container over the columns the
+   table uses, one row of tracks per page, each as tall as a page and its gap.
+   ::before holds the space above the first row; a seam row before each part's
+   first row breaks into the next track. The rows form one table box of their
+   own there, with the widths measured in the plain flow (doc-col-grid). The
+   element keeps the height the engine measured, so the flow below stays put.
+   Display-state only, like the cut: the measuring states and the print clones see
+   the plain table; the page thumbnails show the canvas. */
+.doc-page .doc-col-grid,
+.doc-page .doc-col-rows-end,
+.doc-page .doc-col-fill,
+.doc-page .doc-table tr.doc-col-seam-turn {
+  display: none;
+}
+.doc-page .doc-table tr.doc-col-seam {
+  background: none;
+}
+.doc-page .doc-col-seam > td {
+  height: 0;
+  padding: 0;
+  border: 0 !important;
+  background: none;
+}
+.doc-page .doc-col-seam > td::before {
+  content: none;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table {
+  display: block;
+  box-sizing: border-box;
+  width: var(--ct-w) !important;
+  max-width: none !important;
+  /* --col-zoom-grow: rows that came out taller under the canvas zoom */
+  height: max(
+    0px,
+    calc(var(--ct-flow) + var(--ct-grow, 0px) + var(--col-zoom-grow, 0px))
+  ) !important;
+  /* a table that ends high on its last page takes the flow back up */
+  margin-bottom: min(
+    0px,
+    calc(var(--ct-flow) + var(--ct-grow, 0px) + var(--col-zoom-grow, 0px))
+  ) !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  direction: var(--ct-dir, ltr);
+  column-count: var(--ct-n);
+  column-gap: var(--ct-g);
+  column-fill: auto;
+  column-height: var(--ct-track-h);
+  column-wrap: wrap;
+  row-gap: 0;
+  background: none !important;
+  /* the container spans other blocks' columns: only its rows take the pointer */
+  pointer-events: none;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table::before {
+  content: '';
+  display: block;
+  height: var(--ct-lead);
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > colgroup {
+  display: none;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody {
+  display: table;
+  box-sizing: border-box;
+  width: var(--ct-tw);
+  /* under the canvas zoom the rows share what the borders' device pixels took
+     off them (settleColumnFlowHeights): each part ends where it was laid out */
+  height: var(--ct-rows-h, auto);
+  table-layout: fixed;
+  direction: ltr;
+  background-color: var(--ct-fill, transparent);
+}
+.page-dark
+  :is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table[style*='--dk-bg:']
+  > tbody {
+  background-color: var(--dk-bg);
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table[dir='rtl']
+  > tbody {
+  direction: rtl;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > .doc-col-grid {
+  display: table-column-group;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > .doc-col-rows-end {
+  display: table-row-group;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > tr
+  > .doc-col-fill {
+  display: table-cell;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > tr:not(.doc-col-seam) {
+  break-inside: avoid;
+  pointer-events: auto;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > .doc-col-seam {
+  display: table-row;
+  pointer-events: none;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > .doc-col-seam-open {
+  break-before: column;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > .doc-col-seam
+  > td {
+  height: var(--ct-top, 0px);
+}
+/* the page gap crosses the whole paper, not one column: out of the tracks,
+   at its page's bottom (its fill is placed on the paper by alignTableGapFills) */
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > .page-gap-coltable {
+  position: absolute;
+  top: var(--ct-gap-y);
+  left: 0;
+  display: block;
+  width: 100%;
+  /* under the borders of the rows that end and open at its edges */
+  z-index: -1;
+  pointer-events: none;
+}
+:is(.editor-scroll, .nav-thumb)
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-table
+  > tbody
+  > .page-gap-coltable
+  > td {
+  display: block;
+  height: 100%;
+}
+
 /* --page-cx: the block's page centered on a wider shared paper (differing-width
    documents); page-relative anchors below undo the column shift only */
 .editor-scroll .doc-page:not(.measuring-columns) .doc-col-block {
   transform: translate(calc(var(--col-dx, 0px) + var(--page-cx, 0px)), var(--col-dy, 0px));
+}
+/* Under the canvas zoom the rows of a table can come out taller than they were
+   laid out (a border thinner than a device pixel is drawn one device pixel
+   wide), and a row cannot be made shorter. Such a table takes the difference
+   out of the flow below it, and its page ends that much lower. The blocks in
+   the other columns of the page moved with the flow and are taken back to
+   their slots here (--col-zoom-dy, zoomShifts): a column still starts at the
+   top of the page's text area. What happens inside a block is written for any
+   depth: Multiple Pages paints the other pages from copies of the blocks, and a
+   copy is no child of the page. */
+.editor-scroll
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  > .doc-col-block[style*='--col-zoom-dy']:not(
+    .doc-vert-block,
+    .doc-vert-table,
+    [data-page-pin-dx]
+  ) {
+  transform: translate(
+    calc(var(--col-dx, 0px) + var(--page-cx, 0px)),
+    calc(var(--col-dy, 0px) + var(--col-zoom-dy, 0px))
+  );
+}
+/* a paragraph that runs on into the next column, below such a table: its head
+   stands lower, its tails are lifted as much further and stay at their column top */
+.editor-scroll
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-cut[style*='--col-zoom-lift']
+  .doc-col-cut-col {
+  margin-top: calc(var(--cut-lift, 0px) - var(--col-zoom-lift, 0px));
+}
+/* a turned paragraph in a later column: its head goes back to its slot, the
+   page gap inside it and the tail on the next page stay where the flow put
+   them; the bottom margin returns the difference to the flow */
+.editor-scroll
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  > .doc-col-turn[style*='--col-zoom-dy'] {
+  margin-bottom: calc(var(--turn-mb) + var(--col-zoom-dy, 0px)) !important;
+}
+.editor-scroll
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-turn[style*='--col-zoom-dy']
+  .page-gap-turn {
+  margin-top: calc(var(--gap-turn-mt) - var(--col-zoom-dy, 0px)) !important;
+}
+.editor-scroll
+  .doc-page:not(.measuring-columns):not(.measuring-natural)
+  .doc-col-turn.doc-col-clip[style*='--col-zoom-dy'] {
+  clip-path: polygon(
+    calc(var(--turn-f) - 2px) -100000px,
+    100000px -100000px,
+    100000px 100000px,
+    -100000px 100000px,
+    -100000px calc(var(--turn-head, 0px) - var(--col-zoom-dy, 0px)),
+    calc(var(--turn-f) - 2px) calc(var(--turn-head, 0px) - var(--col-zoom-dy, 0px))
+  );
 }
 
 /* w:docGrid charSpace character grid (Word probes 2026-09-02, 2026-10-22):
@@ -3843,7 +4379,8 @@ th[data-rev-fmt] {
 
 /* single-flow measuring state: transforms and the column-space pull-up must not
    distort the 1-D virtual coordinates */
-.editor-scroll .doc-page.measuring-columns .page-gap {
+.editor-scroll .doc-page.measuring-columns .page-gap,
+.editor-scroll .doc-page.measuring-columns .page-gap-peer {
   margin-top: 0 !important;
 }
 
@@ -4366,8 +4903,19 @@ th[data-rev-fmt] {
   object-fit: contain;
 }
 
+/* a line of the strip that holds pictures only, where its paragraph stands
+   among the lines of text: the pictures side by side on the line's bottom, the
+   line half a pixel taller than the tallest (hf-dom HF_PICTURE_LINE_EXTRA_PX) */
+.page-hf-picture-line {
+  gap: 0;
+  align-items: flex-end;
+  padding-bottom: 0.5px;
+}
+
+/* no fill of its own: a floating picture of the part lies under the strip of
+   the first page (the strip is drawn over the pages) and has to show while the
+   part is edited, where it is selected and linked */
 .page-hf-editing {
-  background: var(--docs-paper);
   color: var(--docs-paper-ink);
   overflow: visible;
   cursor: text;
@@ -4441,7 +4989,10 @@ th[data-rev-fmt] {
 
 /* Word dims the body while a header/footer is being edited; the gap widgets (which host
    the strip editors on inner pages) keep full contrast */
-.page-wrap.hf-editing .ProseMirror > :not(.page-gap) {
+/* the body steps back; the floating pictures of the first header and the last
+   footer (page-float-host) belong to the part being edited, as those in the gaps do,
+   and so do the picture lines its editor draws between its paragraphs */
+.page-wrap.hf-editing .ProseMirror > :not(.page-gap, .page-float-host, .page-hf-picture-line) {
   opacity: 0.55;
 }
 
@@ -5911,7 +6462,7 @@ th[data-rev-fmt] {
   position: relative;
 }
 
-/* the strip widens with the zoom (--vruler-w, App.tsx): the view keeps 16px clear of it */
+/* the view keeps 16px clear of the strip (--vruler-w, App.tsx) */
 .editor-area.with-rulers .editor-scroll {
   padding-left: calc(var(--vruler-w, 24px) + 16px);
 }
@@ -6099,6 +6650,25 @@ th[data-rev-fmt] {
   text-autospace: normal;
   /* the other half of Word's ~1/4em gap, delivered by .doc-autospace-pad spans */
   --doc-autospace-pad: 0.125em;
+}
+
+/* the shift a paragraph's runs share (para-line-box): a length, so the cap in
+   em resolves against the paragraph's strut, not each run's own size */
+@property --doc-pos-base {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0pt;
+}
+
+/* whitespace sizes no line in Word, an exact line never grows, a minimum line
+   has room to spare and a raised picture keeps its line: those runs move
+   without their boxes */
+.doc-page .doc-lh-fixed [style*='--doc-pos:'],
+.doc-page [style*='--doc-pos:']:has(.doc-ws-run):not(:has([data-sym-font])),
+.doc-page [style*='--doc-pos:']:has(img) {
+  vertical-align: baseline !important;
+  position: relative;
+  top: calc(var(--doc-pos-base) - var(--doc-pos));
 }
 
 /* CJK/Latin autospace pad: the character after the boundary carries Word's gap
@@ -6333,6 +6903,13 @@ th[data-rev-fmt] {
   }
 
   /* a solid w14:textFill is the glyph colour Word shows: its twin follows the text colour's */
+  /* a 3-D chart's own ink and paper (labels, axis and grid lines, chart and plot area) */
+  :where(.page-dark) .doc-chart-stage [style*='--dk-fill:'] {
+    fill: var(--dk-fill) !important;
+  }
+  :where(.page-dark) .doc-chart-stage [style*='--dk-stroke:'] {
+    stroke: var(--dk-stroke) !important;
+  }
   :where(.page-dark) [style*='--dk-tf:']:where(:not(.doc-textbox-filled, .doc-textbox-filled *)) {
     -webkit-text-fill-color: var(--dk-tf) !important;
   }
@@ -6443,13 +7020,15 @@ th[data-rev-fmt] {
 }
 
 /* M4 always-on pagination in the canvas: page gap = previous page's bottom margin (white) + inter-page band (gray) + next page's top margin (white) */
-.page-gap {
+.page-gap,
+.page-gap-peer {
   position: relative;
   cursor: default;
   user-select: none;
 }
 
-.page-gap::before {
+.page-gap::before,
+.page-gap-peer::before {
   content: '';
   position: absolute;
   top: var(--gap-mb, 96px);
@@ -6475,6 +7054,60 @@ th[data-rev-fmt] {
 .page-gap-cell {
   background: var(--page-bg, var(--docs-paper));
   z-index: 1;
+}
+
+/* in-cell gap of a row split over its cells: the cell's next line sits above
+   (or its paragraph spacing straddles) the page turn, so margins put every
+   cell's band on the same strip and leave the row as tall as the page plan */
+.page-gap-split {
+  margin-top: var(--gap-lift, 0px);
+  margin-bottom: var(--gap-before, 0px);
+}
+
+/* the turn's own gap carries the header/footer strips and the row's closing
+   borders: above the other cells' gaps, which cover the same strip */
+.page-gap-split:not(.page-gap-peer) {
+  z-index: 2;
+}
+
+/* the header rows a table repeats, above a split row's part on the next page:
+   every cell leaves their height free below its gap, and the turn's own gap
+   draws the clones there across the row on the table's column grid */
+.page-repeat-spacer {
+  width: 100%;
+  background: none;
+}
+
+.page-repeat-spacer::before {
+  content: none;
+}
+
+.page-repeat-grid {
+  display: table;
+  position: absolute;
+  top: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--page-bg, var(--docs-paper));
+  pointer-events: none;
+}
+
+/* the split row's own border, closing it at the page foot and reopening it at
+   the next page's head (document data, read off the row's cells) */
+.page-gap-row-edge {
+  position: absolute;
+  height: 0;
+  pointer-events: none;
+}
+
+.page-gap-row-foot {
+  bottom: 100%;
+  border-top: var(--row-edge);
+}
+
+.page-gap-row-head {
+  top: 100%;
+  border-bottom: var(--row-edge);
 }
 
 /* in-cell gap of a split nested-table row that starts above the page turn
@@ -6540,7 +7173,8 @@ th[data-rev-fmt] {
   box-shadow: none;
 }
 
-.page-wrap.paper-mixed .page-gap::before {
+.page-wrap.paper-mixed .page-gap::before,
+.page-wrap.paper-mixed .page-gap-peer::before {
   box-shadow: none;
 }
 
@@ -6770,6 +7404,16 @@ th[data-rev-fmt] {
   user-select: none;
 }
 
+/* last page's floating footer pictures: not positioned itself, so its pictures
+   measure from the paper: .doc-page is the editor's root, which is positioned,
+   as wide as the paper and ends at the bottom edge of the last page. A markup
+   column beside the paper widens .page-wrap, not .doc-page */
+.page-last-floats {
+  height: 0;
+  cursor: default;
+  user-select: none;
+}
+
 /* when a page gap is right next to a page-break indicator, hide the duplicate dashed marker */
 .page-gap + .page-break-before:where(:not(.doc-li))::before,
 .page-gap + .doc-li.page-break-before::after {
@@ -6883,12 +7527,10 @@ th[data-rev-fmt] {
 }
 
 .pv-export-pictured .pv-export-shade {
-  background: var(--docs-overlay);
-  backdrop-filter: blur(4px);
+  background: none;
 }
 
 .pv-export-dialog {
-  width: 360px;
   color: var(--text);
 }
 
@@ -7094,6 +7736,8 @@ th[data-rev-fmt] {
 
 /* the clone is a gapless continuous flow (slices use virtual coordinates); canvas page gaps don't enter the clone */
 .pv-clip .page-gap,
+.pv-clip .page-gap-peer,
+.pv-clip .page-repeat-spacer,
 .pv-clip .page-gap-cut,
 .pv-clip .page-float-host {
   display: none;
@@ -7483,7 +8127,6 @@ th[data-rev-fmt] {
     .doc-protected-label,
     .doc-protected-preview,
     .doc-chart-title,
-    .doc-chart-cell,
     .doc-toc-title,
     .doc-toc-page,
     .doc-field-text,
@@ -7517,7 +8160,9 @@ th[data-rev-fmt] {
 }
 
 .doc-protected:hover > .doc-move-handle,
-.ProseMirror-focused .doc-protected.ProseMirror-selectednode > .doc-move-handle {
+:is(.ProseMirror-focused, .chart-data-open)
+  .doc-protected.ProseMirror-selectednode
+  > .doc-move-handle {
   opacity: 1;
   pointer-events: auto;
 }
@@ -7628,7 +8273,9 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
 
 /* charts have no rotator layer: their handle is still a direct wrapper child */
 .doc-protected-chart:hover > .box-resize-handle,
-.ProseMirror-focused .doc-protected-chart.ProseMirror-selectednode > .box-resize-handle {
+:is(.ProseMirror-focused, .chart-data-open)
+  .doc-protected-chart.ProseMirror-selectednode
+  > .box-resize-handle {
   opacity: 1;
   pointer-events: auto;
 }
@@ -7982,6 +8629,12 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
   width: 4px;
   pointer-events: none;
   background: var(--word-blue);
+}
+
+/* a right-to-left table lays the next column out to the left */
+.doc-table[dir='rtl'] .column-resize-handle {
+  right: auto;
+  left: -2px;
 }
 
 .table-ribbon-body {
@@ -8534,7 +9187,6 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
 .doc-textbox {
   /* no reserved edge: Word's text rectangle is the shape rect minus insets */
   border: 0 solid transparent;
-  border-radius: 3px;
   padding: 5px 10px;
   margin: 2px 0;
   max-width: 100%;
@@ -8552,6 +9204,17 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
 
 .doc-content-editing > .doc-move-handle {
   opacity: 0;
+  pointer-events: none;
+}
+
+/* arrowheads of a line or arc (shape-svg headsOverlayCss): a layer larger than
+   the box, so a head on the box edge is drawn whole; it takes no clicks and
+   leaves the box's own size alone */
+.doc-textbox[style*='--shape-heads:']::after {
+  content: '';
+  position: absolute;
+  inset: var(--shape-heads-y) var(--shape-heads-x);
+  background: var(--shape-heads) 0 0 / 100% 100% no-repeat;
   pointer-events: none;
 }
 
@@ -8891,14 +9554,32 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
   z-index: 1;
 }
 
+/* A side-wrapped picture is placed from its paragraph's box, like the anchored
+   ones above, not from its glyphs: riding the lead shift, a multiple line
+   spacing lifted it by half the extra into the line before it (9px at 11pt
+   double). :where() as above, so the wrap-obstacle overlay keeps its own top */
+.doc-page
+  :where(
+    img.doc-inline-img--wrap-square-left,
+    img.doc-inline-img--wrap-square-right,
+    img.doc-inline-img--wrap-tight-left,
+    img.doc-inline-img--wrap-tight-right,
+    img.doc-inline-img--wrap-through-left,
+    img.doc-inline-img--wrap-through-right
+  ) {
+  top: calc(-1 * var(--doc-lead-shift, 0px));
+}
+
 .doc-page :where(.doc-inline-img-anchor > img:not(.doc-inline-img--behind)) {
   z-index: 1;
 }
 
 /* the selected floating run picture: its frame and handles are an overlay
    (floatingRunPicturePlugin); the picture keeps its own box */
-.ProseMirror-focused img.doc-inline-img.ProseMirror-selectednode,
-.ProseMirror-focused .doc-inline-img-anchor.ProseMirror-selectednode > img {
+:is(.ProseMirror-focused, .picture-pane-focused) img.doc-inline-img.ProseMirror-selectednode,
+:is(.ProseMirror-focused, .picture-pane-focused)
+  .doc-inline-img-anchor.ProseMirror-selectednode
+  > img {
   outline: 2px solid var(--word-blue);
 }
 
@@ -8917,16 +9598,80 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   display: none;
 }
 
+/* the grip that turns the selected picture (picture-rotate), the look of a shape's */
+.doc-pic-rotate-handle {
+  position: fixed;
+  z-index: 21;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 1px solid var(--word-blue);
+  border-radius: 50%;
+  background: var(--docs-paper);
+  cursor: grab;
+}
+
+/* easier to hit than to see */
+.doc-pic-rotate-handle::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+body.docs-pointer-drag:not(.docs-pic-turning) .doc-pic-rotate-handle,
+body.docs-pic-turning :is(.doc-run-pic-frame, .img-resize-handle, .ai-ask-trigger) {
+  visibility: hidden;
+}
+
+body.docs-pic-turning,
+body.docs-pic-turning * {
+  cursor: grabbing !important;
+}
+
 /* a floating header picture selected in header editing (hf-float-edit): the
    picture layer is not focusable, so the frame draws the selection outline */
 .hf-float-frame {
   outline: 2px solid var(--word-blue);
 }
 
+/* a picture of the strip that is selected, not moved or sized: no handles */
+.hf-float-frame-fixed .img-resize-handle {
+  display: none;
+}
+
 /* header editing: the picture layer under the pointer can be dragged */
 .hf-float-hover,
 .hf-float-hover * {
   cursor: move !important;
+}
+
+/* A side-wrapped picture anchored inside the text of its paragraph: its offset
+   counts from the paragraph's top, where a float would start at the line of its
+   anchor. The pictures of such a paragraph are drawn from its top, at the
+   offsets they carry for the overlay below and off the glyph shift like the
+   floats they were; the paragraph opens with a float of each picture's box
+   that holds its room (syncWrapObstacles, pictureRooms). That float starts
+   under the paragraph's own padding (a space before that is laid out as
+   padding, the space inside a border), which --pic-top-pad hands to the
+   picture: the two stand at one place. The float is a plain element with the
+   picture's class and style, placed like a float picture (off the glyph shift)
+   and never seen or pressed. Same weight as the overlay rule below, which comes
+   later and wins */
+[data-pic-top='1'] img[data-para-y] {
+  position: absolute;
+  float: none;
+  margin: 0 !important;
+  left: var(--obs-left, auto);
+  right: var(--obs-right, auto);
+  top: calc(var(--obs-top, 0px) - var(--doc-lead-shift, 0px) + var(--pic-top-pad, 0px));
+}
+.doc-pic-room {
+  position: relative;
+  top: calc(-1 * var(--doc-lead-shift, 0px));
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* wrap-obstacle mode (syncWrapObstacles): the paragraph's lines take the
@@ -9121,8 +9866,17 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
    keeps the run's glyphs where they were and leaves the line to the strut.
    Text runs only (doc-style-css EXACT_RUN): a run laid out as a box of its own
    (horizontal in vertical, two lines in one, fitted text) and the stacked rows
-   of combined or enclosed characters keep their line boxes */
-.doc-lh-exact span[data-doc-style]:not([data-ea-vert], [style*='inline-block']) {
+   of combined or enclosed characters keep their line boxes. An anchor
+   paragraph's own line is static runs without data-doc-style: its text runs */
+.doc-lh-exact span[data-doc-style]:not([data-ea-vert], [style*='inline-block']),
+.doc-textbox-stray.doc-lh-exact
+  span:not(
+    .doc-stray-ltab,
+    .doc-stray-rtab,
+    .doc-inline-math,
+    .doc-inline-math *,
+    .doc-inline-pic
+  ) {
   line-height: 0;
 }
 
@@ -9187,6 +9941,27 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   display: none !important;
 }
 
+/* The same separator in front of a side-wrapped picture that opens its
+   paragraph counts as content already on the line. With less room beside the
+   picture than Chromium wants there (a picture far from its text side, or
+   turned: its room grows), the first line was laid at full width, under the
+   picture, and the picture floated afterwards. Out of flow the separator holds
+   no place on the line and still gives the caret its spot (prosemirror.css
+   forces its display, not its position) */
+.doc-page
+  .ProseMirror-separator:has(
+    + :is(
+      img.doc-inline-img--wrap-square-left,
+      img.doc-inline-img--wrap-square-right,
+      img.doc-inline-img--wrap-tight-left,
+      img.doc-inline-img--wrap-tight-right,
+      img.doc-inline-img--wrap-through-left,
+      img.doc-inline-img--wrap-through-right
+    )
+  ) {
+  position: absolute;
+}
+
 .doc-page br.doc-wrap-br {
   clear: both;
 }
@@ -9198,11 +9973,12 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   line-height: 0;
 }
 
-/* a column break leading a paragraph with text (.doc-lead-col-br) has no
-   line of its own: Word opens the next column with the first text line
-   (CNKI/PDF-converter output breaks every second column this way); a
-   break-only paragraph keeps its line */
+/* a column break leading a paragraph (.doc-lead-col-br) has no line of its
+   own: Word opens the next column with the first text line
+   (CNKI/PDF-converter output breaks every second column this way), or with
+   the paragraph mark of a break-only paragraph, which is its one line */
 .doc-page .doc-lead-col-br > br.doc-col-br:first-child,
+.doc-page .doc-lead-col-br > .ProseMirror-separator:first-child + br.doc-col-br,
 .doc-page .doc-lead-col-br > :first-child br.doc-col-br:first-of-type {
   display: none;
 }
@@ -9530,7 +10306,7 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   border: none;
 }
 
-/* embedded charts: SVG preview + editable data sheet.
+/* embedded charts: SVG preview.
    No chip padding: the drawing must occupy exactly its wp:extent box or
    pagination gains ~20px per chart over Word and drifts across pages */
 .doc-protected-chart {
@@ -9539,8 +10315,7 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
 }
 
 /* no flex gap: title + plot must fill exactly the wp:extent box (the plot
-   height already budgets a 22px title row); the editing-only data grid
-   carries its own top margin instead */
+   height already budgets a 22px title row) */
 .doc-chart {
   display: flex;
   flex-direction: column;
@@ -9595,64 +10370,7 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   margin: 0 auto;
 }
 
-/* data grid is an editing affordance: visible while the chart block is
-   selected or in text-edit mode; the printed/preview chart shows only the plot
-   (Word/LO behavior) */
-.doc-protected .doc-chart-data {
-  display: none;
-  margin-top: 8px;
-}
-
-.ProseMirror-focused .doc-protected.ProseMirror-selectednode .doc-chart-data,
-.doc-protected.doc-content-editing .doc-chart-data {
-  display: table;
-}
-
-.doc-chart-data {
-  border-collapse: collapse;
-  align-self: center;
-  font-size: 10pt;
-  line-height: 1.4;
-}
-
-.doc-chart-data th,
-.doc-chart-data td {
-  border: 1px solid var(--docs-paper-chart-border);
-  padding: 2px 10px;
-  min-width: 52px;
-  text-align: right;
-  font-weight: 400;
-}
-
-.doc-chart-data th.doc-chart-corner {
-  border: none;
-}
-
-.doc-chart-data th.doc-chart-cat {
-  font-weight: 600;
-  text-align: center;
-  background: color-mix(in srgb, var(--docs-paper-accent) 6%, transparent);
-}
-
-.doc-chart-data th.doc-chart-name {
-  font-weight: 600;
-  text-align: left;
-  border-left-width: 4px;
-  border-left-style: solid;
-}
-
-.doc-chart-data td.doc-chart-gap {
-  background: repeating-linear-gradient(
-    45deg,
-    transparent,
-    transparent 4px,
-    var(--docs-paper-stripe) 4px,
-    var(--docs-paper-stripe) 8px
-  );
-}
-
-.doc-content-editing .doc-chart-title,
-.doc-content-editing .doc-chart-cell {
+.doc-content-editing .doc-chart-title {
   cursor: text;
   user-select: text;
   -webkit-user-select: text;
@@ -9660,7 +10378,7 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   border-radius: 2px;
 }
 
-.ProseMirror-focused .doc-protected.ProseMirror-selectednode {
+:is(.ProseMirror-focused, .chart-data-open) .doc-protected.ProseMirror-selectednode {
   border: 1px solid var(--word-blue);
   outline: 1px solid var(--word-blue);
   /* blue-tinted like an in-document selection, not the gray toolbar plate */
@@ -9902,7 +10620,8 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   outline-offset: 2px;
 }
 
-.ProseMirror-focused .doc-protected[data-doc-protected='image'].ProseMirror-selectednode {
+:is(.ProseMirror-focused, .picture-pane-focused)
+  .doc-protected[data-doc-protected='image'].ProseMirror-selectednode {
   border-color: transparent;
   outline: none;
   background: none;
@@ -9924,51 +10643,22 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
 .find-opt {
   border: 1px solid var(--border);
   background: var(--surface);
-  border-radius: 3px;
-  font-size: 11px;
-  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 3px 8px;
   cursor: pointer;
   color: var(--text-dim);
 }
 
+.find-opt:hover {
+  background: var(--hover);
+}
+
 .find-opt.on {
-  background: var(--word-blue);
-  border-color: var(--word-blue);
-  color: var(--docs-on-accent);
-}
-
-/* data grid of the Insert Chart dialog */
-.modal-chart {
-  min-width: 460px;
-}
-
-/* the 16 chart types overflow the 460px modal on one line: wrap them */
-.modal-chart .modal-chart-types {
-  flex-wrap: wrap;
-}
-
-.chart-data-grid {
-  border-collapse: collapse;
-  margin-bottom: 8px;
-  width: 100%;
-}
-
-.chart-data-grid th,
-.chart-data-grid td {
-  border: 1px solid var(--border);
-  padding: 0;
-}
-
-.chart-data-grid input {
-  border: none;
-  background: transparent;
-  width: 90px;
-  padding: 4px 6px;
-  font-size: 12px;
-}
-
-.chart-data-grid thead input {
-  font-weight: 600;
+  background: var(--active-bg);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-weight: 500;
 }
 
 /* cross-reference (REF field): gray field shading */
@@ -10022,7 +10712,7 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
 }
 
 .modal-error {
-  color: var(--danger);
+  color: var(--dlg-error);
   font-size: 12px;
   margin-bottom: 6px;
 }
@@ -10030,7 +10720,6 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
 /* Custom page margins dialog: two labeled inputs per row */
 .margin-row label {
   flex: 1;
-  margin-bottom: 4px;
 }
 
 .bookmark-list {
@@ -10345,7 +11034,7 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   z-index: -1;
 }
 
-.ProseMirror-focused
+:is(.ProseMirror-focused, .picture-pane-focused)
   .doc-protected[data-doc-protected='image'].ProseMirror-selectednode
   .doc-img-wrap {
   outline: 2px solid var(--word-blue);
@@ -10415,7 +11104,7 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   cursor: ew-resize;
 }
 
-.ProseMirror-focused
+:is(.ProseMirror-focused, .picture-pane-focused)
   .doc-protected[data-doc-protected='image'].ProseMirror-selectednode
   .img-resize-handle {
   display: block;
@@ -10432,12 +11121,14 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   max-width: 100%;
 }
 
-.ProseMirror-focused .doc-inline-pic.ProseMirror-selectednode > img {
+:is(.ProseMirror-focused, .picture-pane-focused) .doc-inline-pic.ProseMirror-selectednode > img {
   outline: 1px solid var(--word-blue);
   outline-offset: -1px;
 }
 
-.ProseMirror-focused .doc-inline-pic.ProseMirror-selectednode > .img-resize-handle {
+:is(.ProseMirror-focused, .picture-pane-focused)
+  .doc-inline-pic.ProseMirror-selectednode
+  > .img-resize-handle {
   display: block;
 }
 
@@ -10462,7 +11153,7 @@ body.docs-run-pic-dragging .doc-run-pic-frame {
   user-select: none;
 }
 
-.ProseMirror-focused
+:is(.ProseMirror-focused, .picture-pane-focused)
   .doc-protected[data-doc-protected='image'].ProseMirror-selectednode
   > .doc-image-anchor-marker {
   display: flex;
@@ -10639,8 +11330,6 @@ body.docs-crop-active
 }
 
 /* Boundary between the restored transcript and the live turn */
-/* clickable starter prompts in the empty state — suggestion chips:
- * 30px-radius outline pills, 13px/400 */
 /* Chat messages (scaled to the 14px panel): user = gray pill, AI = plain text without a bubble, no accent colors */
 /* markdown body inside assistant bubbles */
 .ai-md {
@@ -10665,11 +11354,11 @@ body.docs-crop-active
 .ai-md ul,
 .ai-md ol {
   margin-bottom: 20px;
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 
 .ai-md li {
-  margin-left: 20px;
+  margin-inline-start: 20px;
   line-height: 28px;
 }
 
@@ -10894,7 +11583,7 @@ body.docs-crop-active
   display: inline-block;
   width: 6px;
   height: 1em;
-  margin-left: 2px;
+  margin-inline-start: 2px;
   border-radius: 1px;
   background: var(--color-text-secondary);
   vertical-align: text-bottom;
@@ -11104,7 +11793,7 @@ body.docs-crop-active
   gap: 5px;
   padding: 5px 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-8);
   background: var(--surface);
   color: var(--color-ai-action);
   font-size: 14px;
@@ -11117,143 +11806,184 @@ body.docs-crop-active
   background: var(--hover);
 }
 
-/* anchored ask popover (shared look with the slides one, docs tokens) */
-.ai-ask-pop {
+/* the data of the selected chart, in a grid under it */
+.chart-data-trigger {
+  color: var(--text);
+}
+
+.chart-data-trigger svg {
+  color: var(--color-text-secondary);
+}
+
+.chart-data-pop {
   position: fixed;
   z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--border);
+  box-sizing: border-box;
+  max-width: min(560px, calc(100vw - 16px));
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-12);
   background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
   box-shadow: var(--docs-shadow-menu);
 }
 
-.ai-ask-pop-close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+.chart-data-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 28px;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.chart-data-head .chart-data-btn {
+  margin-inline-end: -4px;
+}
+
+.chart-data-btn,
+.chart-data-remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-dim);
+  border: 0;
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 
-.ai-ask-pop-close:hover {
+.chart-data-btn:hover,
+.chart-data-remove:hover {
   background: var(--hover);
   color: var(--text);
 }
 
-.ai-ask-pop-close:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.chart-data-btn:focus-visible {
+  outline: 2px solid var(--docs-input-focus);
+  outline-offset: -2px;
 }
 
-.ai-ask-pop-title {
-  padding-right: 24px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
+.chart-data-scroll {
+  max-height: 280px;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
-.ai-ask-pop-sub {
-  margin-top: -4px;
-  font-size: 11.5px;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* separate borders: a collapsed one stays behind when the headers stick */
+.chart-data-scroll table {
+  width: max-content;
+  border-spacing: 0;
 }
 
-.ai-ask-pop-input {
-  width: 100%;
+.chart-data-scroll :is(th, td) {
+  position: relative;
   box-sizing: border-box;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-8);
-  background: var(--color-bg-page);
+  width: 92px;
+  min-width: 92px;
+  height: 28px;
+  padding: 0;
+  border: 0 solid var(--border-subtle);
+  border-inline-end-width: 1px;
+  border-bottom-width: 1px;
+  background: var(--surface);
+  font-weight: 400;
+}
+
+.chart-data-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-top-width: 1px;
+}
+
+.chart-data-scroll tr > th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  width: 112px;
+  min-width: 112px;
+  border-inline-start-width: 1px;
+}
+
+.chart-data-scroll thead tr > th:first-child {
+  z-index: 3;
+}
+
+.chart-data-scroll th:not(.chart-data-add) {
+  background: var(--color-bg-subtle);
+}
+
+.chart-data-scroll tr > th.chart-data-add {
+  width: 32px;
+  min-width: 32px;
+  border-width: 0;
+  background: var(--surface);
+  text-align: center;
+}
+
+.chart-data-scroll tbody tr > th.chart-data-add {
+  text-align: start;
+}
+
+.chart-data-cell {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 27px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--text);
   font-family: inherit;
   font-size: 13px;
+  text-align: start;
+  text-overflow: ellipsis;
   outline: none;
 }
 
-.ai-ask-pop-input:focus {
-  border-color: var(--accent);
+.chart-data-scroll td .chart-data-cell {
+  text-align: right;
 }
 
-.ai-ask-pop-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.chart-data-cell:read-only {
+  color: var(--text-dim);
 }
 
-.ai-ask-chip {
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 11.5px;
-  cursor: pointer;
+.chart-data-scroll td .chart-data-cell:read-only {
+  background: var(--color-bg-subtle);
 }
 
-.ai-ask-chip:hover {
-  background: var(--hover);
-  color: var(--text);
+.chart-data-cell:focus {
+  box-shadow: inset 0 0 0 2px var(--docs-input-focus);
 }
 
-.ai-ask-pop-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+.chart-data-remove {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  background: var(--color-bg-subtle);
+  opacity: 0;
+  pointer-events: none;
 }
 
-.ai-ask-cancel,
-.ai-ask-confirm {
-  padding: 5px 12px;
-  border-radius: var(--radius-6);
-  font-size: 12px;
-  cursor: pointer;
+.chart-data-scroll th:is(:hover, :focus-within) > .chart-data-remove {
+  opacity: 1;
+  pointer-events: auto;
 }
 
-.ai-ask-cancel {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--color-text-secondary);
-}
-
-.ai-ask-cancel:hover {
-  background: var(--hover);
-}
-
-.ai-ask-cancel:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.ai-ask-confirm {
-  border: 1px solid transparent;
-  background: var(--color-ai-action);
-  color: var(--color-ai-action-text);
-}
-
-.ai-ask-confirm:hover:not(:disabled) {
-  background: var(--color-ai-action-hover);
-}
-
-.ai-ask-confirm:disabled {
-  opacity: 0.45;
-  cursor: default;
+/* the text of the header ends before the button that has come up over it */
+.chart-data-scroll th:is(:hover, :focus-within):has(> .chart-data-remove) > .chart-data-cell {
+  padding-inline-end: 26px;
 }
 
 /* queue card above the composer */
@@ -12209,115 +12939,15 @@ body.docs-crop-active
 
 /* ================= modal ================= */
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--docs-overlay);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
+/* the shared picture dialogs (crop / remove background) follow the same rule
+   in Docs: the page stays visible, unblurred, behind them */
+.gs-imgdlg-mask {
+  background: none;
+  backdrop-filter: none;
 }
 
-.modal {
-  width: 440px;
-  background: var(--surface);
-  border-radius: 16px;
-  padding: 22px 24px;
-  box-shadow: var(--docs-shadow-modal);
-}
-
-.modal h2 {
-  margin: 0 0 16px;
-  font-size: 17px;
-}
-
-.modal label {
-  display: block;
-  font-size: 12px;
-  color: var(--text-dim);
-  margin-bottom: 12px;
-}
-
-.modal input {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  height: 34px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  padding: 0 10px;
-  font-size: 13px;
-  outline: none;
-}
-
-.modal input:focus {
-  border-color: var(--word-blue);
-}
-
-.modal select {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  height: 34px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  padding: 0 6px;
-  font-size: 13px;
-  outline: none;
-  background: var(--surface);
-}
-
-/* Genspark DS modal footer buttons: secondary = bg-subtle, primary = black (#232425) */
-.modal-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 12px;
-  background: var(--color-bg-page);
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.modal-actions button:hover:not(:disabled) {
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
-}
-
-.modal-actions button:active:not(:disabled) {
-  filter: brightness(0.88);
-  transform: scale(0.98);
-}
-
-.modal-actions button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--docs-focus-ring);
-}
-
-.modal-actions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.modal-actions button.primary,
-.modal-actions .btn-primary {
-  border-color: var(--color-btn-primary);
-  background: var(--color-btn-primary);
-  color: var(--color-btn-primary-text);
-}
-
-.modal-actions button.primary:hover:not(:disabled),
-.modal-actions .btn-primary:hover:not(:disabled) {
-  border-color: var(--color-btn-primary-hover);
-  background: var(--color-btn-primary-hover);
-  color: var(--color-btn-primary-text);
+.gs-imgdlg-mask > .gs-imgdlg {
+  box-shadow: var(--dlg-shadow);
 }
 
 /* ---- keyboard shortcuts sheet ---- */
@@ -12396,165 +13026,8 @@ body.docs-crop-active
   color: var(--text-dim);
 }
 
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-/* ---- Genspark DS form dialogs (password prompts + Protect Document) ---- */
-
-.modal.gs-form {
-  padding: 24px;
-  box-shadow: var(--docs-shadow-modal-gs);
-}
-
-.modal.gs-form h2 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.gs-form .modal-desc {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-  margin: 0 0 20px;
-}
-
-.gs-form label.fld {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-  margin-bottom: 16px;
-}
-
-/* the "(optional)" suffix stays lighter than the label itself */
-.gs-form .fld-opt {
-  font-weight: 400;
-  color: var(--color-text-tertiary);
-}
-
-.gs-form .fld input {
-  display: block;
-  width: 100%;
-  margin-top: 0;
-  height: 38px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 12px;
-  padding: 0 12px;
-  font-size: 13px;
-  background: var(--surface);
-  color: var(--color-text-primary);
-  outline: none;
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.gs-form .fld input:hover:not(:focus):not(.invalid) {
-  border-color: var(--border-strong);
-}
-
-.gs-form .fld input:focus {
-  border-color: var(--docs-input-focus);
-  box-shadow: 0 0 0 3px var(--docs-input-ring);
-}
-
-.gs-form .fld input.invalid {
-  border-color: var(--color-error);
-}
-
-.gs-form .fld input.invalid:focus {
-  box-shadow: 0 0 0 3px var(--docs-error-ring);
-}
-
-/* side-by-side password + confirm pair */
-.gs-form .fld-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-/* wrapper positioning the shared .pwd-eye toggle (defined below) inside a
-   gs-form field */
-.pwd-wrap {
-  position: relative;
-  display: block;
-  margin-top: 6px;
-}
-
-.gs-form .pwd-wrap input {
-  padding-right: 40px;
-}
-
-.fld-error {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--color-error);
-  margin: 6px 0 0;
-}
-
-.fld-error svg {
-  flex-shrink: 0;
-}
-
-.gs-form .fld-hint {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--color-text-tertiary);
-  margin: -8px 0 16px;
-}
-
-/* mockup g-actions spec: 36px buttons, 12px gap, 24px above the footer */
-.gs-form .modal-actions {
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.gs-form .modal-actions button {
-  height: 36px;
-  padding: 0 18px;
-}
-
-.modal select {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  height: 34px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  padding: 0 6px;
-  font-size: 13px;
-  outline: none;
-  background: var(--surface);
-}
-
-.modal select:focus {
-  border-color: var(--word-blue);
-}
-
-/* Shared dropdown (@genoffice/ui gs-dd) app sizing: modal dialogs keep the old
-   `.modal select` footprint; ribbon/table/page-number rows scope their own
-   width/height below */
-.modal .gs-dd {
-  display: flex;
-  width: 100%;
-  margin-top: 4px;
-}
-
-.modal .gs-dd-btn {
-  height: 34px;
-  border-radius: 4px;
-  padding: 0 6px 0 8px;
-  font-size: 13px;
-}
-
+/* Shared dropdown (@genoffice/ui gs-dd) app sizing: ribbon/table/page-number rows
+   scope their own width/height; dialogs get theirs from dialog-base.css */
 .pgnum-row .gs-dd {
   width: 180px;
   flex-shrink: 0;
@@ -12892,43 +13365,6 @@ body.docs-crop-active
   }
 }
 
-/* show/hide toggle inside the field */
-.pwd-eye {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast);
-}
-
-.pwd-eye:hover:not(:disabled) {
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
-}
-
-.pwd-eye:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--docs-focus-ring);
-}
-
-.pwd-eye:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 /* ---- print dialog (Word-style: page preview + range options) ---- */
 
 .modal.print-dialog {
@@ -13078,7 +13514,7 @@ body.docs-crop-active
 }
 
 .print-options .print-range-input.invalid {
-  border-color: var(--danger);
+  border-color: var(--dlg-error);
 }
 
 .print-options .print-select {
@@ -13240,13 +13676,13 @@ body.docs-crop-active
    * swallow every click (notably the × close button) */
   -webkit-app-region: no-drag;
   background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   box-shadow: var(--docs-shadow-menu);
-  padding: 8px 10px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .workspace {
@@ -13262,15 +13698,20 @@ body.docs-crop-active
 .find-input {
   width: 200px;
   height: 28px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  color: var(--text);
+  padding: 0 10px;
   font-size: 13px;
   outline: none;
 }
 
-.find-input:focus {
-  border-color: var(--word-blue);
+.find-input:focus,
+.find-select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--docs-input-focus);
 }
 
 .find-count {
@@ -13306,13 +13747,14 @@ body.docs-crop-active
 }
 
 .find-action {
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
   background: var(--surface);
+  color: var(--text);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -13327,18 +13769,33 @@ body.docs-crop-active
 }
 
 .find-tab {
+  position: relative;
   border: none;
+  border-radius: 7px;
   background: none;
-  border-bottom: 2px solid transparent;
-  padding: 2px 8px 4px;
-  font-size: 12px;
+  padding: 5px 12px;
+  font-size: 13px;
   cursor: pointer;
   color: var(--text-dim);
 }
 
+/* the dialogs' segmented tabs: the track runs under the tabs, not under the close button */
+.find-tab-list {
+  display: flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: light-dark(var(--active-bg), var(--color-bg-subtle));
+}
+
 .find-tab.on {
+  background: light-dark(var(--surface), var(--active-bg));
+  box-shadow: var(--ribbon-card-shadow);
   color: var(--text);
-  border-bottom-color: var(--word-blue);
+  font-weight: 500;
+}
+
+.find-tab:focus-visible {
+  outline: 2px solid var(--docs-focus-ring);
 }
 
 .find-spacer {
@@ -13360,7 +13817,7 @@ body.docs-crop-active
 }
 
 .find-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
   max-width: 220px;
 }
@@ -13373,11 +13830,11 @@ body.docs-crop-active
 
 .find-select {
   height: 28px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  padding: 0 6px;
-  font-size: 12px;
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 13px;
+  background: var(--color-bg-subtle);
   color: var(--text);
 }
 
@@ -13437,13 +13894,13 @@ body.docs-crop-active
 }
 
 .find-action-primary {
-  background: var(--word-blue);
-  border-color: var(--word-blue);
-  color: var(--docs-on-accent);
+  background: var(--color-btn-primary);
+  border-color: var(--color-btn-primary);
+  color: var(--color-btn-primary-text);
 }
 
 .find-action-primary:hover:not(:disabled) {
-  background: var(--word-blue-dark, var(--word-blue));
+  background: var(--color-btn-primary-hover);
 }
 
 .rb-editing {
@@ -13465,15 +13922,16 @@ body.docs-crop-active
   color: var(--docs-paper-hit-active-ink);
 }
 
-/* ---- autosave toggle (pill in the title bar) ---- */
+/* ---- autosave toggle: leads the tab row as in Office, label then knob ---- */
 
 .autosave-toggle {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
-  margin-left: 4px;
-  margin-right: 4px;
+  margin-left: 8px;
+  margin-right: 6px;
   -webkit-app-region: no-drag;
   user-select: none;
 }
@@ -13557,6 +14015,8 @@ body.docs-crop-active
   .nav-pane,
   .paste-chip,
   .ai-ask-pop,
+  .chart-data-pop,
+  .chart-data-trigger,
   .ruler,
   .ruler-bar,
   .vruler-bar,
@@ -13594,7 +14054,8 @@ body.docs-crop-active
   /* the tab and non-breaking space marks are out of flow, so they can go entirely */
   .doc-fmt-nbsp::after,
   .doc-tab::after,
-  .doc-fmt-spaces {
+  .doc-fmt-spaces,
+  .doc-fmt-hf {
     display: none !important;
   }
 
@@ -13686,6 +14147,8 @@ body.docs-crop-active
 
   /* continuous-flow printing still delegates to Chromium auto-pagination; canvas page gaps don't take part */
   .page-gap,
+  .page-gap-peer,
+  .page-repeat-spacer,
   .page-float-host {
     display: none !important;
   }
@@ -13832,6 +14295,7 @@ body.docs-crop-active
 .read-mode .nav-pane,
 .read-mode .find-panel,
 .read-mode .comments-pane,
+.read-mode .picture-pane-slot,
 .read-mode .split-pane {
   display: none !important;
 }
@@ -13842,6 +14306,7 @@ body.docs-crop-active
 .focus-mode .nav-pane,
 .focus-mode .find-panel,
 .focus-mode .comments-pane,
+.focus-mode .picture-pane-slot,
 .focus-mode .split-pane {
   display: none !important;
 }
@@ -13890,6 +14355,7 @@ body.docs-crop-active
 .story-chrome .ai-dock,
 .story-chrome .nav-pane,
 .story-chrome .comments-pane,
+.story-chrome .picture-pane-slot,
 .story-chrome .split-pane {
   display: none !important;
 }
@@ -14172,6 +14638,63 @@ body.docs-crop-active
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* styles guides, in the page's margin: a layer without height at the end of the scroller */
+.style-guides {
+  position: relative;
+  height: 0;
+  /* above the page, which paints its own paper */
+  z-index: 1;
+  pointer-events: none;
+}
+
+.style-guide {
+  position: absolute;
+  box-sizing: border-box;
+  border-inline-start: 3px solid var(--guide);
+  border-radius: 1px;
+}
+
+.style-guide > span {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  min-width: var(--guide-tag);
+  height: var(--guide-tag);
+  box-sizing: border-box;
+  padding: 0 2px;
+  border-radius: 3px 0 0 3px;
+  background: var(--guide);
+  color: var(--docs-guide-ink);
+  font-size: calc(var(--guide-tag) * 0.7);
+  font-weight: 600;
+  line-height: var(--guide-tag);
+  text-align: center;
+}
+
+.style-guide > span:empty {
+  display: none;
+}
+
+.style-guide-tag {
+  flex: none;
+  min-width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  padding: 0 2px;
+  border-radius: 3px;
+  color: var(--docs-guide-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 15px;
+  text-align: center;
+}
+
+@media print {
+  .style-guides {
+    display: none;
+  }
 }
 
 .draft-break {
@@ -15164,40 +15687,8 @@ ruby.doc-ruby[data-ruby-align='right'] > rt {
   margin: 0;
 }
 
-.font-color-input {
-  padding: 2px !important;
-  cursor: pointer;
-}
-
 .modal.font-dialog {
   width: 520px;
-}
-
-.dlg-tabs {
-  display: flex;
-  gap: 2px;
-  margin: -4px 0 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.dlg-tabs button {
-  border: 0;
-  background: none;
-  padding: 6px 12px;
-  font-size: 13px;
-  color: var(--text-dim);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  cursor: pointer;
-}
-
-.dlg-tabs button:hover {
-  color: var(--text);
-}
-
-.dlg-tabs button.active {
-  color: var(--text);
-  border-bottom-color: var(--accent);
 }
 
 .font-effects {
@@ -15253,32 +15744,6 @@ ruby.doc-ruby[data-ruby-align='right'] > rt {
   white-space: nowrap;
 }
 
-.dlg-tabs {
-  display: flex;
-  gap: 4px;
-  margin: -6px 0 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.dlg-tabs button {
-  padding: 6px 12px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--text-dim);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.dlg-tabs button:hover {
-  color: var(--text);
-}
-
-.dlg-tabs button.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-
 .para-checks {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -15326,10 +15791,6 @@ ruby.doc-ruby[data-ruby-align='right'] > rt {
   word-break: break-all;
 }
 
-.para-asian-options {
-  margin-top: 10px;
-}
-
 .para-section-title {
   margin: 10px 0 4px;
   font-size: 12px;
@@ -15339,25 +15800,6 @@ ruby.doc-ruby[data-ruby-align='right'] > rt {
 
 .pv-content .doc-mirror-ind {
   transform: translateX(var(--mirror-ind-dx, 0px));
-}
-
-.para-checks.para-checks-wide {
-  grid-template-columns: 1fr;
-}
-
-.para-checks-wide .font-check {
-  white-space: normal;
-}
-
-.para-num {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 4px;
-}
-
-.para-num input {
-  margin-top: 0 !important;
 }
 
 .para-unit {
@@ -15441,84 +15883,35 @@ ruby.doc-ruby[data-ruby-align='right'] > rt {
   justify-content: center;
 }
 
-/* 6px so the active swatch's outline (2px + 1px offset) keeps clear air */
-.ink-swatches {
-  display: flex;
-  gap: 6px;
-}
-
-.ink-swatch {
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--docs-swatch-outline-strong);
-  border-radius: 3px;
-  cursor: pointer;
-  padding: 0;
-}
-
-.ink-swatch.active {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.ink-more-wrap {
-  margin-left: 4px;
-}
-
-.ink-more-swatch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 20px;
-  padding: 0 2px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: none;
-  cursor: pointer;
-  color: var(--text-dim);
-}
-
-.ink-more-swatch:hover,
-.ink-more-swatch.active {
-  background: var(--hover);
-  border-color: var(--accent);
-}
-
-.ink-widths {
-  display: flex;
-  gap: 3px;
-}
-
-.ink-width {
-  width: 24px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: none;
-  cursor: pointer;
-  padding: 0;
-}
-
-.ink-width:hover {
-  background: var(--hover);
-}
-
-.ink-width.active {
-  border-color: var(--accent);
-  background: var(--hover);
-}
-
-.ink-width-dot {
-  border-radius: 50%;
-  display: inline-block;
-}
-
-/* Draw ▸ Pens gallery: one slot per remembered pen, Word style */
+/* Draw ▸ Pens gallery: one slot per remembered pen, Word style — the pens
+   share one white field with a hairline border; Add stands outside it */
 .ink-pens {
-  gap: 2px;
+  gap: 0;
+}
+
+/* the field is drawn by the pens' own wraps, one strip each: top and bottom
+   hairlines on all of them, the side hairlines and corners on the first pen
+   and on the one before Add */
+.ink-pens > .rb-split-wrap:has(> .ink-pen-slot) {
+  padding: 0 1px;
+  border: 1px solid var(--docs-pg-field-border);
+  border-inline-width: 0;
+  background: var(--surface);
+}
+
+.ink-pens > .rb-split-wrap:has(> .ink-pen-slot):first-child {
+  padding-inline-start: 6px;
+  border-inline-start-width: 1px;
+  border-start-start-radius: 5px;
+  border-end-start-radius: 5px;
+}
+
+.ink-pens > .rb-split-wrap:has(> .ink-pen-slot):has(+ .rb-split-wrap > .ink-pen-add) {
+  padding-inline-end: 6px;
+  border-inline-end-width: 1px;
+  border-start-end-radius: 5px;
+  border-end-end-radius: 5px;
+  margin-inline-end: 6px;
 }
 
 .ink-pen-slot {
@@ -15554,101 +15947,6 @@ ruby.doc-ruby[data-ruby-align='right'] > rt {
 
 .ink-pen-glyph {
   display: inline-flex;
-}
-
-/* The pen glyphs are one shared family (@genoffice/ui InkPenGlyph): the
- * outline is the toolbar ink and the pen's colour — `--ink-pen-color`, set by
- * the slot — fills the tip alone. Stroked in the pen's own colour, a pale ink
- * (the default yellow highlighter, white) vanished into the band. */
-
-/* colour samples wear a hairline, so a pale one keeps its edge */
-.ink-pen-bar,
-.ink-pen-preview > span,
-.ink-width-dot {
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--toolbar-ink) 55%, transparent);
-}
-
-.ink-pen-bar {
-  width: 28px;
-  height: 3px;
-  border-radius: 2px;
-}
-
-.ink-pen-pop {
-  min-width: 190px;
-  padding: 8px;
-}
-
-.ink-pen-preview {
-  display: flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 6px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 6px;
-}
-
-.ink-pen-preview > span {
-  display: block;
-  width: 100%;
-  border-radius: 2px;
-}
-
-.ink-pen-section {
-  font-size: 12px;
-  color: var(--text-dim);
-  margin: 6px 0 4px;
-}
-
-.ink-pen-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 20px);
-  gap: 6px;
-  padding: 2px;
-}
-
-.ink-pen-grid .ink-swatch {
-  width: 20px;
-  height: 20px;
-}
-
-.layout-menu .ink-pen-item {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  border: none;
-  background: none;
-  padding: 7px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--text);
-  text-align: left;
-  position: relative;
-}
-
-.layout-menu .ink-pen-item:not(:disabled):hover {
-  background: var(--hover);
-}
-
-.layout-menu .ink-pen-item:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.ink-pen-more {
-  margin-top: 8px;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 4px 4px;
-}
-
-.ink-pen-more input[type='color'] {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
 }
 
 /* Page Number Format dialog */
@@ -15691,6 +15989,9 @@ ruby.doc-ruby[data-ruby-align='right'] > rt {
 .table-size-inputs label {
   display: flex;
   align-items: center;
+  /* the fields stand on one line whatever the length of their names */
+  align-self: stretch;
+  justify-content: space-between;
   gap: 4px;
   font-size: 12px;
   color: var(--text-dim);
@@ -16149,8 +16450,13 @@ tr > .page-gap-cut {
   white-space: nowrap;
 }
 
-.list-gallery .list-gallery-card:hover {
+.list-gallery .list-gallery-card:hover:not(:disabled) {
   border-color: var(--accent);
+}
+
+.list-gallery :is(.list-gallery-card, .list-gallery-define):disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* Word-style bullet/numbering library: header row, a "None" card, bordered
@@ -16242,7 +16548,7 @@ tr > .page-gap-cut {
   text-align: left;
 }
 
-.list-gallery .list-gallery-define:hover {
+.list-gallery .list-gallery-define:hover:not(:disabled) {
   color: var(--accent);
 }
 
@@ -16342,34 +16648,6 @@ tr > .page-gap-cut {
 
 .list-dialog .list-dialog-indent {
   padding-left: 22px;
-}
-
-.list-dialog-color {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.list-dialog-color input[type='color'] {
-  width: 32px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: none;
-}
-
-.list-dialog-link {
-  border: none;
-  background: none;
-  color: var(--accent);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.list-dialog-link:disabled {
-  color: var(--text-dim);
-  cursor: default;
 }
 
 .list-dialog-font {
@@ -16943,7 +17221,9 @@ tr > .page-gap-cut {
   cursor: crosshair !important;
 }
 
-/* Shape gallery dropdown (slides parity: grouped, outline-icon grid) */
+/* Shape gallery dropdown, Word for Mac's layout: each group under a grey
+   full-width section bar, then rows of 12 solid dark-grey 30px shapes on
+   42px plates (Word's gallery paints silhouettes, not outlines) */
 .rb-drop-title {
   font-size: 11px;
   font-weight: 600;
@@ -16951,24 +17231,50 @@ tr > .page-gap-cut {
   padding: 4px 2px 3px;
 }
 
+.rb-shape-gallery .rb-drop-title {
+  margin: 0 0 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.rb-shape-gallery > div:first-child > .rb-drop-title {
+  border-top: none;
+}
+
+/* the card takes the grid's own width (12 plates + gaps + padding) and keeps
+   a gutter for the scrollbar, so the last column is never cut off */
 .rb-shape-gallery {
-  width: 264px;
-  max-height: 320px;
+  /* 12 x 42px plates + 11 x 2px gaps + 2 x 8px padding = 542px, plus 16px
+     for a classic scrollbar and the 1px borders */
+  width: 560px;
+  max-height: 620px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  box-sizing: border-box;
+}
+
+.shape-palette.rb-shape-gallery {
+  padding: 0 0 6px;
 }
 
 .rb-shape-grid {
   display: grid;
-  grid-template-columns: repeat(8, 28px);
-  gap: 3px;
-  margin-bottom: 4px;
+  grid-template-columns: repeat(12, 42px);
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 0 8px;
 }
 
 .rb-shape-cell {
-  width: 28px;
-  height: 28px;
+  width: 42px;
+  height: 42px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 3px;
   background: none;
   font-size: 15px;
   line-height: 1;
@@ -16981,8 +17287,13 @@ tr > .page-gap-cut {
 }
 
 .rb-shape-cell:hover {
-  border-color: var(--accent);
-  background: var(--hover);
+  border-color: var(--wd-ico-blue);
+  background: var(--accent-soft);
+}
+
+/* Word's silhouettes: a dark grey, a step lighter than the text ink */
+.rb-shape-gallery .rb-shape-cell {
+  color: var(--text-secondary);
 }
 
 /* Gallery variant keeps .shape-palette's anchored-card chrome but stacks grouped grids */
@@ -17229,8 +17540,15 @@ tr > .page-gap-cut {
   background: var(--hover);
 }
 
+/* the picked format sits on a grey plate; no focus ring (the browser's ring
+   takes the system accent, orange on some Macs) */
 .date-dialog .date-dialog-list button.active {
-  background: var(--accent-soft);
+  background: var(--active-bg);
+}
+
+.date-dialog .date-dialog-list button:focus,
+.date-dialog .date-dialog-list button:focus-visible {
+  outline: none;
 }
 
 .tabs-dialog .tabs-dialog-list {
@@ -17258,7 +17576,12 @@ tr > .page-gap-cut {
 }
 
 .tabs-dialog .tabs-dialog-list button.active {
-  background: var(--accent-soft);
+  background: var(--active-bg);
+}
+
+.tabs-dialog .tabs-dialog-list button:focus,
+.tabs-dialog .tabs-dialog-list button:focus-visible {
+  outline: none;
 }
 
 .tabs-dialog .tabs-dialog-options {
@@ -17381,12 +17704,6 @@ tr > .page-gap-cut {
 
 .tco-dialog.index-tables-dialog {
   width: min(520px, calc(100vw - 48px));
-}
-
-.index-tables-dialog .index-tables-hint {
-  margin: 4px 0 12px;
-  font-size: 13px;
-  color: var(--text-dim);
 }
 
 .index-tables-dialog .index-tables-radios {
@@ -18059,7 +18376,7 @@ tr > .page-gap-cut {
 }
 
 .spelling-context b {
-  color: var(--danger);
+  color: var(--dlg-error);
 }
 
 .spelling-suggestions {
@@ -18190,7 +18507,7 @@ tr > .page-gap-cut {
 .cmp-dialog .cmp-error {
   margin: 8px 0 0;
   font-size: 12px;
-  color: var(--danger);
+  color: var(--dlg-error);
 }
 
 .cmp-ask {
@@ -18477,26 +18794,6 @@ tr > .page-gap-cut {
 
 .redact-span.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
-}
-
-.redact-desc {
-  margin: 0 0 14px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-dim);
-}
-
-/* the marker the model will see, shown before anything is committed */
-.redact-preview {
-  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, var(--ui-cjk), monospace;
-  font-size: 12px;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  border-bottom: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: 2px;
-  padding: 4px 6px;
-  margin-bottom: 14px;
-  word-break: break-all;
 }
 
 /* ---- Mailings: the mail merge panel and the field list ---- */
@@ -18806,41 +19103,6 @@ tr > .page-gap-cut {
   height: 0;
 }
 
-.pb-color-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.pb-dialog .pb-color-row input[type='color'] {
-  width: 44px;
-  height: 28px;
-  margin: 0;
-  padding: 2px;
-}
-
-.pb-auto {
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.pb-auto.active {
-  border-color: var(--word-blue);
-  background: var(--accent-soft);
-}
-
-.pb-auto:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .pb-preview {
   display: flex;
   gap: 8px;
@@ -19065,18 +19327,10 @@ tr > .page-gap-cut {
 
 .watermark-dialog input[type='range'] {
   flex: 1;
-  height: auto;
-  border: none;
-  padding: 0;
 }
 
 .watermark-dialog input.wm-pct {
   width: 64px;
-  height: 30px;
-}
-
-.watermark-dialog input.wm-color {
-  width: 120px;
   height: 30px;
 }
 
@@ -19101,7 +19355,7 @@ tr > .page-gap-cut {
 /* document preview: the paper stays white in both themes */
 .watermark-dialog .wm-preview {
   --wm-paper: #fff;
-  --wm-ink: #444;
+  --wm-ink: #000;
   --wm-shadow: rgb(0 0 0 / 15%);
   position: relative;
   flex: none;
@@ -19130,25 +19384,17 @@ tr > .page-gap-cut {
   height: 100%;
 }
 
-.watermark-dialog .wm-preview-lines {
+.watermark-dialog .wm-preview-text {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 2px;
+  height: 100%;
+  overflow: hidden;
+  color: var(--wm-ink);
+  line-height: 1.5;
 }
 
-.watermark-dialog .wm-preview-lines span {
-  display: block;
-  height: 3px;
-  width: 100%;
-  background: var(--wm-ink);
-  border-radius: 1px;
-}
-
-.watermark-dialog .wm-preview-lines span:nth-child(4n) {
-  margin-bottom: 5px;
+.watermark-dialog .wm-preview-text p {
+  margin: 0 0 0.8em;
 }
 
 .rb-styles-gallery-icon {
@@ -19170,6 +19416,14 @@ tr > .page-gap-cut {
   position: absolute;
   inset-inline-start: 0;
   text-align: end;
+  white-space: pre;
+}
+
+/* text ahead of a left tab stop of a stray line: boxed out to the stop */
+.doc-stray-ltab {
+  display: inline-block;
+  text-align: start;
+  text-indent: 0;
   white-space: pre;
 }
 
@@ -19677,56 +19931,10 @@ img.doc-inline-img.doc-multi-selected,
 }
 
 .ProseMirror-focused .doc-enclose-chars.ProseMirror-selectednode,
+.ProseMirror-focused .doc-eq-single.ProseMirror-selectednode,
 .ProseMirror-focused .doc-combine-chars.ProseMirror-selectednode {
   outline: 2px solid var(--word-blue);
   border-radius: 2px;
-}
-
-.eq-layout-dialog .eq-layout-choices {
-  display: flex;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 0;
-  border: 0;
-}
-
-.eq-layout-dialog .eq-layout-choices legend {
-  margin-bottom: 6px;
-  padding: 0;
-  font-size: 12px;
-  color: var(--text-dim);
-}
-
-.eq-layout-dialog .eq-layout-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 84px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.eq-layout-dialog .eq-layout-choice.eq-layout-mark {
-  min-width: 48px;
-}
-
-.eq-layout-dialog .eq-layout-choice.active {
-  border-color: var(--accent);
-  background: var(--active-bg);
-}
-
-.eq-layout-dialog .eq-layout-sample {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-  font-size: 22px;
-  line-height: 1.4;
 }
 
 .eq-layout-dialog .eq-layout-preview {
@@ -19877,9 +20085,6 @@ span[data-ea-brackets='curly']::after {
 .text-fx-dialog .text-fx-transparency input[type='range'] {
   flex: 1;
   min-width: 0;
-  height: auto;
-  border: none;
-  padding: 0;
 }
 
 .text-fx-dialog .text-fx-transparency input.wm-pct {
@@ -19916,17 +20121,8 @@ span[data-ea-brackets='curly']::after {
   width: 56px;
 }
 
-.text-fx-dialog .text-fx-gradient input[type='color'] {
-  width: 28px;
-  height: 22px;
-  padding: 0;
-}
-
 .text-fx-dialog .text-fx-gradient input[type='range'] {
   width: 96px;
-  height: auto;
-  border: none;
-  padding: 0;
 }
 
 .text-fx-dialog .text-fx-gradient-grid {
@@ -20005,7 +20201,7 @@ span[data-ea-brackets='curly']::after {
   width: 20px;
   height: 20px;
   padding: 0;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--dlg-swatch-edge);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -20049,9 +20245,14 @@ span[data-ea-brackets='curly']::after {
 
 .spacing-menu.text-fx-gallery .text-fx-more {
   grid-column: 1 / -1;
+  margin-block: -3px;
+  white-space: nowrap;
+}
+
+.spacing-menu.text-fx-gallery .text-fx-more.all {
+  margin-block: 0;
   border-top: 1px solid var(--border);
   border-radius: 0 0 4px 4px;
-  white-space: nowrap;
 }
 
 /* the preview is a piece of the page: paper and ink, not chrome */
@@ -20861,7 +21062,7 @@ span[data-ea-brackets='curly']::after {
  * Values measured off Pages; every colour is a token or a --docs-pg-* var. */
 
 .ribbon {
-  border-bottom-color: var(--docs-pg-hairline);
+  border-bottom-color: var(--docs-ribbon-rule);
 }
 
 .ribbon-body {
@@ -20954,7 +21155,7 @@ span[data-ea-brackets='curly']::after {
   font-size: 11px;
   color: var(--docs-pg-label);
   background: var(--ribbon-frame-bg);
-  border-top-color: var(--docs-pg-hairline);
+  border-top-color: var(--docs-status-rule);
 }
 
 /* Pages-style rounding: 5px plates for hover/press */
@@ -20966,17 +21167,11 @@ span[data-ea-brackets='curly']::after {
   border-radius: 5px;
 }
 
-/* a toggled-on control is filled with the app accent, glyph in white —
-   Pages' selected alignment segment */
+/* a toggled-on control sits on Word's grey pressed plate; the glyph keeps its
+   own ink and colours */
 .rb-icon.active,
 .rb-icon.active:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--docs-on-accent);
-}
-
-.rb-icon.active svg,
-.rb-icon.active .rb-caret-svg {
-  color: var(--docs-on-accent);
+  background: var(--docs-pg-pressed);
 }
 
 /* font / size combos: one flat white rounded field, hairline border only
@@ -21080,12 +21275,27 @@ span[data-ea-brackets='curly']::after {
 }
 
 /* dropdown chevrons: 10px -> 8px, same 1px line */
+/* Word for Mac's ⌄, fitted pixel by pixel to its Paste caret (running app,
+   sRGB): 6 x 4px of ink, a ~1.5px line, in Word's dark caret ink. In the
+   11px box (24 units) that is a 10.1 x 6 unit chevron on a 3.2 unit line;
+   the path is swapped here so carets outside the ribbon keep theirs. */
 .ribbon-body .rb-caret-svg {
-  width: 8px;
-  height: 8px;
-  margin-left: 1px;
-  margin-right: 1px;
-  stroke-width: 3;
+  width: 11px;
+  height: 11px;
+  margin-left: 0;
+  margin-right: 0;
+  stroke-width: 3.2;
+}
+
+.ribbon-body .rb-caret-svg path {
+  d: path('M6.94 8.98 12 15.02 17.06 8.98');
+}
+
+.ribbon-body :is(.rb-big-icon, .rb-small, .rb-icon, .rb-big-split-caret, .rb-caret) .rb-caret-svg,
+.ribbon-body .rb-big-split-caret > .rb-caret-svg,
+.ribbon-body .rb-caret:not(:disabled) .rb-caret-svg,
+.ribbon-body .rb-styles-more .rb-caret-svg {
+  color: var(--docs-caret-ink);
 }
 
 .rb-big-icon .rb-caret-svg {
@@ -21182,50 +21392,6 @@ span[data-ea-brackets='curly']::after {
   padding-right: 12px;
 }
 
-/* ---- one caption rule per band ----
- * Same-weight glyphs either all read "glyph + caption" or all read
- * "glyph (+ ⌄)". The switch is ribbon-fit's own first icon-only step: once any
- * group or button on the band has given up its caption, every big button
- * does. fit
- * re-runs from a clean slate and stops as soon as the band fits, so hiding
- * the rest only makes it stop sooner — the outcome is still a pure function
- * of the window width. Captions are only visually hidden: accessible names
- * stay, and the hover tip carries the name. */
-
-.ribbon-body:has(.rb-group-tight, .rb-big-tight) .rb-big > span:not(.rb-big-icon),
-.ribbon-body:has(.rb-group-tight, .rb-big-tight) .rb-big-split-caret > span:not(.rb-caret-inline) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Paste / Borders keep the split pill when captions hide: the ⌄ plate stays
-   level with the glyph plate (3px down, 28px tall) and the glyph button keeps
-   the 4px right padding that ends its overhanging plate flush against it */
-.ribbon-body:has(.rb-group-tight, .rb-big-tight) .rb-big-split {
-  flex-direction: row;
-  align-items: flex-start;
-  padding-bottom: 0;
-}
-
-.ribbon-body:has(.rb-group-tight, .rb-big-tight) .rb-big-split > .rb-big {
-  padding-bottom: 3px;
-  padding-right: 4px;
-}
-
-.ribbon-body:has(.rb-group-tight, .rb-big-tight) .rb-big-split-caret {
-  height: 28px;
-  margin: 3px 0 0;
-  padding: 0;
-}
-
 /* compact density pads the button 2px on top and overhangs the glyph plate
    2px a side, so the ⌄ plate moves up a pixel and the gap closes at 2px
    (after the tight rules, which can apply at the same time) */
@@ -21237,115 +21403,80 @@ span[data-ea-brackets='curly']::after {
   margin-top: 2px;
 }
 
-/* Draw ▸ pens: the slot hung a 28px glyph off its bottom edge, 15px below
- * its neighbours' glyphs and a size larger. Same 22px glyph on the same top
- * line as the big buttons; the ink bar takes the caption's line. */
-.ribbon-body .ink-pen-slot {
-  justify-content: flex-start;
-  padding-top: 1.5px;
-  gap: 11.5px;
-  /* the pen glyph's outline is a toolbar glyph like its neighbours' */
-  color: var(--docs-pg-icon);
-}
-
-.ribbon-body .ink-pen-glyph > svg[width='28'] {
-  width: 22px;
-  height: 22px;
-  margin: 0 3px;
-  stroke-width: 0.8;
-}
-
-/* Pen slots: a glyph plate, and a split pill once the pen is armed.
- * The whole 44x58 slot used to take the plate, an accent border and a caret
- * tucked into its bottom corner, and the ink bar shrank to make room. Now the
- * glyph wears a 28x28 plate on the big buttons' glyph line, as wide as the
- * ink bar under it on the caption line. Armed (a second click opens the pen's
- * properties) the plate becomes a split pill 36px wide — a big button's plate
- * — in two halves: the glyph, then the caret 6px after it. The half under
- * the pointer takes a darker step, as on Paste or the Eraser. Arming never
- * moves the glyph: 10px of plate before it either way. */
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot,
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot:not(:disabled):hover,
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot.active,
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot.active.armed,
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot.active.armed:hover:not(:disabled) {
-  display: inline-grid;
-  grid-template-columns: 21px 15px;
-  grid-template-rows: 28px 3px;
-  gap: 8.5px 0;
-  place-content: start;
-  justify-items: start;
-  width: 44px;
-  height: 59px;
+/* Draw ▸ pens: Word's tray. Each slot is a 40 x 56 plate on the tray's white
+ * field, as tall as the field, with one pen hanging from its top edge; the
+ * armed pen slides a little further out. The field (58px with its border)
+ * stands on the band like the big buttons beside it. Hover takes the plate
+ * a step; the armed pen keeps it pressed and shows its ⌄ in the plate's
+ * bottom-right corner, beside the barrel's tip, with its own darker step on
+ * hover as on a split button's caret. */
+.ribbon-body .ink-pen-slot,
+.ribbon-body .ink-pen-slot:not(:disabled):hover,
+.ribbon-body .ink-pen-slot.active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 56px;
   padding: 0;
+  gap: 0;
   border: 0;
   background: none;
 }
 
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-glyph {
-  grid-area: 1 / 1 / 2 / 3;
-  box-sizing: border-box;
-  align-items: center;
-  justify-content: flex-start;
-  width: 28px;
-  height: 28px;
-  /* the 8px glyph sits 7px inside its 22px box: 10px of plate before it */
-  padding-left: 3px;
-  border-radius: 5px;
-}
-
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-glyph > svg[width='28'] {
-  /* keeps its 22px in the armed half, which is narrower than the box */
-  flex: none;
-  margin: 0;
-}
-
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-caret {
-  grid-area: 1 / 2;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 15px;
-  height: 28px;
-  padding-left: 3px;
-  border-radius: 0 5px 5px 0;
-}
-
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-caret > .rb-caret-svg {
-  margin: 0;
-}
-
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-bar {
-  grid-area: 2 / 1 / 3 / 3;
-}
-
-.ribbon:not(.ribbon-compact)
-  .ribbon-body
-  .ink-pen-slot:not(.active):not(:disabled):hover
-  .ink-pen-glyph {
+.ribbon-body .ink-pen-slot:not(.active):not(:disabled):hover {
   background: var(--docs-pg-hover);
 }
 
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot.active .ink-pen-glyph {
-  grid-area: 1 / 1;
-  width: 21px;
-  border-radius: 5px 0 0 5px;
-}
-
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot.active .ink-pen-glyph,
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot.active .ink-pen-caret {
+.ribbon-body .ink-pen-slot.active,
+.ribbon-body .ink-pen-slot.active:not(:disabled):hover {
   background: var(--docs-pg-pressed);
 }
 
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot.active:not(:disabled) .ink-pen-glyph:hover,
-.ribbon:not(.ribbon-compact) .ribbon-body .ink-pen-slot.active:not(:disabled) .ink-pen-caret:hover {
-  background: linear-gradient(var(--docs-pg-hover), var(--docs-pg-hover)), var(--docs-pg-pressed);
+/* the plate runs from hairline to hairline, so it has no corners of its own */
+.ribbon-body .ink-pens .ink-pen-slot {
+  border-radius: 0;
 }
 
-.ribbon-compact .ink-pen-slot {
-  padding-top: 1px;
-  gap: 4px;
+.ribbon-body .ink-pen-glyph {
+  display: inline-flex;
+}
+
+.ribbon-body .ink-pen-caret {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 18px;
+}
+
+.ribbon-body .ink-pen-caret > .rb-caret-svg {
+  margin: 0;
+}
+
+.ribbon-body .ink-pen-slot.active:not(:disabled) .ink-pen-caret:hover {
+  background: var(--docs-pg-hover);
+}
+
+/* compact band (34px of room): the same tray, pens at 15 x 32 */
+.ribbon-compact .ribbon-body .ink-pen-slot,
+.ribbon-compact .ribbon-body .ink-pen-slot:not(:disabled):hover,
+.ribbon-compact .ribbon-body .ink-pen-slot.active {
+  width: 26px;
+  height: 32px;
+}
+
+.ribbon-compact .ribbon-body .ink-pen-barrel {
+  width: 15px;
+  height: 32px;
+}
+
+.ribbon-compact .ribbon-body .ink-pen-caret {
+  width: 7px;
+  height: 12px;
 }
 
 /* Two-row stacks sit on the big buttons' two lines: row centres on the glyph
@@ -21359,31 +21490,73 @@ span[data-ea-brackets='curly']::after {
   margin-top: 0.5px;
 }
 
-/* Layout ▸ Indent / Spacing: the "Indent" / "Spacing" head stacked above its
- * two boxes pushed them ~10px below those lines. Pages' inspector puts the
- * head beside the first row instead, so the two boxes take the two lines. */
+/* Layout ▸ Indent / Spacing, as Word for Mac lays it out: the "Indent" /
+ * "Spacing" head on its own line at the top of the band, then two rows of
+ * [16px glyph] [label] [field], the second row ending on the caption line. */
 .ribbon-body .layout-col:has(> .layout-col-head) {
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: 22px 22px;
-  align-items: center;
-  align-content: center;
-  column-gap: 6px;
-  row-gap: 3.5px;
-  margin-top: 0.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 0;
 }
 
 .ribbon-body .layout-col:has(> .layout-col-head) > .layout-col-head {
-  grid-column: 1;
-  grid-row: 1;
+  line-height: 14px;
 }
 
-.ribbon-body .layout-col:has(> .layout-col-head) > .layout-num {
-  grid-column: 2;
+.ribbon-body .layout-col:has(> .layout-col-head) .layout-num {
+  gap: 6px;
 }
 
-.ribbon-body .layout-col:has(> .layout-col-head) .layout-num > span:first-child {
-  width: auto;
+.ribbon-body .layout-col:has(> .layout-col-head) .layout-num > .layout-num-icon {
+  display: inline-flex;
+  width: 16px;
+  color: var(--docs-pg-icon);
+}
+
+.ribbon-body .layout-col:has(> .layout-col-head) .layout-num > span:nth-child(2) {
+  min-width: 28px;
+  color: var(--text-dim);
+}
+
+/* the two rows span the big buttons' full height: the first row's ink starts
+   level with the glyph tops, the second row's ends level with the caption
+   bottoms (measured on the Layout band: rows had sat ~9px under the glyph
+   tops). 22px rows 36px apart, the stack lifted 3.5px off centre. A relative
+   offset, so the band's height and the neighbours' layout are untouched; not
+   a transform, which would make the stack the containing block of its
+   position: fixed dropdowns and trap them under the ribbon. */
+.ribbon:not(.ribbon-compact) .ribbon-body .rb-col.rb-pair:not(.rb-col-wide) {
+  /* 9px: the rows stand 31px centre to centre, Word for Mac's two-row pitch
+     (14px read too loose); the stack stays centred on the big buttons */
+  gap: 9px;
+  margin-top: 0;
+  position: relative;
+  top: -3.5px;
+}
+
+/* Indent / Spacing: head + two 22px rows fill the same glyph-top to
+   caption-bottom span. The rows share one grid, so both boxes start at the
+   same x whatever the labels' lengths (Left / Right, Before / After), as in Word */
+.ribbon:not(.ribbon-compact) .ribbon-body .layout-col:has(> .layout-col-head) {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: start;
+  column-gap: 6px;
+  position: relative;
+  top: -3.5px;
+}
+
+.ribbon:not(.ribbon-compact) .ribbon-body .layout-col:has(> .layout-col-head) > .layout-col-head {
+  grid-column: 1 / -1;
+}
+
+.ribbon:not(.ribbon-compact) .ribbon-body .layout-col:has(> .layout-col-head) > .layout-num {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 .ribbon-compact .rb-col.rb-pair,
@@ -21393,6 +21566,19 @@ span[data-ea-brackets='curly']::after {
 
 .ribbon-compact .layout-col:has(> .layout-col-head) {
   display: flex;
+}
+
+/* compact keeps the head and both fields on one row, as before the Word
+   layout: the stacked head + two rows above are 66px, the band is 45 */
+.ribbon-compact .ribbon-body .layout-col:has(> .layout-col-head) {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* on one row the Indent and Spacing runs need a clear break between them,
+   or "Spacing" reads as the tail of the Right box */
+.ribbon-compact .ribbon-body .layout-para:has(.layout-col-head) {
+  gap: 16px;
 }
 
 /* Glyphs drawn as SVG text (π Ω Aa F AB¹ abc 123 …) set 12-13 units of type
@@ -21419,6 +21605,14 @@ span[data-ea-brackets='curly']::after {
   width: 18px;
   height: 18px;
   margin: 0 4px;
+}
+
+/* …except on the Genspark AI entry itself: the brand badge leads the band
+   at 24px, on a 32px plate like its Fluent neighbours (Convert, Paste) */
+.ribbon-body .rb-big.ai-entry .rb-big-icon > svg[width='26'] {
+  width: 24px;
+  height: 24px;
+  margin: 1px 2px;
 }
 
 /* the Styles glyph fills its box more than the others: one size down */
@@ -21473,8 +21667,8 @@ span[data-ea-brackets='curly']::after {
 }
 
 /* the glyph plate overhangs the content box by 4px a side (padding 3px 4px,
-   margin 0 -4px): 4px right padding ends it flush against the ⌄ plate, so
-   the two read as one pill like the inline splits */
+   margin 0 -4px): 4px right padding ends it flush against the ⌄ plate, as on
+   the inline splits */
 .rb-big-split > .rb-big {
   padding-bottom: 3px;
   padding-right: 4px;
@@ -21490,52 +21684,28 @@ span[data-ea-brackets='curly']::after {
   padding: 0;
 }
 
-/* one pill, same model as the inline splits (font colour, highlight…): only
-   the outer corners round, hovering either half washes both with the band's
-   hover tint, the half under the pointer (or whose menu is open) takes the
-   pressed tint */
-.rb-big-split > .rb-big .rb-big-icon {
-  border-radius: 5px 0 0 5px;
-}
-
-.rb-big-split > .rb-big-split-caret {
-  border-radius: 0 5px 5px 0;
-}
-
-.rb-big-split:hover > .rb-big:not(:disabled) .rb-big-icon,
-.rb-big-split:hover > .rb-big-split-caret:not(:disabled) {
-  background: var(--docs-pg-hover);
-}
-
-.rb-big-split > .rb-big:hover:not(:disabled) .rb-big-icon,
-.rb-big-split > .rb-big-split-caret:hover:not(:disabled),
-.rb-big-split > .rb-big-split-caret.active {
+/* The two halves do two different things, so only the half under the pointer
+   lights up, on a plate of its own with four round corners and the hover tint
+   of any other button; the ⌄ stays pressed while its menu is open. */
+.rb-big-split > .rb-big-split-caret.active,
+.rb-big-split > .rb-big-split-caret.active:hover:not(:disabled) {
   background: var(--docs-pg-pressed);
 }
 
-/* Inline splits (font colour, highlight, bullets, numbering), same pill as
-   the big ones above. The tints were the old white ribbon card's --hover /
-   --active-bg: on the flat band the wash came out lighter than the band and
-   the step barely darker. The ⌄ plate was 30px against the glyph's 26px, so
-   the pill had a step at top and bottom; and its 3px corners sat beside the
-   band's 5px plates. */
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-icon {
-  border-radius: 5px 0 0 5px;
-}
-
+/* Inline splits (underline, font colour, highlight, bullets, numbering): the
+   same two plates. :has(> .rb-icon + .rb-caret) keeps the font name / size
+   combos (input + caret) and lone buttons out. */
 .rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret {
   height: 26px;
-  border-radius: 0 5px 5px 0;
+  border-radius: 5px;
 }
 
-.rb-split-wrap:has(> .rb-icon + .rb-caret):hover > .rb-icon:not(:disabled),
-.rb-split-wrap:has(> .rb-icon + .rb-caret):hover > .rb-caret:not(:disabled) {
+.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret:hover:not(:disabled) {
   background: var(--docs-pg-hover);
 }
 
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-icon:hover:not(:disabled),
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret:hover:not(:disabled),
-.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret.active {
+.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret.active,
+.rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret.active:hover:not(:disabled) {
   background: var(--docs-pg-pressed);
 }
 
@@ -21603,7 +21773,7 @@ span[data-ea-brackets='curly']::after {
 .ribbon-mode-split > .ribbon-mode-btn:first-child {
   gap: 5px;
   padding: 0 6px;
-  border-radius: 5px 0 0 5px;
+  border-radius: 5px;
 }
 
 .ribbon-mode-split > .ribbon-mode-btn:first-child > svg {
@@ -21614,24 +21784,24 @@ span[data-ea-brackets='curly']::after {
   justify-content: center;
   width: 14px;
   padding: 0;
-  border-radius: 0 5px 5px 0;
-}
-
-.ribbon-mode-split:hover > .ribbon-mode-btn:not(:disabled),
-.ribbon-mode-split:hover > .mode-menu-wrap > .ribbon-mode-btn:not(:disabled) {
-  background: var(--docs-pg-hover);
+  border-radius: 5px;
 }
 
 .ribbon-mode-split > .ribbon-mode-btn:hover:not(:disabled),
-.ribbon-mode-split > .ribbon-mode-btn.on,
-.ribbon-mode-split > .mode-menu-wrap > .ribbon-mode-btn:hover:not(:disabled),
-.ribbon-mode-split > .mode-menu-wrap > .ribbon-mode-btn.open {
+.ribbon-mode-split > .mode-menu-wrap > .ribbon-mode-btn:hover:not(:disabled) {
+  background: var(--docs-pg-hover);
+}
+
+.ribbon-mode-split > .mode-menu-wrap > .ribbon-mode-btn.open,
+.ribbon-mode-split > .mode-menu-wrap > .ribbon-mode-btn.open:hover:not(:disabled) {
   background: var(--docs-pg-pressed);
 }
 
 /* switched on, the plate covers the whole control: the chevron belongs to the
-   button and must not be left standing outside its plate */
-.ribbon-mode-split:has(> .ribbon-mode-btn.on) > .mode-menu-wrap > .ribbon-mode-btn:not(:disabled) {
+   button and must not be left standing outside its plate. It is the control's
+   own plate, so the half under the pointer still lights up on it. */
+.ribbon-mode-split:has(> .ribbon-mode-btn.on) {
+  border-radius: 5px;
   background: var(--docs-pg-pressed);
 }
 
@@ -21765,8 +21935,10 @@ span[data-ea-brackets='curly']::after {
   background: var(--docs-pg-hover);
 }
 
-.ribbon-body .rb-big.ai-entry.active .rb-big-icon {
-  background: var(--docs-pg-pressed);
+/* the entry opens and closes the AI pane, which shows for itself whether it
+   is open: no pressed plate while it is, only the hover plate above */
+.ribbon-body .rb-big.ai-entry.active:not(:hover) .rb-big-icon {
+  background: transparent;
 }
 
 /* ---- three-row stacks share their neighbours' envelope ----
@@ -21793,8 +21965,7 @@ span[data-ea-brackets='curly']::after {
 .ribbon-body .rb-big-icon > svg[width='28']:not(.rb-caret-svg),
 .ribbon-body .rb-big-icon > svg[width='22']:not(.rb-caret-svg),
 .ribbon-body .rb-big-icon > svg[width='20']:not(.rb-caret-svg),
-.ribbon-body .rb-col-wide .rb-small > svg:first-child,
-.ribbon-body .ink-pen-glyph > svg[width='28'] {
+.ribbon-body .rb-col-wide .rb-small > svg:first-child {
   stroke-width: 0.84; /* 22px, 16-canvas */
 }
 
@@ -21967,21 +22138,6 @@ span[data-ea-brackets='curly']::after {
   min-width: 2px;
 }
 
-/* ---- bare big buttons stand closer together ----
- * Once the band has given up its big captions the groups are rows of small
- * plates, and the room the captions freed used to flow into the cells between
- * them: wide gaps around buttons with nothing under them read as an empty
- * band. Without captions the cell is fixed at 8px ink to ink (the rule alone,
- * drawn half a pixel into each neighbour), close enough to keep the row
- * together and still wider than the gaps inside a group. Whatever room is left
- * stays at the end of the band. */
-.ribbon-body:has(.rb-group-tight, .rb-big-tight) > .ribbon-sep {
-  flex: 0 0 1px;
-  min-width: 1px;
-  margin-right: -0.5px;
-  margin-left: -0.5px;
-}
-
 /* ---- the rule between groups is as tall as the icon rows ----
  * It ran 2px past the upper and lower icon rows at each end. Ending level
  * with them (6px in from the band's content edge) reads lighter, and it is
@@ -22071,14 +22227,16 @@ span[data-ea-brackets='curly']::after {
  * it did. With the captions gone the bare plates are centred on the band. */
 .ribbon:not(.ribbon-compact)
   .ribbon-body
-  :is(.rb-big, .rb-big-split-caret, .ink-pen-slot, .rb-col-wide .rb-small):not([data-rb-panel] *) {
+  :is(
+    .rb-big,
+    .rb-big-split-caret,
+    .ink-pens > .rb-split-wrap:has(> .ink-pen-slot),
+    .rb-col-wide .rb-small
+  ):not([data-rb-panel] *) {
   position: relative;
   top: 3px;
 }
 
-.ribbon:not(.ribbon-compact)
-  .ribbon-body:has(.rb-group-tight, .rb-big-tight)
-  :is(.rb-big, .rb-big-split-caret, .rb-col-wide .rb-small):not([data-rb-panel] *),
 .ribbon:not(.ribbon-compact)
   .ribbon-body
   .rb-col-wide.rb-col-tight
@@ -22254,16 +22412,6 @@ span[data-ea-brackets='curly']::after {
   min-width: 2px;
 }
 
-.ribbon:not(.ribbon-compact)
-  .ribbon-body:has(.rb-group-tight, .rb-big-tight)
-  > :is(.table-ribbon-body, .hf-ribbon-body)
-  > .ribbon-sep {
-  flex: 0 0 1px;
-  min-width: 1px;
-  margin-right: -0.5px;
-  margin-left: -0.5px;
-}
-
 /* Table Design's first group pads 6px a side where a group pads 4px, which
    put its content 2px further from the cell than its neighbour's */
 .ribbon:not(.ribbon-compact) .ribbon-body .table-tool-group {
@@ -22277,4 +22425,1626 @@ span[data-ea-brackets='curly']::after {
 .ribbon-compact .ribbon-body .table-style-options {
   grid-template-rows: none;
   column-gap: 10px;
+}
+
+/* ---- Home tab: Word's own ribbon glyphs (fluent-icon.tsx) ----
+ * Fluent UI System Icons, the family the Office ribbons draw in, at Office's
+ * metrics: 32px on large buttons, 16px everywhere else. They are filled
+ * glyphs, so none of the stroke re-pinning above applies; the size is set
+ * inline on the svg and wins over the older svg size rules. */
+.ribbon-body .fl-icon {
+  display: block;
+  flex: none;
+  margin: 0;
+  fill: currentColor;
+  stroke: none;
+}
+
+/* a 32px glyph on the large-button plate: the plate gives back its vertical
+   padding so the plate + two caption lines still fit the fixed 80px band */
+.ribbon-body .rb-big-icon:has(> .fl-icon[data-fl-size='32']) {
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.ribbon-compact .ribbon-body .rb-big-icon > .fl-icon[data-fl-size='32'] {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+/* small buttons: Word's 16px glyph centred in its button */
+.ribbon-body .rb-icon > .fl-icon {
+  margin: 0 auto;
+}
+
+.ribbon-body .rb-icon > .fl-icon + .rb-caret-inline {
+  margin-left: 1px;
+}
+
+/* Word's own glyphs (word-icons.tsx): 1px line art with Word's colour fills */
+.ribbon-body .wd-icon {
+  display: block;
+  flex: none;
+  margin: 0;
+  overflow: visible;
+}
+
+.ribbon-body .rb-icon > .wd-icon {
+  margin: 0 auto;
+}
+
+.ribbon-body .rb-big-icon:has(> .wd-icon[data-fl-size='32']) {
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.ribbon-compact .ribbon-body .rb-big-icon > .wd-icon[data-fl-size='32'] {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+/* the glyphs' fill and stroke classes (.wd-f-* / .wd-s-*) live in
+   @genoffice/ui/word-glyph.css with the --wd-ico-* tokens */
+
+/* Insert > Pages / Links: the wide stacks carry Word's 32px glyph like the big
+   buttons beside them; collapsed to a plain stack they draw it at 16px on the
+   same 1px line (32 units at 16px = 2 units per px) */
+.ribbon-body .rb-col-wide .rb-small > .wd-icon[data-fl-size='32']:first-child {
+  width: 32px !important;
+  height: 32px !important;
+  margin: 0;
+  stroke-width: 1 !important;
+}
+.ribbon-body .rb-col:not(.rb-col-wide) .rb-small > .wd-icon[data-fl-size='32'] {
+  width: 16px !important;
+  height: 16px !important;
+  stroke-width: 2 !important;
+}
+
+/* their hover plate is sized for the 22px glyph of the stack's own metrics
+   (28px tall); carrying the 32px glyph it is as tall as the big buttons'
+   plate beside them, so it holds the whole glyph */
+.ribbon-body .rb-col-wide .rb-small:has(> .wd-icon[data-fl-size='32']:first-child)::before {
+  height: 32px;
+  margin-top: 0;
+}
+
+/* Word's ribbon draws its glyphs in near-black ink, not toolbar grey */
+.ribbon-body :is(.fl-icon, .wd-icon) {
+  color: var(--text);
+}
+
+/* ---- Word's style gallery (Home ▸ Styles) ----
+ * Current Word: one white frame holding a row of style tiles, with the full
+ * gallery's ⌄ always in view at the frame's end. */
+.ribbon-body .style-gallery-inline {
+  align-self: center;
+  margin: 0 4px 0 0;
+  /* the full gallery hangs centred under the row, not under the whole group */
+  anchor-name: --style-gallery;
+}
+
+.ribbon-body .style-gallery-frame {
+  display: flex;
+  align-items: stretch;
+  padding: 2px;
+  border: 1px solid var(--docs-pg-field-border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+/* 72px tiles 8px apart keep ribbon-fit's 80px a card (STYLE_CARD); the inset
+   is the current tile's 4px ring, which so stands 2px (the frame's padding) off
+   the frame on every side, their corners concentric */
+.ribbon-body .style-gallery-cards {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+}
+
+.ribbon-body .style-gallery-frame > .rb-styles-more {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: auto;
+  margin: 0 0 0 2px;
+  padding: 0;
+  border: none;
+  border-radius: 4px 7px 7px 4px;
+  background: none;
+  color: var(--text);
+}
+
+.ribbon-body .style-gallery-frame > .rb-styles-more:hover:not(:disabled) {
+  background: var(--docs-pg-hover);
+}
+
+.ribbon-body .style-gallery-frame > .rb-styles-more.active {
+  background: var(--docs-pg-pressed);
+}
+
+/* the full gallery: four cards a row, centred under the inline row, round corners */
+.ribbon-body .style-gallery-inline ~ .style-gallery-menu {
+  position-anchor: --style-gallery;
+  top: calc(anchor(bottom) + 6px);
+  left: calc(anchor(center) - 179px);
+  position-try-fallbacks: none;
+}
+
+/* one panel, whether it opens from the row's ⌄ or from the Styles button a
+   narrower window shows instead */
+.ribbon-body .style-gallery-wrap > .style-gallery-menu {
+  box-sizing: border-box;
+  width: 358px;
+  max-width: calc(100vw - 16px);
+  padding: 11px 11px 0;
+  border-radius: 12px;
+}
+
+.ribbon-body .style-gallery-wrap > .style-gallery-menu .style-gallery-grid {
+  grid-template-columns: repeat(4, 76px);
+  gap: 10px;
+}
+
+.ribbon-body .style-gallery-wrap > .style-gallery-menu .style-gallery-clear {
+  margin: 11px -11px 0;
+  width: calc(100% + 22px);
+  padding: 8px 18px;
+  border-radius: 0 0 12px 12px;
+  font-size: 14px;
+}
+
+/* each style is a tile of its own, in the row and in the open gallery alike: a
+   hairline box with its name on a grey strip, and the current one inside a pale
+   blue ring that stands clear of the tile */
+.ribbon-body .style-gallery-inline .style-card,
+.ribbon-body .style-gallery-menu .style-card {
+  justify-content: stretch;
+  gap: 0;
+  width: 72px;
+  height: 48px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.ribbon-body .style-gallery-inline .style-card {
+  border-radius: 3px;
+}
+
+.ribbon-body .style-gallery-menu .style-card {
+  width: 76px;
+  height: 58px;
+}
+
+.ribbon-body .style-gallery-inline .style-card:hover:not(:disabled),
+.ribbon-body .style-gallery-menu .style-card:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--hover);
+}
+
+.ribbon-body .style-gallery-inline .style-card.active,
+.ribbon-body .style-gallery-inline .style-card.active:hover:not(:disabled),
+.ribbon-body .style-gallery-menu .style-card.active,
+.ribbon-body .style-gallery-menu .style-card.active:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 3px var(--accent-soft),
+    0 0 0 4px var(--accent);
+}
+
+/* centred over its caption; `safe` keeps a sample too wide for the card at the
+   left inset, so a large heading reads "AaBb…" instead of losing both ends */
+.ribbon-body .style-gallery-inline .style-card-preview,
+.ribbon-body .style-gallery-menu .style-card-preview {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  width: 100%;
+  min-height: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1;
+  text-align: left;
+  text-overflow: clip;
+}
+
+.ribbon-body .style-gallery-inline .style-card-label,
+.ribbon-body .style-gallery-menu .style-card-label {
+  flex: none;
+  width: 100%;
+  padding: 0 3px;
+  background: var(--hover);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text);
+}
+
+/* ---- Word's small-button rhythm on the Font and Paragraph rows ----
+ * Word: a 16px glyph on a ~26 x 22 plate, the two rows ~8px apart, a narrow
+ * font-name field. Ours stood the rows 3.5px apart on 28px plates with a
+ * 128px font field, so the rows ran ~20% wider and squatter than Word's. */
+/* Word for Mac's two rows stand ~31px centre to centre (22px rows + 9px).
+   The selector outranks the shared two-row rule above (gap: 3.5px), whose
+   :is() takes its heaviest branch's specificity. */
+.ribbon:not(.ribbon-compact)
+  .ribbon-body
+  .ribbon-group
+  > .ribbon-group-items.rb-font-group:not(.rb-pair):has(> .rb-row + .rb-row) {
+  gap: 9px;
+}
+
+.ribbon-body .rb-font-group .rb-icon {
+  min-width: 26px;
+}
+
+.ribbon-body .rb-font-group .rb-font-family {
+  width: 112px;
+}
+
+/* Word's own small glyphs on the Font/Paragraph rows: 18px, the optical size
+   of Fluent's 20px artboard beside them (~15px of ink), on the same 1px line
+   (16 units drawn at 18px: 16 / 18 units). Stacks keep 16px. */
+.ribbon-body .rb-icon > .wd-icon[data-fl-size='16']:not([data-small]) {
+  width: 18px !important;
+  height: 18px !important;
+  stroke-width: 0.89 !important;
+}
+
+/* Word's pitch on the Font/Paragraph rows: ~26px plates, a ~100px font-name
+   combo and a ~52px size combo (measured against Word for Mac at the same
+   scale; ours ran ~20% wider, which also spread B / I / U apart) */
+.ribbon-body .rb-font-group .rb-icon {
+  min-width: 24px;
+  padding: 0 3px;
+}
+
+.ribbon-body .rb-font-group .rb-font-family {
+  width: 84px;
+}
+
+.ribbon-body .rb-font-group .rb-font-size {
+  width: 36px;
+}
+
+/* Word's paragraph glyphs: a lighter grey line than the letterforms, so the
+   blue markers carry the shape (Word for Mac draws them ~60% grey) */
+.ribbon-body .rb-icon > .wd-icon {
+  color: var(--docs-pg-icon);
+}
+
+/* ---- status bar: Word for Mac's metrics ----
+ * Measured off a 2x capture of Word for Mac 16: a 27px bar under a 1px
+ * hairline (28px box), 12px text in a mid-dark grey (~#616161, not the dim
+ * caption grey), 25px side insets and ~22px between readouts; 16px view
+ * glyphs in the same grey on 31 x 22 plates 5px apart, the current view on a
+ * clearly visible grey plate (~25% black); thin - / + 7.5px either side of a
+ * 100px, 4px-thick uniform track with a white 18 x 14 pill knob; "100%" 18px
+ * past the +. */
+.status-bar {
+  height: 28px;
+  padding: 0 23px 0 25px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.status-item {
+  margin-right: 22px;
+}
+
+.status-btn:disabled {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.status-right {
+  gap: 0;
+}
+
+.status-views {
+  gap: 5px;
+  /* plate edge to the − glyph: 10px (the − button carries 6px of it) */
+  margin-right: 4px;
+}
+
+.status-view-btn {
+  width: 31px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--text-secondary);
+}
+
+.status-view-btn:hover {
+  background: var(--docs-pg-hover);
+}
+
+.status-view-btn.on,
+.status-view-btn.on:hover {
+  background: var(--docs-status-view-on);
+  color: var(--text);
+}
+
+.status-bar .fl-icon {
+  display: block;
+  fill: currentColor;
+}
+
+.zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.zoom-btn:hover {
+  background: var(--docs-pg-hover);
+}
+
+/* macOS-style slider: uniform thin track (no filled portion), white pill knob */
+.zoom-slider {
+  appearance: none;
+  width: 100px;
+  height: 22px;
+  margin: 0 2px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.zoom-slider:focus {
+  outline: none;
+}
+
+.zoom-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--docs-zoom-slider);
+}
+
+.zoom-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 7px;
+  background: var(--docs-zoom-knob);
+  box-shadow: var(--docs-zoom-knob-shadow);
+}
+
+.zoom-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.zoom-value {
+  min-width: 38px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+
+.zoom-value:hover:not(:disabled) {
+  background: var(--docs-pg-hover);
+}
+
+/* ---- Home ▸ Genspark AI split ----
+ * Its caption is wider than its glyph, so as a Paste-style split the glyph
+ * button took the caption's width and the ⌄ landed a caption-width away from
+ * the badge. Here glyph and ⌄ sit side by side and the caption
+ * centres under both; the glyph button stays one target (display: contents
+ * keeps its glyph and caption inside it for clicks and :hover). */
+.ribbon-body .rb-ai-split {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    'glyph caret'
+    'caption caption';
+  justify-content: center;
+  row-gap: 5px;
+  padding: 3px 7px;
+}
+
+.ribbon-body .rb-ai-split > .rb-big {
+  display: contents;
+}
+
+.ribbon-body .rb-ai-split > .rb-big > .rb-big-icon {
+  grid-area: glyph;
+  margin: 0;
+}
+
+.ribbon-body .rb-ai-split > .rb-big > span:not(.rb-big-icon) {
+  grid-area: caption;
+  justify-self: center;
+}
+
+/* the band drops every big button and ⌄ 3px (see "the two lines stand 3px
+   under the band's centre"); a contents box has no box to drop, so the grid
+   takes the drop for glyph, ⌄ and caption together, and the ⌄ none of its own */
+.ribbon:not(.ribbon-compact) .ribbon-body .rb-ai-split {
+  position: relative;
+  top: 3px;
+}
+
+/* must outrank the band's drop rule, whose :is() takes its heaviest branch
+   (.ink-pens > .rb-split-wrap:has(> .ink-pen-slot), three classes): at equal
+   weight the ⌄ dropped a second 3px and its hover plate stood 3px under the
+   glyph's */
+.ribbon:not(.ribbon-compact)
+  .ribbon-body
+  .rb-split-wrap.rb-big-split.rb-ai-split
+  > .rb-big-split-caret:not([data-rb-panel] *) {
+  top: 0;
+}
+
+.ribbon-body .rb-ai-split > .rb-big-split-caret {
+  grid-area: caret;
+  align-self: stretch;
+  height: auto;
+  margin: 0;
+}
+
+/* Word: a split's ⌄ plate is exactly as tall as its glyph plate. It was
+   pinned at 28px, so beside a 32px glyph plate (Paste's Fluent glyph) it
+   stopped 4px short; take the glyph plate's height from the row instead.
+   Only on the full band with captions: compact density and the caption-less
+   row keep their own ⌄ rules above, which this one would otherwise outweigh */
+.ribbon:not(.ribbon-compact) .ribbon-body .rb-big-split:not(.rb-ai-split) > .rb-big-split-caret {
+  height: auto;
+  align-self: stretch;
+  /* level with the plate: the glyph button's 3px top padding above, and below
+     what the button has under its plate (5px gap + 26px caption + 3px padding) */
+  margin: 3px 0 34px;
+}
+
+/* ---- Design ▸ style sets: Word's white gallery frame ----
+ * Word sets the style-set cards (and the ⌄ opener) on one white field with a
+ * hairline border, like the Home tab's style gallery; ours sat on the grey band. */
+.ribbon-body .style-set-wrap {
+  border-color: var(--docs-pg-field-border);
+  background: var(--surface);
+}
+
+/* ---- Mailings ▸ Preview Results / Merge Range: Word for Mac's layout ----
+ * Preview: |◁ ◁ [record] ▷ ▷| over Find Recipient, no "Record" text; the
+ * record status lives in the box's tip and is only read out. Merge Range:
+ * the "Merge Range" head beside a select-like field, over [from] To [to].
+ * Proportions off Word: an 80px record box, a 100px range field, 88px
+ * From / To boxes. */
+.ribbon-body .mailings-record input {
+  width: 80px;
+}
+
+.ribbon-body .mailings-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ribbon-body .rb-col.rb-pair.mailings-range {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: 22px 22px;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+  row-gap: 3.5px;
+}
+
+.ribbon-body .mailings-range > .mailings-range-head {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 12px;
+  color: var(--docs-pg-label);
+  white-space: nowrap;
+}
+
+.ribbon-body .mailings-range > .rb-split-wrap {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.ribbon-body .mailings-range > .rb-row {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  gap: 8px;
+}
+
+.ribbon-body .mailings-range .mailings-field {
+  gap: 8px;
+}
+
+.ribbon-body .mailings-range .mailings-field input {
+  width: 88px;
+}
+
+.ribbon-body .mailings-range-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100px;
+  height: 22px;
+  padding: 0 4px 0 6px;
+  border-radius: 5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ribbon-body .mailings-range-select:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.ribbon-body .mailings-range-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ribbon-body .mailings-range-select .rb-caret-svg {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  color: var(--text-dim);
+}
+
+/* compact: one row — the head gives way, the field still names itself */
+.ribbon-compact .ribbon-body .rb-col.rb-pair.mailings-range {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.ribbon-compact .ribbon-body .mailings-range > .mailings-range-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---- References ▸ citation style: Word for Mac's pop-up box ----
+ * the glyph, then a field naming the current style with a ⌃⌄ at its end. The
+ * whole row is one button; only the field answers the pointer. */
+.ribbon-body .rb-small.citation-style {
+  position: relative;
+  height: 22px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.ribbon-body .rb-small.citation-style:hover:not(:disabled) {
+  background: none;
+}
+
+.ribbon-body .citation-style-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ribbon-body .citation-style-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 112px;
+  height: 22px;
+  padding: 0 5px 0 6px;
+  border: 1px solid var(--docs-pg-field-border);
+  border-radius: 5px;
+  background: var(--surface);
+}
+
+.ribbon-body .citation-style:hover:not(:disabled) > .citation-style-field {
+  background: var(--hover);
+}
+
+.ribbon-body .citation-style-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ribbon-body .citation-style-field > svg {
+  flex-shrink: 0;
+  width: 8px;
+  height: 12px;
+  color: var(--docs-caret-ink);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* a band short of room keeps the box, narrower */
+.ribbon-compact .ribbon-body .citation-style-field,
+.ribbon-body .rb-col-tight .citation-style-field {
+  width: 76px;
+}
+
+/* ---- View ▸ Show: Word for Mac's three check boxes ----
+ * a 14px rounded box before each caption, ticked when the pane shows; the
+ * row itself takes no pressed plate (the tick carries the state). */
+.ribbon-body .rb-check-col {
+  justify-content: center;
+  gap: 4px;
+}
+
+.ribbon-body .rb-small.rb-check {
+  gap: 7px;
+  padding-inline: 6px;
+}
+
+.ribbon-body .rb-small.rb-check.active,
+.ribbon-body .rb-small.rb-check[aria-checked='true'] {
+  background: none;
+}
+
+.ribbon-body .rb-small.rb-check:hover:not(:disabled) {
+  background: var(--docs-pg-hover);
+}
+
+.rb-check-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--docs-pg-field-border);
+  border-radius: 3px;
+  background: var(--surface);
+  box-sizing: border-box;
+}
+
+.rb-check-box.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.rb-check-box svg {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- Rulers: Word for Mac look (measured from Word 16 for Mac) ----
+   Layout and paint only; every handle keeps its element, horizontal position
+   and drag mapping (components/Ruler.tsx, VerticalRuler.tsx, RulerBar.tsx).
+   - Horizontal: a full-width band under the ribbon (15px scale, 1px hairline,
+     6px light strip). The scale itself spans just the page: gray margin zones,
+     the text area the band's own white, small gray numbers toward the top,
+     ticks at the band's bottom edge, outlined hourglass indent markers
+     straddling the hairline, default-tab marks in the strip.
+   - Corner: the tab-type selector sits in the square cell where the rulers
+     meet, at the bar's left edge.
+   - Vertical: the same band turned on its side, flush with the window's left
+     edge and running the document area's height; numbers read bottom-to-top,
+     ticks on the right edge.
+   - Zoom spreads the scale only: bars, figures, ticks and markers keep their
+     size, as in Word. */
+.ruler-bar {
+  background:
+    linear-gradient(var(--docs-ruler-edge), var(--docs-ruler-edge)) 0 15px / 100% 1px no-repeat,
+    linear-gradient(to right, transparent 15px, var(--docs-ruler-edge) 0 16px, transparent 0) 0 0 /
+      100% 100% no-repeat,
+    linear-gradient(to bottom, var(--docs-ruler-band) 15px, var(--docs-ruler-strip) 0);
+}
+
+.ruler-bar-host {
+  top: 0;
+}
+
+.ruler-bar .ruler {
+  height: 15px;
+  margin: 0;
+  background: var(--docs-ruler-band);
+  border: none;
+  border-radius: 0;
+  font-size: 10px;
+  color: var(--docs-ruler-num);
+  /* the left-indent box and the default-tab marks hang below the band, the
+     tab-type selector sits in the corner cell; the bar clips the rest */
+  overflow: visible;
+}
+
+/* the corner cell: at the bar's left edge, above the vertical ruler */
+.ruler-bar .ruler-tab-type {
+  left: calc(-1 * var(--ruler-left, 0px));
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  padding: 0;
+  background: var(--docs-ruler-band);
+  border-right: none;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  color: var(--docs-ruler-num);
+  z-index: 5;
+}
+
+.ruler-bar .ruler-tab-type:hover {
+  background: var(--hover);
+  color: var(--docs-ruler-btn-ink);
+}
+
+.ruler-bar .ruler-zone {
+  background: var(--docs-ruler-margin);
+}
+
+.ruler-bar .ruler-num {
+  top: 0;
+  line-height: 15px;
+  height: 15px;
+  margin-top: -3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ruler-bar .ruler-tick {
+  height: 4px;
+  background: var(--docs-ruler-mark);
+}
+
+.ruler-bar .ruler-tick-mid {
+  height: 8px;
+}
+
+.ruler-bar .ruler-tab-default {
+  top: 16px;
+  bottom: auto;
+  height: 3px;
+  background: var(--docs-ruler-tabmark);
+}
+
+.ruler-bar .ruler-tab {
+  bottom: 0;
+  font-size: 9px;
+  color: var(--docs-ruler-btn-ink);
+}
+
+.ruler-bar .ruler-tab:hover {
+  color: var(--text);
+}
+
+/* indent markers: outlined shapes with a light fill. The shape is the
+   element's ::before (clip-path); the outline is a drop-shadow on the element
+   itself, applied after the child's clip. Each marker keeps its 10px-wide box
+   centred on its position, so the hit areas line up as before. */
+.ruler-bar .ruler-ind {
+  width: 10px;
+  border: none;
+  background: none;
+  filter: drop-shadow(1px 0 0 var(--docs-ruler-marker-line))
+    drop-shadow(-1px 0 0 var(--docs-ruler-marker-line))
+    drop-shadow(0 1px 0 var(--docs-ruler-marker-line))
+    drop-shadow(0 -1px 0 var(--docs-ruler-marker-line));
+}
+
+.ruler-bar .ruler-ind::before {
+  content: '';
+  position: absolute;
+  inset: 0 1px;
+  background: var(--docs-ruler-marker-fill);
+}
+
+/* first line: a down-pointing triangle from the band's top */
+.ruler-bar .ruler-ind-firstLine {
+  top: 1px;
+  height: 6px;
+}
+
+.ruler-bar .ruler-ind-firstLine::before {
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* hanging and right: an up-pointing house down to the hairline */
+.ruler-bar .ruler-ind-hanging,
+.ruler-bar .ruler-ind-right {
+  top: 8px;
+  height: 7px;
+}
+
+.ruler-bar .ruler-ind-hanging::before,
+.ruler-bar .ruler-ind-right::before {
+  clip-path: polygon(50% 0, 100% 60%, 100% 100%, 0 100%, 0 60%);
+}
+
+/* left: the rounded box hanging under the hairline */
+.ruler-bar .ruler-ind-left {
+  top: 16px;
+  height: 5px;
+}
+
+.ruler-bar .ruler-ind-left::before {
+  border-radius: 1px;
+}
+
+/* vertical ruler: band, hairline and strip running down the window's left
+   edge; the scale inside follows the page */
+.vruler-bar {
+  background: linear-gradient(
+    to right,
+    var(--docs-ruler-band) 15px,
+    var(--docs-ruler-edge) 0 16px,
+    var(--docs-ruler-strip) 0
+  );
+}
+
+.vruler-zoom {
+  left: 0;
+  width: 15px;
+}
+
+.vruler {
+  width: 15px;
+  background: var(--docs-ruler-band);
+  border: none;
+  border-radius: 0;
+  font-size: 10px;
+  color: var(--docs-ruler-num);
+}
+
+.vruler-zone {
+  background: var(--docs-ruler-margin);
+}
+
+/* numbers read bottom-to-top, toward the strip's left edge */
+.vruler-num {
+  left: 0;
+  right: auto;
+  width: 12px;
+  height: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  white-space: nowrap;
+  transform: translateY(-50%) rotate(-90deg);
+  font-variant-numeric: tabular-nums;
+}
+
+.vruler-tick {
+  width: 4px;
+  background: var(--docs-ruler-mark);
+}
+
+.vruler-tick-mid {
+  width: 8px;
+}
+
+/* ---- big captions: Word's two-line rule ----
+ * Word (View ▸ Print Layout, Zoom 100%, a new window, measured on the running app)
+ * stands every big button's glyph on one line and every caption's first line
+ * on one baseline; a second line just hangs below it inside the fixed band,
+ * and the button is as wide as its longest line, so a caption is never cut.
+ *
+ * The wrap width ribbon-caption-wrap.ts measures on a canvas can come out a
+ * pixel narrower than the line the page draws (zoom, hinting), and with
+ * keep-all no word may break: "Always Open" then ran out of its button and
+ * off the band's edge. The caption is never narrower than its longest word,
+ * so the button widens instead. The break itself stays balanced. Only a
+ * caption that is shown: compact density and the caption-less steps hide it
+ * as a 1px box, which this floor would otherwise widen back to a word. */
+.ribbon:not(.ribbon-compact) .ribbon-body .rb-big > span:not(.rb-big-icon) {
+  min-width: min-content;
+  text-wrap: balance;
+}
+
+/* The AI feature glyphs stood on a 34px plate (28px box plus 3px padding a
+   side) beside the 32px plate of every other big glyph, so Editor, Translate
+   and AI Revision Summary had their glyph a pixel high and their caption a
+   pixel low. Same 32px plate, same lines. */
+.ribbon:not(.ribbon-compact) .ribbon-body .rb-big-icon:has(> .ai-feature-icon) {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+/* ---- the Genspark entry holds still across editors ----
+ * It leads the band in every editor, so switching tabs must not move it: a
+ * tight band keeps the entry's own inset, and compact density draws the mark
+ * at 20px on the same spot everywhere. Change these numbers in all six. */
+.ribbon:not(.ribbon-compact) .ribbon-body.rb-band-tight {
+  padding-inline-start: 12px;
+}
+
+.ribbon:not(.ribbon-compact) .ribbon-body.rb-band-tight .rb-ai-split {
+  padding-inline: 7px;
+}
+
+.ribbon-compact .ribbon-body .rb-split-wrap.rb-ai-split {
+  top: 0;
+  row-gap: 0;
+  padding: 2px 5px;
+}
+
+.ribbon-compact .ribbon-body .rb-ai-split > .rb-big.ai-entry > .rb-big-icon {
+  min-height: 24px;
+  margin: 0;
+  padding: 1px 3px;
+}
+
+.ribbon-compact .ribbon-body .rb-ai-split > .rb-big.ai-entry > .rb-big-icon > svg {
+  width: 20px;
+  height: 20px;
+  margin: 0 2px;
+}
+
+.ribbon-compact .ribbon-body .rb-ai-split.rb-big-split > .rb-big-split-caret {
+  align-self: stretch;
+  height: auto;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---- Show Comments and the editing mode, with room around them ----
+ * Over the raised card the two read as one cramped block: wider insets, a ⌄
+ * half that is not a sliver, and a clear gap between the two buttons. */
+.ribbon-mode-cluster {
+  gap: 10px;
+  margin-right: 0;
+}
+
+.ribbon-mode-split > .ribbon-mode-btn:first-child {
+  padding: 0 6px 0 10px;
+}
+
+.ribbon-mode-split > .mode-menu-wrap > .ribbon-mode-btn {
+  width: 22px;
+}
+
+.ribbon-mode-cluster > .mode-menu-wrap > .ribbon-mode-btn {
+  padding: 0 10px;
+}
+
+/* ---- Format Picture: Word's format pane. A title, a row of icon tabs of which the
+   chosen one opens into the page below, and full-width bars that fold their fields. ---- */
+
+.picture-pane-slot {
+  flex: none;
+  display: flex;
+  min-height: 0;
+}
+
+/* too narrow to stand beside the document: the pane lies over it */
+.picture-pane-slot.floating {
+  position: relative;
+  width: 0;
+  z-index: 40;
+}
+
+.picture-pane-slot.floating > .picture-format-pane {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  box-shadow: var(--shadow-menu);
+}
+
+/* the panes at the window's right edge that are drawn alike */
+.picture-format-pane,
+.styles-pane {
+  --pfp-bar: color-mix(in srgb, var(--text) 5.5%, var(--surface));
+  --pfp-bar-open: color-mix(in srgb, var(--text) 12%, var(--surface));
+  --pfp-line: color-mix(in srgb, var(--text) 18%, var(--surface));
+  --pfp-page: color-mix(in srgb, var(--text) 1.5%, var(--surface));
+  /* names start and controls end on these lines; short controls are one width */
+  --pfp-edge: 16px;
+  --pfp-control: 92px;
+}
+
+.picture-format-pane {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 296px;
+  border-inline-start: 1px solid var(--pfp-line);
+  background: var(--pfp-page);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.pfp-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding-inline: var(--pfp-edge);
+}
+
+.pfp-head h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pfp-close {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  margin-inline-end: -3px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.pfp-close circle {
+  fill: var(--text-dim);
+}
+
+.pfp-close:hover circle {
+  fill: var(--text);
+}
+
+.pfp-close path {
+  stroke: var(--surface);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.pfp-tabs {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-top: 13px;
+  padding-inline: 12px;
+  border-bottom: 1px solid var(--pfp-line);
+}
+
+.pfp-tabs button {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 36px;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-bottom-color: var(--pfp-line);
+  border-radius: 2px 2px 0 0;
+  background: none;
+  color: var(--toolbar-ink);
+  cursor: pointer;
+}
+
+.pfp-tabs button:hover:not([aria-selected='true']) {
+  background: var(--toolbar-hover);
+}
+
+.pfp-tabs button[aria-selected='true'] {
+  border-color: var(--pfp-line);
+  border-bottom-color: var(--pfp-bar);
+  background: linear-gradient(var(--pfp-page), var(--pfp-bar));
+}
+
+.pfp-panel {
+  flex: 1;
+  min-height: 0;
+  padding-top: 6px;
+  overflow-y: auto;
+  /* the chosen tab opens into this strip */
+  background: linear-gradient(var(--pfp-bar) 6px, transparent 6px);
+}
+
+.pfp-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pfp-section-head {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  margin-top: -1px;
+  padding-inline: 9px 16px;
+  border: 0;
+  border-block: 1px solid var(--pfp-line);
+  background: var(--pfp-bar);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pfp-section:first-child > .pfp-section-head {
+  margin-top: 0;
+}
+
+.pfp-section-head[aria-expanded='true'] {
+  background: var(--pfp-bar-open);
+}
+
+.pfp-panel .pfp-section-head:hover {
+  background: color-mix(in srgb, var(--text) 16%, var(--surface));
+}
+
+.pfp-section-head svg {
+  flex: none;
+  color: var(--text-dim);
+}
+
+[dir='rtl'] .pfp-section-head[aria-expanded='false'] svg {
+  transform: scaleX(-1);
+}
+
+.pfp-section-body {
+  padding: 8px var(--pfp-edge) 10px;
+}
+
+.pfp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+}
+
+/* a long control gives way before the name breaks */
+.pfp-label {
+  flex: none;
+  max-width: calc(100% - var(--pfp-control) - 10px);
+  overflow-wrap: anywhere;
+}
+
+.pfp-group-title {
+  color: var(--text-dim);
+}
+
+/* the controls themselves are .gs-controls (dialog.css) */
+.pfp-row .spin-field {
+  flex: none;
+  width: var(--pfp-control);
+}
+
+.pfp-dd {
+  display: flex;
+  flex: none;
+  width: var(--pfp-control);
+}
+
+.pfp-dd .gs-dd {
+  flex: 1;
+  min-width: 0;
+}
+
+.pfp-dd.wide {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: var(--pfp-control);
+}
+
+.pfp-color {
+  flex: none;
+  width: var(--pfp-control);
+}
+
+.pfp-color .gs-dd {
+  display: flex;
+}
+
+.pfp-color .color-dd-bar {
+  flex: 1;
+}
+
+.pfp-check {
+  justify-content: flex-start;
+  gap: 8px;
+  cursor: default;
+}
+
+.pfp-tools {
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.pfp-reset {
+  margin-inline-start: auto;
+}
+
+.pfp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 2px;
+}
+
+.picture-format-pane :disabled {
+  cursor: default;
+}
+
+/* what is in a section fades once, with the section */
+.picture-format-pane fieldset:disabled .pfp-section-body {
+  opacity: 0.5;
+}
+
+.picture-format-pane
+  fieldset:disabled
+  .pfp-section-body.pfp-section-body
+  :is(label, .spin-field, .gs-dd-btn, .gs-btn, .dlg-input) {
+  opacity: 1;
+}
+
+.pfp-place {
+  align-items: flex-start;
+  padding-block: 4px 6px;
+}
+
+.pfp-place .pfp-label {
+  padding-top: 4px;
+}
+
+.pfp-grid {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, 24px);
+  justify-content: space-between;
+  row-gap: 6px;
+  width: var(--pfp-control);
+}
+
+.pfp-grid button {
+  display: block;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+
+.pfp-grid svg {
+  display: block;
+}
+
+.pfp-page {
+  fill: var(--surface);
+  stroke: var(--text-dim);
+}
+
+.pfp-spot {
+  fill: var(--text-dim);
+}
+
+.pfp-grid button:hover .pfp-page {
+  fill: var(--hover);
+}
+
+.pfp-grid button[aria-pressed='true'] .pfp-page {
+  fill: color-mix(in srgb, var(--color-btn-primary) 10%, var(--surface));
+  stroke: var(--color-btn-primary);
+}
+
+.pfp-grid button[aria-pressed='true'] .pfp-spot {
+  fill: var(--color-btn-primary);
+}
+
+.picture-format-pane .pfp-alt {
+  display: block;
+  min-height: 74px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.pfp-radios label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+/* ---- Format Text Effects: the same frame and lines, with a few fields of its own ---- */
+
+/* one width for all of them: that of the number beside a slider */
+.text-format-pane {
+  --pfp-control: 70px;
+}
+
+/* as wide as the word for the automatic colour, where that is long */
+.pfp-color.auto {
+  width: auto;
+  min-width: var(--pfp-control);
+}
+
+/* several colours at once: no one of them is shown */
+.pfp-color.mixed :is(.color-dd-bar, .gs-dd-value) {
+  visibility: hidden;
+}
+
+/* sliders start on one line, whatever their names; the number ends where every field ends */
+.pfp-slider .pfp-label {
+  flex: 1;
+  max-width: none;
+}
+
+.pfp-slider input[type='range'] {
+  flex: none;
+  width: 84px;
+  margin: 0;
+}
+
+.pfp-tiles .gs-dd-btn {
+  width: 100%;
+}
+
+.pfp-tile-now {
+  flex: 1;
+  height: 14px;
+  border-radius: 2px;
+  background-color: var(--docs-paper);
+}
+
+.picture-format-pane .pfp-tiles .gs-dd-pop.pfp-tile-pop {
+  right: anchor(right);
+  left: auto;
+  width: max-content;
+  padding: 8px;
+}
+
+.pfp-tile-grid {
+  display: grid;
+  gap: 4px;
+}
+
+/* as in the Text Effects dialog */
+.pfp-tile {
+  width: 30px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background-color: var(--docs-paper);
+  cursor: pointer;
+}
+
+.pfp-tile[aria-checked='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* the ready-made looks, all six in the open: on white paper over a dark page too, or the black one is lost */
+.pfp-looks {
+  --docs-paper: #ffffff;
+  --docs-paper-ink: #000;
+  justify-content: space-between;
+}
+
+.pfp-looks button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background-color: var(--docs-paper);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* its box ends where the letter stands, so that a reflection starts there */
+.pfp-looks button > span {
+  height: 0.72em;
+  line-height: 0.72em;
+}
+
+.pfp-looks button:hover {
+  background-color: color-mix(in srgb, var(--docs-paper-ink) 7%, var(--docs-paper));
+}
+
+.pfp-looks button[aria-checked='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* an effect's presets: a small picture on the button, and a letter with the effect on each tile */
+.pfp-fx-icon {
+  width: 13px;
+  height: 13px;
+  margin: 0 2px;
+  border: 1px solid var(--text-dim);
+  border-radius: 2px;
+  background: var(--surface);
+}
+
+.letters .gs-dd-caret {
+  margin-inline-start: auto;
+}
+
+.pfp-fx-icon.shadow {
+  --pfp-icon-shadow: light-dark(rgb(0 0 0 / 35%), rgb(0 0 0 / 90%));
+  box-shadow: 2px 2px 2px var(--pfp-icon-shadow);
+}
+
+.pfp-fx-icon.reflection {
+  height: 9px;
+  margin-bottom: 6px;
+  --pfp-reflect-mask: rgb(0 0 0 / 55%);
+  -webkit-box-reflect: below 1px linear-gradient(transparent 45%, var(--pfp-reflect-mask));
+}
+
+.pfp-fx-icon.glow {
+  box-shadow: 0 0 3px 1px color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+.picture-format-pane .pfp-tiles.letters .gs-dd-pop.pfp-tile-pop {
+  padding: 0 0 4px;
+}
+
+.pfp-tile-title {
+  padding: 5px 10px;
+  background: var(--pfp-bar);
+  color: var(--text);
+}
+
+.letters .pfp-tile-grid {
+  gap: 2px;
+  padding: 4px;
+}
+
+.letters .pfp-tile {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 56px;
+  border-color: transparent;
+}
+
+.letters .pfp-tile:hover {
+  background-color: color-mix(in srgb, var(--docs-paper-ink) 7%, var(--docs-paper));
+}
+
+.letters .pfp-tile[aria-checked='true'] {
+  outline: none;
+  /* the tiles are white in dark too, so the ink is the paper's; the light line is for the dark panel */
+  border-color: var(--docs-paper-ink);
+  background-color: color-mix(in srgb, var(--docs-paper-ink) 14%, var(--docs-paper));
+  box-shadow: 0 0 0 1px light-dark(transparent, var(--text));
+}
+
+/* light on light, as Word draws it: what shows is the effect */
+.letters.reflection .pfp-tile {
+  height: 62px;
+}
+
+/* its box ends where the letter stands, so that the reflection starts there */
+.letters.reflection .pfp-tile-letter {
+  height: 0.72em;
+  margin-bottom: 20px;
+  font-size: 28px;
+  line-height: 0.72em;
+}
+
+.letters.glow .pfp-tile {
+  width: 40px;
+  height: 40px;
+  overflow: clip;
+}
+
+.letters.glow .pfp-tile-letter {
+  font-size: 22px;
+}
+
+.pfp-tile-letter {
+  /* the sample letter on its white tile, the same in both themes */
+  --pfp-letter-fill: #e3edfb;
+  --pfp-letter-line: #9dbdec;
+  color: var(--pfp-letter-fill);
+  font:
+    700 34px/1 Arial,
+    sans-serif;
+  -webkit-text-stroke: 1px var(--pfp-letter-line);
+}
+
+.pfp-stops {
+  gap: 4px;
+}
+
+.pfp-stop-bar {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  /* the end stops reach past the bar by half their width */
+  margin-inline: 5px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background-color: var(--docs-paper);
+  /* position 0 is on the left whatever way the text runs */
+  direction: ltr;
+}
+
+.pfp-stop {
+  position: absolute;
+  top: -3px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 18px;
+  margin-left: -5px;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--text-dim);
+  cursor: pointer;
+}
+
+.pfp-stop[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.pfp-empty {
+  margin: 0;
+  padding: 10px var(--pfp-edge);
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+/* what is pressed or chosen shows the focus as the buttons do */
+.picture-format-pane :is(.pfp-tabs, .pfp-grid, .pfp-tile-pop, .pfp-looks) button:focus-visible,
+.picture-format-pane .pfp-close:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--dlg-focus-ring);
+}
+
+.pfp-stop:focus-visible {
+  outline: 3px solid var(--dlg-focus-ring);
+  outline-offset: 1px;
+}
+
+.pfp-section-head:focus-visible {
+  outline: 3px solid var(--dlg-focus-ring);
+  outline-offset: -3px;
+}
+
+/* a panel out of the way of this pane is hidden, never closed: what is in it stays */
+.app-main[data-panels-aside~='ai'] > .ai-dock,
+.app-main[data-panels-aside~='nav'] .nav-pane,
+.app-main[data-panels-aside~='comments']
+  .comments-pane:not(.citations-pane, .selection-pane, .zotero-library-pane, .review-pane),
+.app-main[data-panels-aside~='styles'] .styles-pane,
+.app-main[data-panels-aside~='citations'] .citations-pane,
+.app-main[data-panels-aside~='selection'] .selection-pane,
+.app-main[data-panels-aside~='zotero'] .zotero-library-pane,
+.app-main[data-panels-aside~='review'] .review-pane {
+  display: none;
 }

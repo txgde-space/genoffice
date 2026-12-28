@@ -61,7 +61,9 @@ import {
 import { applyMarkdownTheme } from './user-theme'
 import { pageSizeInches, pageViewWidthPx, type MarkdownPageSize } from '../shared/markdown-page'
 import { ImageHostDialog } from './components/ImageHostDialog'
+import { LinkDialog } from './components/LinkDialog'
 import { RedactMenu } from './components/RedactMenu'
+import { isModalOpen, keepInputInModal, modalHoldsShortcut } from './modal-open'
 import { OutlinePane } from './components/OutlinePane'
 import { SourcePane } from './components/SourcePane'
 import { SlashMenu, type SlashMenuHandle } from './components/SlashMenu'
@@ -74,7 +76,8 @@ import { showToast } from './components/toast-bus'
 import { TableMenu } from './components/TableMenu'
 import { FrontmatterPanel } from './components/FrontmatterPanel'
 import { AiAskPopover } from './components/AiAskPopover'
-import { AiPanel, GensparkMark, type AiPreset, type MarkdownAiDeps } from './ai/AiPanel'
+import { MdFluentIcon } from './components/md-ribbon-icons'
+import { AiPanel, type AiPreset, type MarkdownAiDeps } from './ai/AiPanel'
 import { EDIT_QUEUE_MAX, selectionForAnchor, type EditQueueItem } from './ai/edit-queue'
 import { addQueueAnchor, clearQueueAnchors, removeQueueAnchors } from './editor/aiQueueAnchors'
 import { DOCX_MAX_IMAGE_PX, exportDocxBytes } from './export/docxExport'
@@ -179,7 +182,8 @@ export default function App() {
   // Persisted so a closed AI panel stays closed on next launch (docs/slides parity)
   const [aiOpen, setAiOpen] = useState(() => aiPanelInitiallyOpen('mdapp.showAi'))
   // the sidebar switch is a soft hide; it closes the panel when it turns off
-  const aiSidebarEnabled = useAiSidebarEnabled(setAiOpen)
+  // the setting still closes the panel when turned off; collapsed, it leaves no rail either way
+  useAiSidebarEnabled(setAiOpen)
   const [aiPreset, setAiPreset] = useState<AiPreset | null>(null)
   const [editQueue, setEditQueue] = useState<EditQueueItem[]>([])
   const editQueueRef = useRef(editQueue)
@@ -201,6 +205,20 @@ export default function App() {
   const pendingSourceRef = useRef<string | null>(null)
   const sourceApplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const syncSourceFromEditorRef = useRef<() => void>(() => {})
+  // the source view folds long lines only when the reader asks for it (#3098);
+  // the choice is kept with the paper theme
+  const [sourceWrap, setSourceWrap] = useState(false)
+  useEffect(() => {
+    window.markdownApi
+      .getSourceWrap?.()
+      .then(setSourceWrap)
+      .catch(() => {})
+  }, [])
+  const toggleSourceWrap = (): void => {
+    const next = !sourceWrap
+    setSourceWrap(next)
+    window.markdownApi.setSourceWrap(next).catch(() => {})
+  }
   const [spellcheck, setSpellcheck] = useState(
     () => localStorage.getItem('mdapp.spellcheck') !== '0',
   )
@@ -322,6 +340,7 @@ export default function App() {
   }, [])
 
   const [imageHostOpen, setImageHostOpen] = useState(false)
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false)
 
   const insertImage = useCallback(() => {
     void (async () => {
@@ -425,6 +444,7 @@ export default function App() {
         onCopied: (link) => showToast(translate('blockLinkCopied', { link })),
         onNothing: () => showToast(translate('blockLinkNone'), 'error'),
       },
+      onLink: () => setLinkDialogOpen(true),
     })
   }, [createWikiNoteAndOpen, insertImage, jumpToWikiFragment])
 
@@ -906,6 +926,15 @@ export default function App() {
     await doSave('saveAs', undefined, stem)
   }, [doSave])
 
+  // File menu ▸ Name with AI: off over source text, where there is no live document to read
+  useEffect(
+    () =>
+      window.markdownApi.onNameWithAiRequest(() => {
+        if (!sourceMode && !sourceViewOpenRef.current) void nameWithAi()
+      }),
+    [nameWithAi, sourceMode],
+  )
+
   /** `outPath` (headless export only) skips the save dialog; resolves true when a file was written. */
   const runExport = useCallback(
     async (format: ExportFormat, outPath?: string) => {
@@ -1090,8 +1119,12 @@ export default function App() {
   }, [sourceMode])
 
   useEffect(() => {
-    const offExport = window.markdownApi.onExportRequest((format) => void runExport(format))
-    const offPrint = window.markdownApi.onPrintRequest(() => void printDoc())
+    const offExport = window.markdownApi.onExportRequest((format) => {
+      if (!isModalOpen()) void runExport(format)
+    })
+    const offPrint = window.markdownApi.onPrintRequest(() => {
+      if (!isModalOpen()) void printDoc()
+    })
     return () => {
       offExport()
       offPrint()
@@ -1100,6 +1133,7 @@ export default function App() {
 
   const openFind = useCallback((replace: boolean) => {
     if (statusRef.current !== 'ready') return
+    if (isModalOpen()) return
     setShowFind(true)
     setFindFocus((f) => ({ field: replace ? 'replace' : 'find', nonce: f.nonce + 1 }))
   }, [])
@@ -1204,6 +1238,7 @@ export default function App() {
       // Control chord (⌘H is the system Hide role)
       const macReplace = IS_MAC_PLATFORM && event.ctrlKey && !event.metaKey && key === 'h'
       if (event.altKey || !(isCommandKey(event) || macReplace)) return
+      if (modalHoldsShortcut(event)) return
       if (key === 's') {
         event.preventDefault()
         void doSave(event.shiftKey ? 'saveAs' : 'save')
@@ -1234,6 +1269,7 @@ export default function App() {
       }
     }
     window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('beforeinput', keepInputInModal, true)
     return () => {
       offSave()
       offReadText()
@@ -1241,6 +1277,7 @@ export default function App() {
       offDisk()
       offRenamed()
       window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('beforeinput', keepInputInModal, true)
     }
   }, [
     currentFileText,
@@ -1455,8 +1492,6 @@ export default function App() {
         disabled={status !== 'ready'}
         dirty={dirty}
         onSave={() => void doSave('save')}
-        onSaveAs={() => void doSave('saveAs')}
-        onNameWithAi={() => void nameWithAi()}
         onFind={() => openFind(false)}
         autoSave={autoSave}
         onToggleAutoSave={setAutoSave}
@@ -1500,21 +1535,9 @@ export default function App() {
       />
       {status === 'loading' && <div className="center-note">{t('loading')}</div>}
       <div className="app-main" style={status === 'ready' ? undefined : { display: 'none' }}>
-        <div
-          className={`ai-dock${aiOpen ? '' : ' collapsed'}${
-            !aiSidebarEnabled && !aiOpen ? ' ai-dock-off' : ''
-          }`}
-        >
-          {!aiOpen && aiSidebarEnabled && (
-            <button
-              className="ai-rail"
-              data-tip={t('aiOpenAssistant')}
-              aria-label={t('aiOpenAssistant')}
-              onClick={() => setAiOpen(true)}
-            >
-              <GensparkMark size={22} />
-            </button>
-          )}
+        {/* collapsed, the panel leaves no rail behind (as in Docs): the ribbon's
+            Genspark AI button reopens it */}
+        <div className={`ai-dock${aiOpen ? '' : ' collapsed ai-dock-off'}`}>
           {/* mounted only after the file is loaded so chat history resolves against the real path */}
           {status === 'ready' && (
             <AiPanel
@@ -1610,6 +1633,8 @@ export default function App() {
                   value={sourceText}
                   onChange={onSourceChange}
                   onFocusChange={onSourceFocusChange}
+                  wrap={sourceWrap}
+                  onToggleWrap={toggleSourceWrap}
                 />
               )}
             </>
@@ -1642,7 +1667,7 @@ export default function App() {
                 onClick={zoomOut}
                 disabled={zoom <= MIN_ZOOM}
               >
-                −
+                <MdFluentIcon name="zoomOut" size={12} />
               </button>
               <input
                 className="zoom-slider"
@@ -1661,7 +1686,7 @@ export default function App() {
                 onClick={zoomIn}
                 disabled={zoom >= MAX_ZOOM}
               >
-                +
+                <MdFluentIcon name="zoomIn" size={12} />
               </button>
               <span className="zoom-value">{Math.round(zoom)}%</span>
             </div>
@@ -1687,6 +1712,19 @@ export default function App() {
           onOpen={(path) => {
             setGraphOpen(false)
             void window.markdownApi.openSourcePath(path)
+          }}
+        />
+      )}
+      {linkDialogOpen && editor && (
+        <LinkDialog
+          onCancel={() => setLinkDialogOpen(false)}
+          onSubmit={(href) => {
+            // asked first: a refused edit would still move the focus to the text
+            const made =
+              editor.can().setLink({ href }) &&
+              uiOp(editor, { op: 'setLink', target: 'selection', href })
+            if (made) setLinkDialogOpen(false)
+            return made
           }}
         />
       )}

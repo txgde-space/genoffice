@@ -353,6 +353,10 @@ export interface EditTextOp {
   groupId?: string
 }
 
+export interface UndoneTextOp extends Omit<EditTextOp, 'paragraphs'> {
+  states: EditParagraph[][]
+}
+
 /**
  * Change font/size directly on a selected element (not in text-editing mode): applies to all of
  * the element's text runs (text/shape/table; like changing font on a selected shape in PowerPoint).
@@ -550,8 +554,8 @@ export interface MasterAddElementOp {
   fillColor?: string
   /** Shape stroke (solid color + point width) */
   stroke?: { color: string; widthPt: number }
-  /** Text body wrap / autofit (click-to-type text boxes); absent = wrap="square", no autofit */
-  bodyPr?: { wrap?: 'square' | 'none'; autoFit?: 'shrink' | 'resize' }
+  /** Text body wrap / autofit (click-to-type text boxes) / anchor; absent = wrap="square", no autofit, top */
+  bodyPr?: { wrap?: 'square' | 'none'; autoFit?: 'shrink' | 'resize'; anchor?: 'ctr' }
 }
 
 /** Find/replace: matches within runs across pages; firstOnly+elementId used by "Replace" for the current hit. */
@@ -605,8 +609,8 @@ export interface AddElementOp {
   fillColor?: string
   /** Shape stroke (solid color + point width) */
   stroke?: { color: string; widthPt: number }
-  /** Text body wrap / autofit (click-to-type text boxes); absent = wrap="square", no autofit */
-  bodyPr?: { wrap?: 'square' | 'none'; autoFit?: 'shrink' | 'resize' }
+  /** Text body wrap / autofit (click-to-type text boxes) / anchor; absent = wrap="square", no autofit, top */
+  bodyPr?: { wrap?: 'square' | 'none'; autoFit?: 'shrink' | 'resize'; anchor?: 'ctr' }
 }
 
 export interface DeleteElementOp {
@@ -661,6 +665,8 @@ export interface EditFillOp {
   groupId?: string
   /** the one item of a real diagram the pick is for; every item when left out */
   smartArtNode?: number[]
+  /** One pick with the edit before it: undo takes back both */
+  sameStep?: boolean
 }
 
 /**
@@ -696,6 +702,8 @@ export interface EditStrokeOp {
   groupId?: string
   /** the one item of a real diagram the pick is for; every item when left out */
   smartArtNode?: number[]
+  /** One pick with the edit before it: undo takes back both */
+  sameStep?: boolean
 }
 
 /**
@@ -1527,12 +1535,14 @@ export interface EditTransformOp {
 }
 
 /**
- * Several editTransform commits as one undo step (arrow-key nudge, multi-rotate).
+ * Several editTransform commits as one undo step (arrow-key nudge, multi-rotate, multi-resize).
  * Each item follows EditTransformOp exactly (group-local boxes, table grid resize).
  */
 export interface EditTransformMultiOp {
   slideIndex: number
   fitWidthPx: number
+  /** A frame of a selection being sized by its handles; same undo contract as EditTransformOp.preview */
+  preview?: boolean
   items: Array<{
     sourceId: string
     groupId?: string
@@ -1861,6 +1871,8 @@ export interface ActionFilePick {
   slides?: string[]
   /** each slide's id in that presentation, beside `slides` */
   slideIds?: number[]
+  /** the slides to draw, beside `slides`; absent when they could not be laid out */
+  previews?: RenderSlide[]
 }
 
 /** Where a link to another presentation leads: its file and the slide named in it */
@@ -2471,6 +2483,7 @@ export interface SlidesApi {
     style?: string
   }) => Promise<{ slide: RenderSlide; elements: number } | null>
   editText: (op: EditTextOp) => Promise<RenderSlide | null>
+  keepUndoneText: (op: UndoneTextOp) => Promise<boolean>
   /** Change font/size on selected elements wholesale (elements without text ignored; returns null if all ignored) */
   setElementFont: (op: SetElementFontOp) => Promise<RenderSlide | null>
   /** Change paragraph format on selected elements (bullet/line spacing/paragraph spacing/align; elements without text ignored) */

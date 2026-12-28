@@ -21,14 +21,34 @@ import '@genoffice/ui/markdown.css'
 import 'katex/dist/katex.min.css'
 import '@genoffice/ui/ai-panel-prefs.css'
 import '@genoffice/ui/ai-scope-quote.css'
+import '@genoffice/ui/ai-panel-look.css'
 import '@genoffice/ui/ai-composer.css'
+import '@genoffice/ui/ai-ask-popover.css'
+import '@genoffice/ui/word-glyph.css'
+import '@genoffice/ui/ink-pens.css'
+import '@genoffice/ui/dialog-base.css'
 import './styles.css'
-import { applyAiPanelPrefs, installScreenTips } from '@genoffice/ui'
+import './chrome-ruler-status.css'
+import './ribbon-office.css'
+import '@genoffice/ui/dialog.css'
+import './dialogs.css'
+import './dialogs-text.css'
+import './dialogs-insert.css'
+import './dialogs-page.css'
+import './dialogs-files.css'
+import './dialogs-objects.css'
+import {
+  applyAiPanelPrefs,
+  registerAiPanelPrefsWriter,
+  installDialogDrag,
+  installScreenTips,
+} from '@genoffice/ui'
 import { connectMeasurementUnit } from './measurement-unit'
 
 installCanvasKerning()
 
 installScreenTips()
+installDialogDrag()
 
 // Canvas fillText never triggers @font-face downloads, so the bundled document fonts
 // (Carlito ↔ Calibri) must be loaded explicitly or Konva silently draws the fallback face.
@@ -81,6 +101,9 @@ async function bootstrap(): Promise<void> {
       .then(applyAiPanelPrefs)
       .catch(() => {})
     window.slidesApi?.onAiPanelPrefsChanged?.(applyAiPanelPrefs)
+    registerAiPanelPrefsWriter(
+      (patch) => window.slidesApi?.setAiPanelPrefs?.(patch) ?? Promise.resolve(),
+    )
   }
   createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

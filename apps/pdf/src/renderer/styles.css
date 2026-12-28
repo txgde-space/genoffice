@@ -21,6 +21,21 @@
   --pdf-statusbar-bg: #f3f4f6;
   --pdf-statusbar-border: #e1e4e8;
   --pdf-statusbar-hover: rgb(0 0 0 / 8%);
+
+  /* Docs' Word for Mac chrome: one near-white band from the
+     title strip through the ribbon to the status bar, the same rules and canvas */
+  --ribbon-frame-bg: #f5f5f5;
+  /* sidebar and page area share the band's grey, as in PowerPoint for Mac */
+  --canvas: #f5f5f5;
+  --pdf-rail-bg: #f5f5f5;
+  --pdf-ribbon-rule: #cccccc;
+  --pdf-status-rule: #c1c1c1;
+  /* Word's ribbon ⌄ ink, darker than the glyph grey (Docs' --docs-caret-ink) */
+  --pdf-caret-ink: #3a3a38;
+  /* status bar zoom track / knob (Docs' Word status bar) */
+  --pdf-zoom-slider: #a8a8a8;
+  --pdf-zoom-knob: #ffffff;
+  --pdf-zoom-knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 14%), 0 1px 2px rgb(0 0 0 / 22%);
   --pdf-swatch-ring: rgb(0 0 0 / 15%);
   --pdf-scroll-thumb: rgb(0 0 0 / 25%);
 
@@ -83,11 +98,6 @@
   --pdf-shadow-menu: 0 8px 24px rgb(0 0 0 / 18%);
   --pdf-shadow-popup: 0 4px 16px rgb(0 0 0 / 15%);
   --pdf-shadow-toast: 0 4px 16px rgb(0 0 0 / 25%);
-  --pdf-shadow-modal: 0 3px 30px rgb(0 0 0 / 8%);
-  --pdf-shadow-modal-gs: 0 12px 40px rgb(0 0 0 / 16%);
-  --pdf-input-focus: #0f7fff;
-  --pdf-input-ring: rgb(15 127 255 / 10%);
-  --pdf-error-ring: rgb(239 68 68 / 10%);
   --pdf-shadow-page: 0 1px 4px rgb(0 0 0 / 18%);
   --pdf-shadow-pin: 0 1px 4px rgb(0 0 0 / 30%);
   --pdf-shadow-drop: 0 6px 20px rgb(0 0 0 / 14%), 0 1px 3px rgb(0 0 0 / 8%);
@@ -110,12 +120,17 @@
   --pdf-statusbar-bg: #252525;
   --pdf-statusbar-border: #3a3a3a;
   --pdf-statusbar-hover: rgb(255 255 255 / 10%);
+  --ribbon-frame-bg: #1a1a1a;
+  --canvas: #2b2b2b;
+  --pdf-rail-bg: #1e1e1e;
+  --pdf-ribbon-rule: var(--toolbar-hairline);
+  --pdf-status-rule: var(--toolbar-hairline);
+  --pdf-caret-ink: #d6d6d6;
+  --pdf-zoom-slider: #5c5c5c;
+  --pdf-zoom-knob: #cfcfcf;
+  --pdf-zoom-knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 45%);
   --pdf-swatch-ring: rgb(255 255 255 / 30%);
   --pdf-scroll-thumb: rgb(255 255 255 / 28%);
-  --pdf-shadow-modal-gs: 0 20px 50px rgb(0 0 0 / 65%);
-  --pdf-input-focus: #4a9eff;
-  --pdf-input-ring: rgb(74 158 255 / 20%);
-  --pdf-error-ring: rgb(242 139 130 / 20%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -136,12 +151,17 @@
     --pdf-statusbar-bg: #252525;
     --pdf-statusbar-border: #3a3a3a;
     --pdf-statusbar-hover: rgb(255 255 255 / 10%);
+    --ribbon-frame-bg: #1a1a1a;
+    --canvas: #2b2b2b;
+    --pdf-rail-bg: #1e1e1e;
+    --pdf-ribbon-rule: var(--toolbar-hairline);
+    --pdf-status-rule: var(--toolbar-hairline);
+    --pdf-caret-ink: #d6d6d6;
+    --pdf-zoom-slider: #5c5c5c;
+    --pdf-zoom-knob: #cfcfcf;
+    --pdf-zoom-knob-shadow: 0 0 0 0.5px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 45%);
     --pdf-swatch-ring: rgb(255 255 255 / 30%);
     --pdf-scroll-thumb: rgb(255 255 255 / 28%);
-    --pdf-shadow-modal-gs: 0 20px 50px rgb(0 0 0 / 65%);
-    --pdf-input-focus: #4a9eff;
-    --pdf-input-ring: rgb(74 158 255 / 20%);
-    --pdf-error-ring: rgb(242 139 130 / 20%);
   }
 }
 
@@ -552,19 +572,6 @@ button {
   gap: 4px;
 }
 
-/* the highlight split caret is absolutely placed against the full band's
- * 30px icon plate; recentre it on the shorter one, and keep the gutter its
- * padding carved out of the right edge (the compact .rb-big padding above
- * would otherwise reclaim it) */
-.ribbon-compact .rb-highlight-main {
-  padding-right: 16px;
-}
-
-.ribbon-compact .rb-highlight-caret {
-  top: 2px;
-  height: 22px;
-}
-
 .rb-icon {
   min-width: 27px;
   height: 26px;
@@ -740,14 +747,18 @@ button {
   background: var(--pdf-ink-highlight);
 }
 
+/* Underline / Strikethrough wear Docs' letterforms in the markup's own ink */
 .sel-swatch-ul {
   color: var(--pdf-ink-underline);
-  text-decoration: underline;
 }
 
 .sel-swatch-st {
   color: var(--pdf-ink-strike);
-  text-decoration: line-through;
+}
+
+.sel-swatch > svg {
+  display: block;
+  flex: none;
 }
 
 /* ── Unsaved markup overlay ── */
@@ -1087,7 +1098,9 @@ button {
   flex-shrink: 0;
   overflow-y: auto;
   padding: 10px;
-  background: var(--surface);
+  background: var(--pdf-rail-bg);
+  /* the opaque hover grey equals the rail; a translucent one stays visible */
+  --hover: var(--toolbar-hover);
   border-right: 1px solid var(--border);
   user-select: none;
 }
@@ -1348,6 +1361,9 @@ button {
   white-space: nowrap;
 }
 .pdf-comment-replies {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   flex-shrink: 0;
   margin-left: auto;
   font-size: 11px;
@@ -1390,650 +1406,17 @@ button {
   color: var(--text-muted);
 }
 
-/* ── Encrypted document password ── */
-
-/* ---- encrypted-PDF password dialog (Genspark DS form dialog, matching the
-   docs PasswordDialog and mockups/protect-dialogs-genspark.html §1/2) ---- */
-
-/* base .pdf-modal-mask (defined below) top-aligns dialogs; this one centers */
-.pdf-modal-mask.pdf-pwd-mask {
-  align-items: center;
-}
-
-.pdf-modal.pdf-pwd-dialog {
-  margin-top: 0;
-  width: 440px;
-  padding: 24px;
-  gap: 0;
-  border: none;
-  box-shadow: var(--pdf-shadow-modal-gs);
-}
-
-.pdf-pwd-dialog h2 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--color-text-primary);
-}
-
-.pdf-pwd-desc {
-  margin: 0 0 20px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.pdf-pwd-fld {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-}
-
-.pdf-pwd-wrap {
-  position: relative;
-  display: block;
-  margin-top: 6px;
-}
-
-.pdf-pwd-wrap input {
-  display: block;
-  width: 100%;
-  height: 38px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 12px;
-  padding: 0 40px 0 12px;
-  font-size: 13px;
-  background: var(--surface);
-  color: var(--color-text-primary);
-  outline: none;
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.pdf-pwd-wrap input:hover:not(:focus):not(.invalid) {
-  border-color: var(--border-strong);
-}
-
-.pdf-pwd-wrap input:focus {
-  border-color: var(--pdf-input-focus);
-  box-shadow: 0 0 0 3px var(--pdf-input-ring);
-}
-
-.pdf-pwd-wrap input.invalid {
-  border-color: var(--color-error);
-}
-
-.pdf-pwd-wrap input.invalid:focus {
-  box-shadow: 0 0 0 3px var(--pdf-error-ring);
-}
-
-/* wrong password: shake the field */
-.pdf-pwd-fld.has-error .pdf-pwd-wrap {
-  animation: pdf-pwd-shake 0.4s ease;
-}
-
-@keyframes pdf-pwd-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-6px);
-  }
-  40% {
-    transform: translateX(6px);
-  }
-  60% {
-    transform: translateX(-4px);
-  }
-  80% {
-    transform: translateX(4px);
-  }
-}
-
-/* show/hide toggle inside the field */
-.pdf-pwd-eye {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast);
-}
-
-.pdf-pwd-eye:hover {
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
-}
-
-.pdf-pwd-eye:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--pdf-focus-ring);
-}
-
-.pdf-pwd-error {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--color-error);
-}
-
-.pdf-pwd-error svg {
-  flex-shrink: 0;
-}
-
-/* mockup g-actions spec: 36px buttons, 12px gap, 24px above the footer */
-.pdf-pwd-dialog .pdf-modal-actions {
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.pdf-pwd-dialog .pdf-modal-btn {
-  height: 36px;
-  padding: 0 18px;
-}
-
 .tb-readonly {
   color: var(--text-dim);
   font-size: 12px;
   margin-right: 6px;
 }
 
-/* ── Generic small dialogs (extract range etc.) ── */
-
-.pdf-modal-mask {
-  position: absolute;
-  inset: 0;
-  z-index: 50;
-  background: var(--pdf-mask-bg);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-}
-
-.pdf-modal {
-  margin-top: 96px;
-  min-width: 300px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  box-shadow: var(--pdf-shadow-modal);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pdf-modal-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
+/* ── Small controls of the side panels and notes ── */
 
 .pdf-modal-hint {
   font-size: 12px;
   color: var(--text-secondary);
-}
-
-/* Label + control rows and check/radio labels in page-operation dialogs */
-.pdf-modal-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: var(--text);
-}
-
-.pdf-modal-row > span {
-  flex: none;
-  color: var(--text-secondary);
-}
-
-.pdf-modal-row .pdf-modal-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.pdf-print-field > span {
-  flex: 1;
-}
-
-.pdf-print-field select.pdf-modal-input {
-  flex: 1.6;
-  color: var(--text);
-}
-
-.pdf-print-copies {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-}
-
-.pdf-print-copies .pdf-modal-input {
-  width: 64px;
-}
-
-.pdf-print-divider {
-  border-top: 1px solid var(--border);
-  margin: 2px 0;
-}
-
-.pdf-print-empty {
-  color: var(--danger);
-}
-
-.pdf-modal-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text);
-  cursor: pointer;
-  user-select: none;
-}
-
-.pdf-modal-check input {
-  accent-color: var(--accent);
-  margin: 0;
-}
-
-/* Print dialog: a boxed top band, the options down the left and a preview of
- * the printed sheets on the right. Sized against the mask (the app's visible
- * area), not 100vh, so it never runs past the bottom of the window; it scrolls
- * inside while the title and footer stick to the edges. */
-.pdf-print-mask {
-  padding: 12px;
-  overflow: hidden;
-}
-
-.pdf-print-modal {
-  width: min(880px, 100%);
-  max-height: 100%;
-  margin-top: 0;
-  padding: 12px;
-  gap: 8px;
-  overflow-y: auto;
-}
-
-.pdf-print-title {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--surface);
-  cursor: move;
-  user-select: none;
-  touch-action: none;
-}
-
-.pdf-print-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-subtle);
-  min-width: 0;
-}
-
-.pdf-print-section-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.pdf-print-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
-  gap: 10px;
-  align-items: start;
-}
-
-@media (max-width: 760px) {
-  .pdf-print-body {
-    grid-template-columns: 1fr;
-  }
-}
-
-.pdf-print-column,
-.pdf-print-fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.pdf-print-fieldset {
-  border: none;
-  margin: 0;
-  padding: 0;
-}
-
-.pdf-print-fieldset:disabled {
-  opacity: 0.55;
-}
-
-.pdf-print-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
-
-.pdf-print-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.pdf-print-grow {
-  flex: 1;
-  min-width: 0;
-}
-
-/* a label of fixed width, its control taking the rest of the row */
-:is(.pdf-print-modal, .pdf-page-setup) .pdf-print-field > span:first-child {
-  flex: none;
-  min-width: 92px;
-}
-
-:is(.pdf-print-modal, .pdf-page-setup) .pdf-print-field > .pdf-modal-input,
-:is(.pdf-print-modal, .pdf-page-setup) .pdf-print-field > select.pdf-modal-input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Two-sided by hand: the prompt to turn the stack over between the passes */
-.pdf-duplex-dialog {
-  width: min(460px, calc(100vw - 32px));
-  margin-top: 120px;
-}
-
-.pdf-duplex-picture {
-  align-self: center;
-  color: var(--text-secondary);
-}
-
-.pdf-duplex-steps {
-  margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text);
-}
-
-/* Page Setup, as macOS draws it: the sheet on the left, the fields on the right */
-.pdf-page-setup {
-  width: min(660px, calc(100vw - 32px));
-  margin-top: 120px;
-}
-
-.pdf-page-setup-title {
-  text-align: center;
-}
-
-.pdf-page-setup-body {
-  display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
-  gap: 16px;
-  align-items: center;
-}
-
-@media (max-width: 640px) {
-  .pdf-page-setup-body {
-    grid-template-columns: 1fr;
-  }
-}
-
-.pdf-page-setup-picture {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 230px;
-  border-radius: 10px;
-  background: var(--surface-subtle);
-}
-
-.pdf-page-setup-sheet {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  transition:
-    width 0.15s ease,
-    height 0.15s ease;
-}
-
-.pdf-page-setup-margin {
-  position: absolute;
-  inset: 7px;
-  border: 1px dashed var(--text-secondary);
-}
-
-.pdf-page-setup-sheet-name {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.pdf-page-setup-fields .pdf-print-row {
-  gap: 4px 14px;
-}
-
-.pdf-page-setup-fields svg {
-  color: var(--text-secondary);
-}
-
-.pdf-print-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.pdf-print-inline .pdf-modal-input:not(.pdf-print-number) {
-  flex: 1;
-  min-width: 90px;
-}
-
-.pdf-print-push {
-  margin-left: auto;
-}
-
-.pdf-print-options {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.pdf-print-checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-
-.pdf-print-number {
-  flex: none;
-  width: 60px;
-}
-
-.pdf-print-unit {
-  color: var(--text-secondary);
-  font-size: 11px;
-}
-
-/* Size / Poster / Multiple / Booklet: four equal buttons, the chosen one pressed */
-.pdf-print-modes {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.pdf-print-mode {
-  height: 28px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.pdf-print-mode:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.pdf-print-mode.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-.pdf-print-disclosure {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.pdf-print-caret {
-  display: inline-block;
-  transition: transform 0.12s ease;
-}
-
-.pdf-print-caret.open {
-  transform: rotate(90deg);
-}
-
-.pdf-print-save {
-  margin-right: auto;
-}
-
-/* The preview: the sheet's paper, the sheet itself, and the way through the sheets */
-.pdf-print-preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 360px;
-}
-
-.pdf-print-preview-size,
-.pdf-print-preview-count {
-  font-size: 12px;
-  color: var(--text);
-}
-
-.pdf-print-preview-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 300px;
-  max-width: 100%;
-  height: 280px;
-}
-
-.pdf-print-preview-sheet {
-  max-width: 100%;
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
-.pdf-print-preview-sheet.grayscale {
-  filter: grayscale(1);
-}
-
-.pdf-print-preview-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-
-.pdf-print-preview-nav input[type='range'] {
-  flex: 1;
-  accent-color: var(--accent);
-}
-
-.pdf-print-preview-none {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-/* Print dialog reuses the shared modal chrome one step smaller */
-.pdf-print-modal .pdf-modal-title {
-  font-size: 12px;
-}
-
-.pdf-print-modal .pdf-modal-hint {
-  font-size: 11px;
-}
-
-.pdf-print-modal .pdf-modal-check {
-  gap: 5px;
-  font-size: 12px;
-}
-
-.pdf-print-modal .pdf-modal-input {
-  height: 26px;
-  font-size: 12px;
-}
-
-.pdf-print-modal .pdf-modal-btn {
-  height: 28px;
-  padding: 0 12px;
-  font-size: 12px;
-}
-
-.pdf-print-modal .pdf-modal-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  gap: 6px;
-  background: var(--surface);
-}
-
-/* N-up option buttons fill the row instead of hugging the right edge */
-.pdf-modal-actions.merge-pages-options {
-  justify-content: stretch;
-}
-
-.merge-pages-options .pdf-modal-btn {
-  flex: 1;
 }
 
 .pdf-modal-input {
@@ -2053,12 +1436,6 @@ button {
 
 .pdf-modal-input.invalid {
   border-color: var(--pdf-error);
-}
-
-.pdf-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 /* Attachments panel: rows with a pending tag while the edit has not been saved */
@@ -2122,53 +1499,9 @@ button {
   font-size: 0.8em;
 }
 
-/* Label rows inside form dialogs: control left, label beside it, one per line */
-.pdf-perm-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-}
-
-.pdf-perm-row > span:first-child {
-  min-width: 150px;
-}
-
-.pdf-perm-row > input[type='text'],
-.pdf-perm-row > input[type='number'],
-.pdf-perm-row > input[type='password'] {
-  flex: 1;
-}
-
 /* Bates preview: a page outline with the number strips where the position puts them */
-.pdf-bates-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
 
-.pdf-bates-preview-page {
-  height: 64px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 4px;
-}
-
-.pdf-bates-preview-strip {
-  font-family: ui-monospace, monospace;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.pdf-bates-positions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 16px;
-}
-
-/* Genspark DS modal footer buttons: secondary = bg-subtle, primary = black (#232425) */
+/* Genspark DS buttons of the side panels and notes: secondary = bg-subtle, primary = black (#232425) */
 .pdf-modal-btn {
   display: inline-flex;
   align-items: center;
@@ -2499,27 +1832,6 @@ button {
   color: var(--text-muted);
 }
 
-.pdf-formdesign-props textarea,
-.pdf-formdesign-props select {
-  padding: 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  resize: vertical;
-}
-
-.pdf-formdesign-props input:not([type='checkbox']) {
-  height: 24px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
 .pdf-formdesign-props .pdf-formdesign-check {
   flex-direction: row;
   align-items: center;
@@ -2528,10 +1840,6 @@ button {
 
 .pdf-formdesign-props .pdf-formdesign-check > span {
   color: var(--text);
-}
-
-.pdf-formdesign-props input:disabled {
-  color: var(--text-muted);
 }
 
 .pdf-formdesign-hint {
@@ -2543,47 +1851,11 @@ button {
   display: flex;
   gap: 6px;
   justify-content: flex-end;
+  margin-top: 4px;
 }
 
 .pdf-formdesign-actions .pdf-formdesign-remove {
   margin-right: auto;
-}
-
-.pdf-formdesign-actions button {
-  height: 24px;
-  padding: 0 8px;
-  white-space: nowrap;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.pdf-formdesign-actions button:hover {
-  background: var(--hover);
-}
-
-.pdf-formdesign-actions .pdf-formdesign-done {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--pdf-on-accent);
-}
-
-.pdf-formdesign-remove {
-  align-self: flex-start;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.pdf-formdesign-remove:hover {
-  background: var(--hover);
 }
 
 .pdf-redaction-mark {
@@ -2722,6 +1994,8 @@ button {
 }
 
 .pdf-note-card-close {
+  display: inline-flex;
+  align-items: center;
   border: none;
   background: none;
   color: var(--text-muted);
@@ -3196,29 +2470,26 @@ button {
   white-space: nowrap;
 }
 
-.pdf-textedit-sizenum {
-  width: 48px;
-  padding: 2px 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
+/* the font and size fields are .gs-controls (@genoffice/ui/dialog.css), as high as the buttons */
+.pdf-textedit-bar.gs-controls {
+  --ctl-height: 22px;
+  --ctl-radius: 4px;
+  --ctl-inset: 6px;
+  --ctl-font-size: 12px;
 }
 
-/* Font picker: shared dropdown (@genoffice/ui gs-dd) sized to the 22px bar row */
+.pdf-textedit-bar .number-spin {
+  width: 60px;
+}
+
 .pdf-textedit-fontsel {
   max-width: 130px;
 }
 
-.pdf-textedit-fontsel .gs-dd-btn {
-  height: 22px;
-  padding: 0 4px;
-  border-color: var(--border);
-  border-radius: 4px;
-}
-
 .pdf-textedit-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 22px;
   height: 22px;
   padding: 0;
@@ -3231,10 +2502,10 @@ button {
   cursor: pointer;
 }
 
-.pdf-textedit-toggle-i {
-  font-style: italic;
-  font-weight: 400;
-  font-family: Georgia, 'Times New Roman', serif;
+/* B / I / the reveal toggle wear 16px glyphs (Docs' B and I letterforms) */
+.pdf-textedit-toggle > svg {
+  display: block;
+  flex: none;
 }
 
 .pdf-textedit-toggle:hover {
@@ -3254,8 +2525,8 @@ button {
   justify-content: center;
 }
 .pdf-textedit-trash svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
 }
 .pdf-textedit-trash:hover {
   color: var(--danger);
@@ -3263,18 +2534,6 @@ button {
 
 .pdf-text-color-wrap {
   position: relative;
-}
-
-.pdf-color-trigger-compact {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  cursor: pointer;
 }
 
 .pdf-textedit-swatch {
@@ -3300,19 +2559,6 @@ button {
 
 .pdf-textedit-colorwrap .pdf-color-popover {
   z-index: 8;
-}
-
-.pdf-color-trigger-compact:hover,
-.pdf-color-trigger-compact.active {
-  border-color: var(--accent);
-  background: var(--hover);
-}
-
-.pdf-color-trigger-compact > span {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 3px;
 }
 
 /* ── Image edit (content-stream image ops) ── */
@@ -3449,106 +2695,6 @@ button {
   outline: 1px dashed var(--pdf-page-hover-outline);
 }
 
-.pdf-modal-wide {
-  min-width: 440px;
-  max-height: 78vh;
-  overflow-y: auto;
-}
-
-.pdf-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--text);
-}
-
-.pdf-field > span:first-child {
-  flex-shrink: 0;
-  min-width: 74px;
-  color: var(--text-dim);
-}
-
-.pdf-field .pdf-modal-input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Shared dropdown (@genoffice/ui gs-dd) in modal field rows: matches the
- * .pdf-modal-input frame (28px, radius 4, 13px) */
-.pdf-field .pdf-modal-dd {
-  flex: 1;
-  min-width: 0;
-}
-
-.pdf-modal-dd .gs-dd-btn {
-  height: 28px;
-  border-radius: 4px;
-  padding: 0 6px 0 8px;
-  font-size: 13px;
-}
-
-.pdf-field input[type='range'] {
-  flex: 1;
-  accent-color: var(--accent);
-}
-
-.pdf-field em {
-  font-style: normal;
-  font-size: 11.5px;
-  color: var(--text-dim);
-  min-width: 40px;
-  text-align: right;
-}
-
-.pdf-input-sm {
-  max-width: 84px;
-}
-
-.pdf-field-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
-}
-
-.pdf-field-grid .pdf-field > span:first-child {
-  min-width: 56px;
-}
-
-.pdf-color-field {
-  position: relative;
-}
-
-.pdf-color-trigger {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  height: 30px;
-  align-items: center;
-  gap: 7px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.pdf-color-trigger-swatch {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  border: 1px solid var(--border-strong);
-  border-radius: 3px;
-}
-
-.pdf-form-color-popup {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 4;
-}
-
 .pdf-text-color-popup {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -3563,49 +2709,6 @@ button {
   top: calc(100% + 6px);
   right: 0;
   z-index: 4;
-}
-
-.pdf-wm-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 96px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--pdf-paper);
-  font-weight: 600;
-  overflow: hidden;
-}
-
-/* ── Read-only document properties area ── */
-
-.pdf-prop-table {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  background: var(--pdf-prop-bg);
-  border-radius: 6px;
-}
-
-.pdf-prop-row {
-  display: flex;
-  gap: 10px;
-  font-size: 12px;
-}
-
-.pdf-prop-row > span {
-  min-width: 74px;
-  color: var(--text-dim);
-  flex-shrink: 0;
-}
-
-.pdf-prop-row > em {
-  font-style: normal;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ── Thumbnail drag-to-reorder ── */
@@ -3627,192 +2730,6 @@ button {
   height: 3px;
   border-radius: 2px;
   background: var(--accent);
-}
-
-/* ── Signature dialog ── */
-
-.pdf-sign-tabs {
-  display: flex;
-  gap: 4px;
-}
-
-.pdf-sign-tab {
-  height: 26px;
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.pdf-sign-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--pdf-on-accent);
-}
-
-.pdf-sign-pad {
-  border: 1px dashed var(--border-strong);
-  border-radius: 6px;
-  background: var(--pdf-paper);
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.pdf-sign-hint {
-  font-size: 11.5px;
-  color: var(--text-dim);
-}
-
-.pdf-sign-fontgrid {
-  width: 420px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.pdf-sign-fontcard {
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 10px;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--pdf-paper);
-  font-size: 26px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.pdf-sign-fontcard.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1.5px var(--accent) inset;
-}
-
-.pdf-sign-imgbox {
-  width: 420px;
-  height: 150px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--border-strong);
-  border-radius: 6px;
-  background: var(--pdf-paper);
-  cursor: pointer;
-  overflow: hidden;
-  padding: 6px;
-}
-
-.pdf-sign-imgbox-empty {
-  flex-direction: column;
-  gap: 6px;
-  color: var(--text-dim);
-  font-size: 12.5px;
-}
-
-.pdf-sign-imgplus {
-  font-size: 26px;
-  line-height: 1;
-  color: var(--text-dim);
-}
-
-.pdf-sign-img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.pdf-sign-bw {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--text);
-  cursor: pointer;
-  user-select: none;
-}
-
-.pdf-sign-bw.disabled {
-  color: var(--text-dim);
-  cursor: default;
-}
-
-/* ── Saved signatures (persisted in userData, reusable across documents) ── */
-
-.pdf-sign-saved-label {
-  font-size: 11.5px;
-  color: var(--text-dim);
-}
-
-.pdf-sign-saved {
-  width: 420px;
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
-.pdf-sign-saved-item {
-  position: relative;
-  flex: 0 0 auto;
-}
-
-.pdf-sign-saved-pick {
-  width: 120px;
-  height: 54px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--pdf-paper);
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.pdf-sign-saved-pick:hover {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent) inset;
-}
-
-.pdf-sign-saved-pick img,
-.pdf-sign-saved-pick svg {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.pdf-sign-saved-del {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 16px;
-  height: 16px;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text-dim);
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.pdf-sign-saved-item:hover .pdf-sign-saved-del {
-  display: flex;
-}
-
-.pdf-sign-saved-del:hover {
-  color: var(--text);
-  border-color: var(--text-dim);
 }
 
 .pdf-draw-handle {
@@ -3856,38 +2773,6 @@ button {
   /* Anchor for the .rb-drop panel (see slides: scope keeps each panel on its own wrap) */
   anchor-name: --rb-drop-wrap;
   anchor-scope: --rb-drop-wrap;
-}
-
-.rb-highlight-main {
-  padding-right: 16px;
-}
-
-.rb-highlight-caret {
-  position: absolute;
-  top: 5px;
-  right: 1px;
-  z-index: 1;
-  display: flex;
-  width: 16px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-}
-
-.rb-highlight-caret:hover:not(:disabled),
-.rb-highlight-caret.active {
-  background: var(--hover);
-}
-
-.rb-highlight-caret:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .rb-drop {
@@ -3953,42 +2838,17 @@ button {
 }
 
 .pdf-page-menu-check {
+  display: inline-flex;
+  align-items: center;
   width: 18px;
+  height: 16px;
   flex: none;
-  text-align: left;
 }
 
 .rb-menu-sep {
   height: 1px;
   margin: 4px 6px;
   background: var(--border);
-}
-
-/* Dialog color well (stamp dialog): swatch trigger + the shared picker popover.
-   The popover is fixed + anchored so it escapes the modal's overflow-y clip. */
-.pdf-color-well-wrap {
-  position: relative;
-  anchor-name: --pdf-color-well;
-}
-
-.pdf-color-well {
-  width: 48px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.pdf-color-popover.pdf-color-well-pop {
-  position: fixed;
-  position-anchor: --pdf-color-well;
-  top: calc(anchor(bottom) + 6px);
-  left: anchor(left);
-  right: auto;
-  position-try-fallbacks: flip-block, flip-inline;
-  position-visibility: anchors-visible;
-  z-index: 60;
 }
 
 /* Shared color picker anchored to a ribbon trigger: the .rb-drop rules give it
@@ -4002,25 +2862,6 @@ button {
   border: none;
   background: none;
   box-shadow: none;
-}
-
-.pdf-modal-textarea {
-  min-width: 300px;
-  min-height: 90px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  padding: 7px 9px;
-  font-size: 13px;
-  font-family: inherit;
-  line-height: 1.5;
-  background: var(--surface);
-  color: var(--text);
-  resize: vertical;
-}
-
-.pdf-modal-textarea:focus {
-  outline: none;
-  border-color: var(--accent);
 }
 
 /* ── Link annotation hit areas ── */
@@ -4289,58 +3130,6 @@ button {
     sans-serif;
 }
 
-.ai-chat-empty {
-  margin-top: 36px;
-  padding: 0 10px;
-  text-align: center;
-  font-family: var(--gs-font-sans);
-}
-
-.ai-chat-empty-title {
-  font-size: var(--text-body-lg);
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin-bottom: 8px;
-}
-
-.ai-chat-empty-body {
-  color: var(--color-text-secondary);
-  font-size: var(--text-small);
-  font-weight: 400;
-  line-height: 1.5;
-}
-
-/* Starter pills: same metrics as the slides .ai-starter list (stacked, centered) */
-.ai-quick-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.ai-quick-btn {
-  padding: 8px 16px;
-  border-radius: var(--radius-30);
-  border: 1px solid var(--color-border-default);
-  background: var(--color-bg-page);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.4;
-  color: var(--color-text-primary);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.ai-quick-btn:hover {
-  border-color: var(--color-border-strong);
-  background: var(--color-bg-subtle);
-}
-
-.ai-quick-btn:active {
-  filter: brightness(0.88);
-}
-
 /* Chat messages (scaled to the 14px panel): user = gray pill, AI = plain text without a bubble, no accent colors */
 .ai-msg {
   position: relative;
@@ -4407,11 +3196,11 @@ button {
 .ai-md ul,
 .ai-md ol {
   margin-bottom: 20px;
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 
 .ai-md li {
-  margin-left: 20px;
+  margin-inline-start: 20px;
   line-height: 28px;
 }
 
@@ -4470,124 +3259,6 @@ button {
   font-size: 14px;
   font-weight: 500;
   color: var(--color-ai-action);
-}
-
-.ai-ask-pop {
-  position: fixed;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-12);
-  background: var(--surface);
-  box-shadow: var(--pdf-shadow-popup);
-}
-
-.ai-ask-pop-close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-}
-
-.ai-ask-pop-close:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.ai-ask-pop-close:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.ai-ask-pop-title {
-  padding-right: 24px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.ai-ask-pop-sub {
-  margin-top: -4px;
-  font-size: 11.5px;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ai-ask-pop-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-8);
-  background: var(--color-bg-page);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 13px;
-  outline: none;
-}
-
-.ai-ask-pop-input:focus {
-  border-color: var(--accent);
-}
-
-.ai-ask-pop-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ai-ask-chip {
-  padding: 3px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-.ai-ask-chip:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.ai-ask-pop-foot {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.ai-ask-confirm {
-  padding: 5px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-6);
-  background: var(--color-ai-action);
-  color: var(--color-ai-action-text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.ai-ask-confirm:hover:not(:disabled) {
-  background: var(--color-ai-action-hover);
-}
-
-.ai-ask-confirm:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 /* ---- selection scope chip in the AI composer header (same look as docs/markdown) ---- */
@@ -4777,7 +3448,7 @@ button {
   display: inline-block;
   width: 6px;
   height: 1em;
-  margin-left: 2px;
+  margin-inline-start: 2px;
   border-radius: 1px;
   background: var(--color-text-secondary);
   vertical-align: text-bottom;
@@ -4933,12 +3604,16 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 12px;
-  height: 24px;
-  font-size: 11.5px;
-  color: var(--text-dim);
-  background: var(--pdf-statusbar-bg);
-  border-top: 1px solid var(--pdf-statusbar-border);
+  /* Docs' Word for Mac status bar (STATUS_BAR / STATUS_FONT in
+     @genoffice/ui/ribbon-metrics): a 27px bar under a 1px hairline, 12px text,
+     25px insets, ~22px between readouts, on the ribbon's band colour */
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 23px 0 25px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--ribbon-frame-bg);
+  border-top: 1px solid var(--pdf-status-rule);
 }
 
 .status-left {
@@ -4950,41 +3625,95 @@ button {
 }
 
 .status-item {
-  margin-right: 14px;
+  margin-right: 22px;
   flex-shrink: 0;
+}
+
+/* a long hint gives way to the zoom controls instead of pushing them out */
+.status-left:has(> .status-hint) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.status-item.status-hint {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .status-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0;
   flex-shrink: 0;
 }
 
+/* thin - / + either side of a 100px, 4px uniform track with a white 18 x 14
+   pill knob, "100%" past the + (Docs' Word status bar) */
 .zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
   border: none;
+  border-radius: 4px;
   background: none;
-  color: inherit;
-  font-size: 14px;
+  color: var(--text-secondary);
   cursor: pointer;
-  width: 20px;
-  height: 20px;
-  border-radius: 3px;
-  line-height: 1;
 }
 
 .zoom-btn:hover {
-  background: var(--pdf-statusbar-hover);
+  background: var(--toolbar-hover);
+}
+
+.zoom-btn .fl-icon {
+  display: block;
+  fill: currentColor;
 }
 
 .zoom-slider {
-  width: 110px;
-  accent-color: var(--text-muted);
-  height: 3px;
+  appearance: none;
+  width: 100px;
+  height: 22px;
+  margin: 0 2px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.zoom-slider:focus {
+  outline: none;
+}
+
+.zoom-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pdf-zoom-slider);
+}
+
+.zoom-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 7px;
+  background: var(--pdf-zoom-knob);
+  box-shadow: var(--pdf-zoom-knob-shadow);
+}
+
+.zoom-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .zoom-value {
   min-width: 38px;
+  margin-left: 6px;
+  padding: 0 2px;
   text-align: right;
 }
 
@@ -5003,7 +3732,7 @@ button {
   min-width: 0;
 }
 
-/* ── Digital signatures: banner, panel, certificate dialog ── */
+/* ── Digital signatures: banner ── */
 
 .pdf-sig-banner {
   display: flex;
@@ -5032,114 +3761,6 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.pdf-sig-dialog {
-  min-width: 520px;
-  max-width: 640px;
-}
-
-.pdf-sig-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--pdf-ok);
-  border-radius: 8px;
-}
-
-.pdf-sig-card.warning,
-.pdf-sig-card.untrusted {
-  border-inline-start-color: var(--pdf-sig-warn);
-}
-
-.pdf-sig-card.invalid {
-  border-inline-start-color: var(--danger);
-}
-
-.pdf-sig-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.pdf-sig-head > strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pdf-sig-pill {
-  flex-shrink: 0;
-  padding: 1px 8px;
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--pdf-ok);
-  border: 1px solid var(--pdf-ok);
-}
-
-.pdf-sig-pill.warning,
-.pdf-sig-pill.untrusted {
-  color: var(--pdf-sig-warn);
-  border-color: var(--pdf-sig-warn);
-}
-
-.pdf-sig-pill.invalid {
-  color: var(--danger);
-  border-color: var(--danger);
-}
-
-.pdf-sig-problems {
-  margin: 0;
-  padding-inline-start: 18px;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.pdf-sig-chain {
-  font-size: 12px;
-  color: var(--text-dim);
-}
-
-.pdf-sig-chain > summary {
-  cursor: pointer;
-  margin-bottom: 6px;
-}
-
-.pdf-sig-chain .pdf-prop-table + .pdf-prop-table {
-  margin-top: 6px;
-}
-
-.pdf-cert-dialog {
-  min-width: 500px;
-}
-
-.pdf-cert-file {
-  flex: 1;
-  min-width: 0;
-  font-style: normal;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pdf-cert-page {
-  flex: 0 0 64px;
-}
-
-.pdf-cert-error {
-  padding: 6px 10px;
-  font-size: 12px;
-  color: var(--danger);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  border-radius: 6px;
 }
 
 /* Bookmark editing (pending outline tree) */
@@ -5275,7 +3896,7 @@ button {
  * --toolbar-* tokens. stroke-width is in viewBox units: 1.15px x 24 / size. */
 
 .ribbon {
-  border-bottom-color: var(--toolbar-hairline);
+  border-bottom-color: var(--pdf-ribbon-rule);
   /* Toolbar text keeps macOS' native smoothing, like the Docs and Sheets
      ribbons: the app-wide grayscale `antialiased` drew tab and button captions
      visibly thinner at the same font, size and weight. */
@@ -5332,9 +3953,11 @@ button {
   color: var(--toolbar-ink);
 }
 
+/* every ⌄ on the band (a drop-down's, a split's) is Word's caret in the
+   darker caret ink, a step darker than the glyph beside it (Docs) */
 .ribbon-body .rb-big-icon .rb-caret,
-.ribbon-body .rb-highlight-caret {
-  color: var(--toolbar-label);
+.ribbon-body .rb-big-split-caret > .rb-caret {
+  color: var(--pdf-caret-ink);
 }
 
 /* The Genspark mark is a solid brand badge, not a line glyph: in the grey
@@ -5362,17 +3985,11 @@ button {
 }
 
 /* An armed tool (one that stays on and decides what the next click or drag on
-   the page does: highlight, redact, edit text, hand…) wears the app accent on
-   its plate. The grey pressed plate is left to open menus and view toggles,
-   so a tool that is still on cannot be mistaken for either. The plate is the
-   whole signal: glyph and caption keep the toolbar ink, as on every other
-   button. */
+   the page does: highlight, redact, edit text, hand…) is a toggled-on control:
+   Word's grey pressed plate, the glyph keeping its own colours (the Docs ribbon,
+   item I). The hover tint above still answers the pointer. */
 .ribbon-body .rb-big.armed .rb-big-icon {
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
-}
-
-.ribbon-body .rb-big.armed:hover:not(:disabled) .rb-big-icon {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  background: var(--toolbar-pressed);
 }
 
 /* The AI entries hover like every other big button: the plate sits on the
@@ -5388,7 +4005,7 @@ button {
 }
 
 .ribbon-body .rb-big.ai-entry.active:not(:hover) .rb-big-icon {
-  background: var(--toolbar-pressed);
+  background: transparent;
 }
 
 /* A big button without a glyph row (Clear / Apply redactions) had no plate to
@@ -5426,8 +4043,10 @@ button {
 
 .ribbon:not(.ribbon-compact) .ribbon-body .rb-big > .rb-big-icon {
   flex: none;
-  height: 28px;
-  min-height: 28px;
+  height: 32px;
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .ribbon:not(.ribbon-compact) .ribbon-body .rb-big > span:not(.rb-big-icon) {
@@ -5437,127 +4056,155 @@ button {
   text-align: center;
 }
 
-/* ---- glyph sizes and the one 1.15px line ---- */
-
-/* big buttons: 22px, inside the old 28px-wide glyph row */
-.ribbon-body .rb-big-icon svg:not(.rb-caret) {
-  width: 22px;
-  height: 22px;
-  margin: 0 3px;
-  stroke-width: 1.255;
+/* ---- glyphs: the Docs ribbon's ----
+ * Fluent UI glyphs (.fl-icon, @genoffice/ui/fluent-icon) and the hand-drawn
+ * ones (.wd-icon, @genoffice/ui/word-glyph) at the shared sizes: 32px on big
+ * buttons (FL_BIG), 16px in stacks and menus (FL_STACK). They carry their size
+ * inline, so none of the old stroke re-pinning applies; both draw in Word's
+ * near-black ink, colour only from the --wd-ico-* tokens. */
+.ribbon-body :is(.fl-icon, .wd-icon) {
+  display: block;
+  flex: none;
+  margin: 0;
+  overflow: visible;
+  color: var(--text);
 }
 
-/* Glyphs drawn edge to edge on the 24 grid (comments, link, recognise text:
-   they are the 16px side-panel glyphs) read a size up at 22px; 18px sits level
-   with the padded glyphs beside them. 1.15 x 24 / 18. */
-.ribbon-body .rb-big-icon svg[width='16']:not(.rb-caret) {
-  width: 18px;
-  height: 18px;
-  margin: 0 5px;
-  stroke-width: 1.533;
+.ribbon-body .fl-icon {
+  fill: currentColor;
+  stroke: none;
 }
 
-/* the AI feature glyphs fill their grid too: 19px, 1.15 x 24 / 19; their
-   wrapper keeps its 28px width and lets the height follow the glyph */
+/* A Docs glyph drawn on Docs' 16-unit grid (Highlight, Underline,
+   Strikethrough, Page Width, One Page, Multiple Pages) fills a big button's
+   32px plate on the same 1px line: 16 units at 32px, stroke-width 16 / 32 (the
+   rule Docs applies the other way round when its wide stacks fold to 16px). */
+.ribbon:not(.ribbon-compact) .ribbon-body .rb-big-icon > .wd-icon[data-fl-size='16'] {
+  width: 32px !important;
+  height: 32px !important;
+  stroke-width: 0.5 !important;
+}
+
+.ribbon-compact .ribbon-body .rb-big-icon > .wd-icon[data-fl-size='16'] {
+  width: 22px !important;
+  height: 22px !important;
+  stroke-width: 0.73 !important;
+}
+
+/* the one-click AI glyphs keep their brand colour, on the same 32px plate */
 .ribbon-body .rb-big-icon > .ai-feature-icon {
   height: auto;
 }
 
-.ribbon-body .rb-big-icon > .ai-feature-icon > svg {
-  width: 19px;
-  height: 19px;
-  margin: 0;
-  stroke-width: 1.45;
-}
-
-/* Genspark's mark is a solid square: at 22px it outweighs the line glyphs
-   around it. 18px reads at the same weight (row width unchanged). */
+/* Genspark's mark is a solid badge: 24px on the 32px plate, as on Docs */
 .ribbon-body .rb-big-icon svg[viewBox='0 0 130 130.025'] {
-  width: 18px;
-  height: 18px;
-  margin: 0 5px;
+  width: 24px;
+  height: 24px;
+  margin: 0 2px;
 }
 
-/* a child that pins its own stroke (the underline / strike-through / highlight
-   bars were drawn a step heavier) escapes the size-based weight above. The
-   line-width glyph keeps its three graded strokes: they are what it shows. */
-.ribbon-body
-  .rb-big-icon
-  svg
-  :is([stroke-width='1.65'], [stroke-width='1.85'], [stroke-width='2.2']) {
-  stroke-width: inherit;
-}
-
-/* dropdown chevrons: 8px on a 1px line, 4px after the glyph */
+/* Word's ⌄ (Docs: 6 x 4px of ink on a ~1.5px line, in the darker caret ink),
+   the path swapped here so carets outside the ribbon keep theirs */
 .ribbon-body .rb-caret {
-  width: 8px;
-  height: 8px;
+  width: 11px;
+  height: 11px;
+  color: var(--pdf-caret-ink);
 }
 
 .ribbon-body .rb-caret path {
-  stroke-width: 3;
+  d: path('M6.94 8.98 12 15.02 17.06 8.98');
+  stroke-width: 3.2;
 }
 
 .ribbon-body .rb-big-icon .rb-caret {
-  margin-right: 1px;
+  margin-right: 0;
   margin-left: 4px;
 }
 
-/* ---- colour bars: inside the plate ----
- * The bar hung 3px under a 28px glyph, on the plate's bottom edge. It is the
- * 16 x 4 bar of the Docs colour buttons, 2px clear of the plate's edge; under
- * the highlighter it stands in for the glyph's own grey baseline. */
-.ribbon-body .rb-big-icon-colored .rb-color-bar {
-  right: 6px;
-  bottom: -1px;
-  left: 6px;
+/* ---- colour bars: the glyph and its bar on one plate ----
+ * Docs' 16 x 4 bar under a colour button's glyph, inside the plate and 1.5px
+ * clear of its edge; the colour is the user's pick (document data). */
+.ribbon:not(.ribbon-compact) .ribbon-body .rb-big-icon-colored .rb-color-bar {
+  right: auto;
+  bottom: 1.5px;
+  left: 50%;
+  width: 16px;
+  transform: translateX(-50%);
 }
 
-.ribbon-body .rb-big-icon-colored svg [stroke-width='2.2'] {
-  display: none;
+/* ---- split buttons (Highlight, Genspark AI): as in Docs ----
+ * Glyph and ⌄ side by side, the caption centred under both; the ⌄ plate as
+ * tall as the glyph plate. The two halves do two different things, so only the
+ * one under the pointer lights up, on its own round plate; the ⌄ stays pressed
+ * while its menu is open. The glyph button stays one target (display: contents
+ * keeps its glyph and caption inside it). */
+.ribbon-body .rb-big-split {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    'glyph caret'
+    'caption caption';
+  justify-content: center;
+  align-items: start;
+  row-gap: 5px;
+  padding: 3px 7px;
 }
 
-/* ---- the highlight split: one pill, as on the Docs ribbon ----
- * Glyph + caption run the command, the ⌄ is its own 14px target on its own
- * plate, level with the glyph's plate and flush against it. Only the outer
- * corners round; hovering either half washes both with the hover tint, and
- * the half under the pointer (or whose palette is open) takes the pressed
- * tint. The glyph plate overhangs the button's content box by 4px, so 18px of
- * right padding ends it exactly where the ⌄ plate starts. */
-.ribbon:not(.ribbon-compact) .ribbon-body .rb-big.rb-highlight-main:has(> .rb-big-icon) {
-  padding-right: 18px;
-}
-
-.ribbon-body .rb-highlight-caret {
+.ribbon:not(.ribbon-compact) .ribbon-body .rb-big-split {
+  position: relative;
   top: 3px;
-  right: 0;
+}
+
+.ribbon-body .rb-big-split > .rb-big {
+  display: contents;
+}
+
+.ribbon-body .rb-big-split > .rb-big > .rb-big-icon {
+  grid-area: glyph;
+  margin: 0;
+}
+
+.ribbon-body .rb-big-split > .rb-big > span:not(.rb-big-icon) {
+  grid-area: caption;
+  justify-self: center;
+}
+
+.ribbon-body .rb-big-split-caret {
+  grid-area: caret;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 14px;
-  height: 28px;
-  border-radius: 0 5px 5px 0;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
 }
 
-/* level with the glyph plate, which stands 3px lower with its button */
-.ribbon:not(.ribbon-compact) .ribbon-body:not(.ribbon-captionless) .rb-highlight-caret {
-  top: 6px;
+.ribbon-body .rb-big-split-caret:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
-.ribbon-body .rb-highlight-split > .rb-highlight-main > .rb-big-icon {
-  border-radius: 5px 0 0 5px;
+.ribbon-body .rb-big-split-caret > .rb-caret {
+  margin: 0;
 }
 
-.ribbon-body
-  .rb-highlight-split:has(> button:hover)
-  > .rb-highlight-main:not(:disabled)
-  > .rb-big-icon,
-.ribbon-body .rb-highlight-split:has(> button:hover) > .rb-highlight-caret:not(:disabled) {
+.ribbon-body .rb-big-split > .rb-big:hover:not(:disabled) > .rb-big-icon,
+.ribbon-body .rb-big-split > .rb-big-split-caret:hover:not(:disabled) {
   background: var(--toolbar-hover);
 }
 
-/* `button.` lifts these over the wash above, which a :has() argument outranks */
-.ribbon-body .rb-highlight-split > button.rb-highlight-main:hover:not(:disabled) > .rb-big-icon,
-.ribbon-body .rb-highlight-split > button.rb-highlight-caret:hover:not(:disabled),
-.ribbon-body .rb-highlight-split > button.rb-highlight-caret.active:not(:disabled) {
+.ribbon-body .rb-big-split > .rb-big-split-caret.active,
+.ribbon-body .rb-big-split > .rb-big-split-caret.active:hover:not(:disabled) {
   background: var(--toolbar-pressed);
+}
+
+/* the disabled caption still reads disabled through display: contents */
+.ribbon-body .rb-big-split > .rb-big:disabled > * {
+  opacity: 0.4;
 }
 
 /* compact density: every plate is 24px tall (the 22px glyph plus its 1px
@@ -5566,17 +4213,53 @@ button {
   min-height: 24px;
 }
 
-.ribbon-compact .ribbon-body .rb-big-icon-colored .rb-color-bar {
-  bottom: 0;
+/* compact density (Docs): one row of 22px glyphs on 24px plates, no captions;
+   a split's ⌄ plate is as tall as its glyph plate */
+.ribbon-compact .ribbon-body .rb-big-icon > :is(.fl-icon, .wd-icon)[data-fl-size='32'],
+.ribbon-compact .ribbon-body .rb-big-icon-colored > .wd-icon[data-fl-size='32'] {
+  width: 22px !important;
+  height: 22px !important;
 }
 
-.ribbon-compact .ribbon-body .rb-highlight-main {
-  padding-right: 16px;
+.ribbon-compact .ribbon-body .rb-big-icon svg[viewBox='0 0 130 130.025'] {
+  width: 20px;
+  height: 20px;
+  margin: 0 1px;
 }
 
-.ribbon-compact .ribbon-body .rb-highlight-caret {
-  top: 2px;
+.ribbon-compact .ribbon-body .rb-big-split {
+  row-gap: 0;
+  padding: 2px 5px;
+}
+
+.ribbon-compact .ribbon-body .rb-big-split-caret {
   height: 24px;
+}
+
+.ribbon-compact .ribbon-body .rb-big-icon-colored .rb-color-bar {
+  bottom: -1px;
+  width: 14px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+/* ---- menus opened from the band: Docs' 16px glyph + name rows ---- */
+.rb-menu.rb-menu-glyphs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rb-menu .rb-menu-glyph {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+
+.rb-menu .rb-menu-glyph > svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* ---- the page / zoom block ----
@@ -5619,8 +4302,7 @@ button {
  * it for whole device pixels), ending on the caption row's bottom like every
  * neighbour (the 26px
  * rows, 30px apart, are the pitch of a tab of icon rows: beside big buttons
- * the second row hung 5px under the caption line). With the captions gone the
- * big buttons are centred on the band, and so is the stack.
+ * the second row hung 5px under the caption line).
  *
  * Every width is fixed, so nothing moves as the numbers change: the stepper is
  * two square plates around a value wide enough for four digits, and the page
@@ -5635,14 +4317,17 @@ button {
   margin-top: 0.5px;
 }
 
-.ribbon:not(.ribbon-compact) .ribbon-body.ribbon-captionless .rb-col {
-  gap: 4px;
-  margin-top: 0;
-}
-
 .ribbon:not(.ribbon-compact) .ribbon-body .rb-col > .rb-row {
   gap: 0;
   height: 22px;
+}
+
+/* a row's glyph button centres its glyph: the glyph is a block (above), which
+   a plain button stands at its left edge, 3px off the middle of the plate */
+.ribbon-body .rb-row > .rb-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ribbon:not(.ribbon-compact) .ribbon-body .rb-row > .rb-icon {
@@ -5724,13 +4409,10 @@ button {
 }
 
 /* ---- a band short of room (ribbon-fit.ts) ----
- * The ladder of the Docs and Sheets ribbons, one class on the band per step,
- * each set only while the band would otherwise scroll: spacing gives first,
- * then the big captions, and only then the band scrolls under its edge
- * arrows. Only horizontal values change, so the band keeps its height and
- * every row line stays where it is. Compact density is its own captionless
- * band on its own metrics: ribbon-fit takes no step there, and none of these
- * rules reach it. */
+ * Spacing gives first, one class on the band per step; then the groups take
+ * the shared Office steps (@genoffice/ui ribbon-group.css). Only horizontal
+ * values change here, so the band keeps its height and every row line. Compact
+ * density takes no step. */
 
 /* step 1, tight: the band's inset and the big buttons' side padding (the
    glyph plate keeps its width; the highlight button keeps the room of its ⌄).
@@ -5745,53 +4427,10 @@ button {
   padding-left: 5px;
 }
 
-.ribbon:not(.ribbon-compact)
-  .ribbon-body.ribbon-tight
-  .rb-big.rb-highlight-main:has(> .rb-big-icon) {
-  padding-right: 18px;
-}
-
 /* step 2, snug: the cells between groups squeeze to 10px ink to ink, the last
-   room spacing can give before a caption goes. (Before the captionless rules:
-   same weight, they win.) */
+   room spacing can give before a group has to shrink. */
 .ribbon:not(.ribbon-compact) .ribbon-body.ribbon-snug > .ribbon-sep {
   min-width: 2px;
-}
-
-/* step 3, captionless: every big button stands as its glyph plate alone. The
-   button is centred on the band, so the plate is, and with it everything that
-   lives on the plate: the ⌄ of a drop-down, a colour bar, the highlight
-   button's own ⌄ plate, the accent of an armed tool. The caption stays in the
-   DOM and the accessibility tree. A button that is only its caption (Clear /
-   Apply redactions) has no span to hide and reads as before; the page / zoom
-   rows and the status text are not captions and stay. */
-.ribbon:not(.ribbon-compact) .ribbon-body.ribbon-captionless .rb-big {
-  position: relative;
-  top: 0;
-}
-
-.ribbon:not(.ribbon-compact) .ribbon-body.ribbon-captionless .rb-big > span:not(.rb-big-icon) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Bare plates stand closer together: the room the captions freed no longer
-   flows into the cells between groups. The cell is the rule alone, drawn half
-   a pixel into each neighbour: 8px ink to ink with the groups' own padding.
-   What room is left stays at the end of the band. */
-.ribbon:not(.ribbon-compact) .ribbon-body.ribbon-captionless > .ribbon-sep {
-  flex: 0 0 1px;
-  min-width: 1px;
-  margin-right: -0.5px;
-  margin-left: -0.5px;
 }
 
 /* ---- AI pane edges, as on the Docs and Sheets chrome ----
@@ -5804,4 +4443,41 @@ button {
 
 .copilot .ai-panel-header {
   border-bottom-color: var(--toolbar-hairline);
+}
+
+/* ---- the Genspark entry holds still across editors ----
+ * It leads the band in every editor, so switching tabs must not move it: a
+ * tight band keeps the entry's own inset, and compact density draws the mark
+ * at 20px on the same spot everywhere. Change these numbers in all six. */
+.ribbon:not(.ribbon-compact) .ribbon-body.ribbon-tight {
+  padding-inline-start: 12px;
+}
+
+.ribbon:not(.ribbon-compact) .ribbon-body.ribbon-tight .rb-ai-split {
+  padding-inline: 7px;
+}
+
+.ribbon-compact .ribbon-body .rb-split-wrap.rb-ai-split {
+  top: 0;
+  row-gap: 0;
+  padding: 2px 5px;
+}
+
+.ribbon-compact .ribbon-body .rb-ai-split > .rb-big.ai-entry > .rb-big-icon {
+  min-height: 24px;
+  margin: 0;
+  padding: 1px 3px;
+}
+
+.ribbon-compact .ribbon-body .rb-ai-split > .rb-big.ai-entry > .rb-big-icon > svg {
+  width: 20px;
+  height: 20px;
+  margin: 0 2px;
+}
+
+.ribbon-compact .ribbon-body .rb-ai-split.rb-big-split > .rb-big-split-caret {
+  align-self: stretch;
+  height: auto;
+  margin: 0;
+  padding: 0;
 }

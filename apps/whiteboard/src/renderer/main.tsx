@@ -1,13 +1,17 @@
 import { normalizeLang } from '@genoffice/i18n'
-import { applyAiPanelPrefs, installScreenTips } from '@genoffice/ui'
+import { applyAiPanelPrefs, installDialogDrag, installScreenTips } from '@genoffice/ui'
 import { createRoot } from 'react-dom/client'
-import type { Theme, WhiteboardApi } from '../shared/api'
+import type { DocTheme, Theme, WhiteboardApi } from '../shared/api'
 import { App } from './App'
 import { LocaleProvider, applyDocumentLang, translateFor } from './i18n/locale'
 import '@genoffice/ui/screentip.css'
+import '@genoffice/ui/dropdown.css'
+import '@genoffice/ui/dialog-base.css'
 import './styles.css'
+import '@genoffice/ui/dialog.css'
 
 installScreenTips()
+installDialogDrag()
 
 declare global {
   interface Window {
@@ -20,12 +24,23 @@ function applyTheme(theme: Theme) {
   else document.documentElement.dataset.theme = theme
 }
 
+function applyDocumentTheme(theme: DocTheme) {
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.docTheme = theme
+  else document.documentElement.removeAttribute('data-doc-theme')
+}
+
 const root = createRoot(document.getElementById('root')!)
 const api = window.whiteboard
 if (api) {
   void api
     .load()
-    .then(async (initial) => {
+    .then(async (loaded) => {
+      let initial = loaded
+      if (loaded.metafiles?.length) {
+        const { drawMetafiles } = await import('./import/metafile-pictures')
+        const drawn = await drawMetafiles(loaded.metafiles).catch(() => [])
+        initial = { ...loaded, ...(await api.drawnPictures(drawn).catch(() => ({}))) }
+      }
       if (api.ai) {
         await api.ai.getPanelPrefs().then(applyAiPanelPrefs, () => {})
         api.ai.onPanelPrefsChanged(applyAiPanelPrefs)
@@ -33,6 +48,9 @@ if (api) {
       applyDocumentLang(initial.language)
       applyTheme(initial.theme)
       api.onTheme(applyTheme)
+      // the standalone app has no such setting: its board follows the UI theme
+      applyDocumentTheme(await api.getDocumentTheme().catch(() => 'follow' as const))
+      api.onDocumentTheme(applyDocumentTheme)
       root.render(
         <LocaleProvider initial={initial.language}>
           <App initial={initial} api={api} />

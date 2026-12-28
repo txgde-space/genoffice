@@ -1,4 +1,5 @@
 import { FloatWatch } from './editor/float-watch'
+import { allSelectedRanges, multiSelectRanges } from './editor/multi-select'
 import { attachCommentUndoSync, resetCommentUndoStore } from './editor/comment-undo-sync'
 import { scriptFontHtml } from './editor/script-fonts'
 import { storyEscLeavesView } from './editor/story-view'
@@ -59,6 +60,7 @@ import { CellSelection } from '@tiptap/pm/tables'
 import {
   Dropdown,
   ImageViewer,
+  NumberSpin,
   aiPanelInitiallyOpen,
   rememberAiPanelOpen,
   createZoomWheelClassifier,
@@ -67,7 +69,10 @@ import {
   isCommandKey,
 } from '@genoffice/ui'
 import { commentAnchors, commentIdsAt, wordRangeAtCaret } from './editor/comments'
+import { onSelectedParagraphs, onSelectedText } from './editor/multi-select'
 import { isCommandLetter } from './command-letter'
+import { ModalBackdrop } from './components/ModalBackdrop'
+import { isModalOpen, menuCommandRunner } from './modal-open'
 import {
   PAGE_FIELD_INSTR,
   isFieldLocked,
@@ -79,6 +84,11 @@ import {
 } from './editor/field-codes'
 import { refreshTableFormulas, setFormulaSourceBlocks } from './editor/table-formula'
 import { linkTarget } from './editor/link-actions'
+import {
+  pictureLinkUnder,
+  setStripPictureLinkSource,
+  type PictureLinkTarget,
+} from './editor/picture-link'
 import { TOP_ANCHOR, anchorPos } from './editor/link-targets'
 import { FieldDialog } from './components/FieldDialog'
 import { createLabelSheet } from './mail-merge/label-sheet'
@@ -112,6 +122,7 @@ import {
   takeTextReroute,
 } from './editor/paste-options'
 import { PasteOptionsChip } from './components/PasteOptionsChip'
+import { ChartDataPopover } from './components/ChartDataPopover'
 import {
   BLANK_BULLET_NUM_ID,
   BLANK_ORDERED_NUM_ID,
@@ -160,6 +171,7 @@ import {
   listStylesXml,
   styleRestoreUpserts,
   styleSetUpserts,
+  builtInQuickStyleUpsert,
   builtInTableStyle,
   styleSetXmlOf,
   themeOfXml,
@@ -201,6 +213,7 @@ import {
 } from './zotero/auto-refresh'
 import { AiPanel, aiRevisionAuthor } from './ai/AiPanel'
 import type { AiCommentsAccess, AiDocExtras, AiHeaderFooterAccess } from './ai/tools'
+import type { AiHfSlot, AiHfState } from './ai/protocol'
 import type { AiStyleInfo } from './ai/style-ops'
 import {
   applyResolvedPageSetup,
@@ -222,7 +235,7 @@ import {
   renumber,
   type AiNotesAccess,
 } from './ai/note-ops'
-import { applyHfText, hfBlankPara, hfEditText } from './editor/hf-text'
+import { applyHfText, hfBlankPara, hfEditText, hfShownOnlyText } from './editor/hf-text'
 import {
   insertHfField,
   liveHfFieldOf,
@@ -244,15 +257,30 @@ import {
   hfFieldLinkRows,
   hfPictureLinkRows,
   withHfPictureEdit,
+  withHfPictureHyperlink,
   withHfFieldLink,
   withHfPictureLink,
   type HfSectionState,
+  hfContents,
 } from './hf-sections'
-import { installHfFloatEdit, tagHfFloatEl } from './editor/hf-float-edit'
+import {
+  hfPictureAt,
+  hfPictureFollowedAt,
+  hfPictureTargetOf,
+  installHfFloatEdit,
+  tagHfFloatEl,
+  type HfFloatPick,
+} from './editor/hf-float-edit'
 import { HF_MARGIN_SKIP, hfBandAt, pageMarginBands } from './editor/hf-margin-hit'
+import { loadBuiltInQuickStyleInfos } from './editor/built-in-quick-style-infos'
 import { loadBuiltInTableStyleInfos } from './editor/built-in-table-style-infos'
 import { hfFooterLine, hfLayoutResolved, hfPhantomSpec, hfWithPhantom } from './hf-phantom'
-import { hfVariantHeightsPx, sectionHfHeights } from './hf-heights'
+import {
+  firstPageNoOf,
+  hfPageBodyObstacles,
+  hfVariantHeightsPx,
+  sectionHfHeights,
+} from './hf-heights'
 import { makeGapNotesEl, measureNoteHeightDom, noteRowMetrics } from './editor/note-dom'
 import { noteAreaPx, noteColumnLayout, noteColumnWidth, noteLines } from './note-columns'
 import type { NoteColumnsStats } from './pagination-note-columns'
@@ -319,6 +347,7 @@ import {
   pageCutSignature,
   pageLeadsOf,
   applyGapLedger,
+  cutsAsDrawn,
   pageAtCanvasY,
   pagePaperEdges,
   pageLocator,
@@ -337,6 +366,9 @@ import {
   pageOfY,
   endnoteFlowTop,
   singleCutCell,
+  splitRowAnchors,
+  splitRowEdges,
+  rowCellCutsAt,
   columnLayoutSpecs,
   widthPassGate,
   wrapKeys,
@@ -366,13 +398,14 @@ import {
   sectionCharSpaceSpecs,
   singleByteCharSpacePt,
   type ColumnBlockPlacement,
-  sectionBidi,
-  sectionColGeom,
+  canvasColumnMode,
+  readModeColumnFlow,
   sectionColumns,
   sectionGeoms,
   sectionPageBox,
   canvasContentTopPx,
   effectiveTopPx,
+  bodyBottomPx,
   effectiveBottomPx,
   singleVariantGeomOf,
   formatPageNumber,
@@ -399,7 +432,9 @@ import {
   floatShiftsOf,
   setOversizeClips,
   setPageGaps,
+  gapWidgetTops,
   stampGapFlowTops,
+  droppedLeadSpacePx,
   canvasZoomOf,
   rowFillsSig,
   setRowFills,
@@ -439,7 +474,14 @@ import {
 import { newObstacleShadow, obstaclePlanDiffs } from './editor/obstacle-plan'
 import { MultipageGrid, snapshotCanvas, type CanvasSnapshot } from './components/MultipageGrid'
 import { layoutMultipage, multipageColumns, multipageZoomForColumns } from './multipage'
-import { setColumnLayout, turnGap } from './editor/column-layout'
+import {
+  clearColumnFlowFixes,
+  recordColumnFlowHeights,
+  setColumnLayout,
+  settleColumnFlowHeights,
+  syncColumnTableFlow,
+  turnGap,
+} from './editor/column-layout'
 import { pageMargins } from './page-margins'
 import { measurePageBoxes, publishPageBoxes } from './editor/page-boxes'
 import { syncLineNumbers } from './editor/line-numbers'
@@ -461,7 +503,8 @@ import {
   hfPageNumberOnly,
   hfWithoutPageMarks,
   hfStripGeom,
-  hfBodyObstacles,
+  hfStripImages,
+  hfPictureLines,
   makeGapHfEl,
   hfImageHangsOnPara,
   makeHfFloatImgEl,
@@ -588,10 +631,14 @@ import { StyleArea } from './components/StyleArea'
 import { useStyleAreaTwips } from './use-measurement'
 import type { MergePrompt } from './mail-merge/template'
 import { SelectionPane } from './components/SelectionPane'
+import { FormatPane } from './components/FormatPane'
+import { turnTextPaneTo } from './components/TextFormatPane'
+import { doubleClickedPicture, watchDoubleClickOnAskButton } from './editor/picture-double-click'
+import { usePanelRoom, useSidePanel, type SidePanel } from './components/panel-room'
 import { ZoteroLibraryPane } from './components/ZoteroLibraryPane'
 import { ZoteroQuickCite } from './components/ZoteroQuickCite'
 import { CitationsPane } from './components/CitationsPane'
-import { selectChartForData } from './editor/page-objects'
+import { insertNewChart, openChartData, openDataOfChart } from './editor/chart-data'
 import {
   languageSlot,
   noProofOf,
@@ -621,6 +668,7 @@ import {
   type EqLayoutTarget,
 } from './editor/eq-layout'
 import { FitTextDialog } from './components/FitTextDialog'
+import { selectedTextWidth } from './editor/selected-text-width'
 import { ShapeSizeDialog } from './components/ShapeSizeDialog'
 import { TextEffectsDialog } from './components/TextEffectsDialog'
 import { pickAndInsertFile, type InsertFileNotes } from './editor/insert-file'
@@ -650,11 +698,11 @@ import {
 } from './editor/shape-size'
 import { applyTextFx, textFillOf, textFillShownOf, textFxOf } from './editor/text-fx'
 import { eaLayoutOf, fitTextOf, setEaLayout, setFitText, textStretch } from './editor/asian-layout'
+import { syncReflections } from './editor/text-reflection'
 import { syncVerticalCellBoxes } from './editor/vertical-cell-boxes'
 import { HorizontalInVerticalDialog, TwoLinesInOneDialog } from './components/AsianLayoutDialogs'
 import { applyRuby, rubyTargetOf, type RubyTarget } from './editor/phonetic-guide'
 import { PropertiesDialog } from './components/PropertiesDialog'
-import type { ChartType } from './components/chart-types'
 import {
   BordersShadingDialog,
   FontSubstitutionDialog,
@@ -698,6 +746,7 @@ import {
   saveDesignDefault,
   saveDrawingGridDefault,
   saveFontDefault,
+  saveParagraphDefault,
   savePageDefault,
 } from './design-default'
 import type { StyleSetSource } from './style-set-previews'
@@ -785,22 +834,12 @@ import {
   rememberListPreset,
 } from './list-presets'
 import { bordersShadingTarget, computeFormatState } from './components/ribbon-format-state'
-import {
-  IconDraftView,
-  IconOutlineView,
-  IconStoryView,
-  IconPrintLayout,
-  IconReadMode,
-  IconRedo,
-  IconSave,
-  IconUndo,
-  IconWebLayout,
-} from './components/icons'
+import { IconRedo, IconSave, IconUndo } from './components/icons'
+import { FL_STACK, FluentIcon } from './components/fluent-icon'
 import { ToastHost } from './components/toast'
 import {
   imageSizeOf,
   AI_REWRITE_ACK_KEY,
-  ChartInsertModal,
   LinkInsertModal,
   TableInsertModal,
   applyParagraphStyle,
@@ -825,6 +864,7 @@ import {
   type ContextMenuState,
 } from './components/ContextMenu'
 import { RedactDialog } from './editor/RedactDialog'
+import { redactLabelsInFile, redactionLabelIn } from './editor/redaction'
 import {
   CellMarginsDialog,
   DeleteCellsDialog,
@@ -893,7 +933,13 @@ import {
   type ThemePick,
   type PictureDialogKind,
 } from './commands/menu-commands'
-import { FALLBACK_STYLES, defaultParagraphStyleId } from './style-gallery'
+import {
+  FALLBACK_STYLES,
+  defaultParagraphStyleId,
+  headingStyleId,
+  undefinedBuiltIns,
+  type StyleMap,
+} from './style-gallery'
 import { NONE, type ActionCommandId, type CommandId } from '../shared/commands'
 import { menuCommandState } from './commands/menu-state'
 import { textDirectionContext } from './commands/text-direction'
@@ -948,6 +994,7 @@ import {
   replayedDesign,
   replaysDesign,
   withDesignSide,
+  withDesignStep,
   withStyleUpsert,
   type DesignChange,
   type DesignSlot,
@@ -1008,10 +1055,12 @@ import {
   type CommentsMode,
 } from './components/comments-mode'
 import { StylesPane } from './components/StylesPane'
+import { StyleOrganizerDialog } from './components/StyleOrganizerDialog'
+import { unstyleDocument } from './editor/style-delete'
 import { useStoredFlag } from './stored-flag'
 import { Ruler, rulerDims } from './components/Ruler'
-import { RulerBar, rulerBarHeight } from './components/RulerBar'
-import { VerticalRuler, VRULER_BAR_UNIT, vrulerBarWidth } from './components/VerticalRuler'
+import { RulerBar, RULER_BAR_UNIT } from './components/RulerBar'
+import { VerticalRuler, VRULER_BAR_WIDTH } from './components/VerticalRuler'
 import {
   docBodyFont,
   docHasCjk,
@@ -1021,6 +1070,7 @@ import {
   GRID_RIGHT_INDENT_RULE,
 } from './doc-style-css'
 import { fontAliasAnswers, onFontAliasesChanged } from './system-fonts'
+import { onTableStyleFirstDrawn, tableStylesInUse } from './table-style-use'
 import { isDocDirty, runGuardedCandidate, runGuardedDocumentAction } from './doc-dirty'
 import {
   EMPTY_HF_VARIANTS,
@@ -1187,6 +1237,14 @@ const wordCountOfDoc = (() => {
     return words
   }
 })()
+/** the words of everything selected, the ranges added to the live selection included */
+const selectedWordsOf = (editor: Editor): number =>
+  selectedWordCount(
+    editor.state.doc,
+    editor.state.selection,
+    editor.storage.listNumbering?.defs,
+    allSelectedRanges(editor.state),
+  )
 const revisionsOfDoc = cachedByDoc((d) => collectRevisions(d))
 
 /**
@@ -1213,6 +1271,69 @@ function posFromAnchor(view: Editor['view'], anchor: LineAnchor): number | undef
   } catch {
     return undefined
   }
+}
+
+/**
+ * w:tblHeader repetition: clones of the table's leading rows that fill the
+ * height the page plan reserved at the top of the page a table gap opens.
+ */
+function repeatHeaderClones(
+  tr: Element,
+  reservedPx: number | undefined,
+  factor: number,
+): { els: HTMLElement[]; px: number; key: string } | null {
+  const tableEl = tr.closest('table')
+  if (!tableEl || reservedPx === undefined) return null
+  const srcRows = Array.from(tableEl.querySelectorAll<HTMLElement>(':scope > tbody > tr')).filter(
+    (r) => !r.classList.contains('page-gap') && !r.classList.contains('page-repeat-header'),
+  )
+  const els: HTMLElement[] = []
+  let px = 0
+  for (const row of srcRows) {
+    if (px >= reservedPx - 1.5) break
+    const clone = row.cloneNode(true) as HTMLElement
+    stripResizeChrome(clone)
+    clone.classList.add('page-repeat-header')
+    clone.setAttribute('contenteditable', 'false')
+    els.push(clone)
+    px += row.getBoundingClientRect().height / factor
+  }
+  if (els.length === 0) return null
+  // content signature: header edits with unchanged height must still rebuild
+  // the widgets (same rule as hfKey)
+  const key = `${els.length}-${Math.round(reservedPx)}-${hashStr(els.map((e) => e.innerHTML).join('§'))}`
+  return { els, px, key }
+}
+
+/**
+ * Where the in-cell gap of a split row goes for a cell resuming at `pos`. A
+ * gap at a paragraph's start would take its first line (indent, list marker),
+ * so there it closes the paragraph before instead: `gapPx` is the paragraph
+ * spacing that then follows the gap rather than leading it. Null when the
+ * paragraph opens the cell and has an indent or marker to lose.
+ */
+function splitGapSite(
+  view: Editor['view'],
+  pos: number,
+  block: Element,
+  factor: number,
+): { pos: number; host: Element; after?: true; gapPx: number } | null {
+  const $p = view.state.doc.resolve(pos)
+  if (!$p.parent.isTextblock || $p.parentOffset > 0) return { pos, host: block, gapPx: 0 }
+  const para = view.nodeDOM($p.before())
+  if (!(para instanceof HTMLElement)) return null
+  const index = $p.index($p.depth - 1)
+  const prev = index > 0 ? $p.node($p.depth - 1).child(index - 1) : null
+  const prevEl = prev?.isTextblock ? view.nodeDOM($p.before() - prev.nodeSize) : null
+  if (prevEl instanceof HTMLElement)
+    return {
+      pos: $p.before() - 1,
+      host: prevEl,
+      after: true,
+      gapPx: (para.getBoundingClientRect().top - prevEl.getBoundingClientRect().bottom) / factor,
+    }
+  const indented = Math.abs(parseFloat(getComputedStyle(para).textIndent) || 0) > 0.5
+  return indented || para.classList.contains('doc-li') ? null : { pos, host: block, gapPx: 0 }
 }
 
 /** Clean pasted Word/web HTML: mso conditional comments, <o:p>, and unwrapping <li><p>x</p></li>;
@@ -1353,16 +1474,12 @@ const RUBY_LANGS: Record<string, string> = {
 /**
  * The widest zoom ratio at which `contentPx` (unzoomed) fits the view. The
  * side padding is read, not assumed: the vertical ruler's strip adds to the
- * left one and grows with the zoom, so that part goes on the content's side.
+ * left one.
  */
 function fitRatio(scroller: Element, contentPx: number): number {
   const cs = getComputedStyle(scroller)
   const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
-  const strip = parseFloat(cs.getPropertyValue('--vruler-w'))
-  if (!Number.isFinite(pad)) return (scroller.clientWidth - 48) / contentPx
-  if (!Number.isFinite(strip)) return (scroller.clientWidth - pad) / contentPx
-  // one px for the strip's rounding up
-  return (scroller.clientWidth - (pad - strip) - 1) / (contentPx + VRULER_BAR_UNIT)
+  return (scroller.clientWidth - (Number.isFinite(pad) ? pad : 48)) / contentPx
 }
 
 /** what Design changes outside the page background, as App carries it out */
@@ -1411,13 +1528,32 @@ export function App() {
   } | null>(null)
   const [_recent, setRecent] = useState<string[]>([])
   const [settings, setSettings] = useState<AiSettings>(DEFAULT_SETTINGS)
-  const [showAi, setShowAi] = useState(() => aiPanelInitiallyOpen('aidocs.showAi'))
+  // Format Picture, and what steps aside for it in a narrow window
+  const [showPicturePane, setShowPicturePane] = useState(false)
+  /** the floating header picture selected in header editing */
+  const [hfPicture, setHfPicture] = useState<HfFloatPick | null>(null)
+  // the same as it was told, before the render that shows it: a menu opened by the press reads it
+  const hfPictureRef = useRef<HfFloatPick | null>(null)
+  const editorAreaRef = useRef<HTMLDivElement>(null)
+  const openTextPane = (section?: string) => {
+    turnTextPaneTo(section)
+    setShowPicturePane(true)
+  }
+  const panelRoom = usePanelRoom(showPicturePane, editorAreaRef)
+  const { room } = panelRoom
+  const [showAi, setShowAi] = useSidePanel(
+    'ai',
+    () => aiPanelInitiallyOpen('aidocs.showAi'),
+    false,
+    panelRoom,
+  )
   // Settings › "show the AI sidebar" off hides the panel and its rail the way Word
   // treats the Copilot pane: an explicit Ask-AI action (ribbon, context menu,
   // shortcut, preset) still opens the panel for this document, and closing it
   // returns to hidden. The dock stays mounted either way, so panel state and
   // in-flight runs survive; the hook closes it when the switch itself goes off.
-  const aiSidebarEnabled = useAiSidebarEnabled(setShowAi)
+  // the setting still closes the panel when turned off; collapsed, it leaves no rail either way
+  useAiSidebarEnabled(setShowAi)
   const [spellcheck, setSpellcheck] = useState(spellcheckEnabled)
   const [largeDocSpellOff, setLargeDocSpellOff] = useState(false)
   const spellcheckActive = spellcheck && !largeDocSpellOff
@@ -1584,9 +1720,13 @@ export function App() {
           ...parsed,
           autoHyphenation: autoHyphenationRef.current || manualHyphenationRef.current,
         },
-        liveTypedGridRef.current?.parsed === fileCtxRef.current.doc?.parsed
-          ? { typedGrid: liveTypedGridRef.current?.typed }
-          : undefined,
+        {
+          typedGrid:
+            liveTypedGridRef.current?.parsed === fileCtxRef.current.doc?.parsed
+              ? liveTypedGridRef.current?.typed
+              : undefined,
+          tableStyles: tableStylesInUse(parsed),
+        },
       ),
     [],
   )
@@ -1623,6 +1763,8 @@ export function App() {
   /** Link to Previous switched on for `${sectionIdx}:${kind}`: the section's own default reference goes on save */
   const [hfLinks, setHfLinks] = useState<Record<string, true>>({})
   /** the strip whose editor is open (drives the contextual Header & Footer tab) */
+  // counts the strips of the page gaps left with their edit committed: each is drawn again
+  const [gapHfDrawn, setGapHfDrawn] = useState(0)
   const [hfEditing, setHfEditing] = useState<{
     kind: 'header' | 'footer'
     section: number
@@ -1680,16 +1822,17 @@ export function App() {
   const [showMarks, setShowMarks] = useState(false)
   // Word keeps View ▸ Ruler on across documents and launches
   const [showRuler, setShowRuler] = useStoredFlag('aidocs.showRuler')
-  const [leftPane, setLeftPane] = useState<LeftPane>(loadLeftPane)
-  const showNav = leftPane === 'nav'
-  const setShowNav = useCallback((on: boolean) => setLeftPane(on ? 'nav' : null), [])
-  const closeNav = useCallback(() => setLeftPane(null), [])
+  const [leftPane, setLeftPane] = useSidePanel<LeftPane>('nav', loadLeftPane, null, panelRoom)
+  const navOpen = leftPane === 'nav'
+  const showNav = navOpen && !room.hidden.has('nav')
+  const setShowNav = useCallback((on: boolean) => setLeftPane(on ? 'nav' : null), [setLeftPane])
+  const closeNav = useCallback(() => setLeftPane(null), [setLeftPane])
   const [navTab, setNavTab] = useState<NavTab>('headings')
   const [navTabRequest, setNavTabRequest] = useState<{ tab: NavTab; nonce: number } | null>(null)
   const clearNavTabRequest = useCallback(() => setNavTabRequest(null), [])
   const showThumbnails = showNav && navTab === 'pages'
   // Review → Reviewing Pane: the outermost right-edge panel (Word's vertical pane)
-  const [showReviewPane, setShowReviewPane] = useState(false)
+  const [showReviewPane, setShowReviewPane] = useSidePanel('review', false, false, panelRoom)
   const [viewMode, setViewMode] = useState<ViewMode>('print')
   const [readMode, setReadMode] = useState(false)
   // the writing view's own face (the bar's font picker; a view preference,
@@ -1732,7 +1875,17 @@ export function App() {
   const pageLayoutRef = useRef<PageLayout | null>(null)
   /** live section list of the last pass (header obstacles of the next pass) */
   const lastSecListRef = useRef<SectionInfo[] | null>(null)
-  const cutsNow = useCallback(() => pageLayoutRef.current?.cuts, [])
+  /** display-time only (cutsAsDrawn): the layout never reads them */
+  const drawnCutsRef = useRef<PageCut[] | null>(null)
+  const cutsNow = useCallback(() => drawnCutsRef.current ?? pageLayoutRef.current?.cuts, [])
+  /** draws what the last pass placed per page again (page borders, line
+   *  numbers, column rules, page sheets, the margin's comments and change
+   *  bars, the cut marks of nested tables): from its cuts, or from the pages
+   *  as the canvas shows them. The last page's sheet and cutsNow follow */
+  const pageOverlaysRef = useRef<((asDrawn: boolean, zoomFactor: number) => void) | null>(null)
+  /** those were last drawn from the canvas: a table in columns came out taller
+   *  under the zoom and its page ends lower (settleColumnFlowHeights) */
+  const overlaysAsDrawnRef = useRef(false)
   /** runs the debounced pagination pass now (set by the scheduler effect);
    *  `fresh` runs one even when none is pending */
   const flushPaginationRef = useRef<(fresh?: boolean) => void>(() => {})
@@ -1753,10 +1906,13 @@ export function App() {
   const docAutoTextRef = useRef<AutoTextEntry[]>([])
   /** a style definition an AutoFormat rule adds; set once the style actions exist */
   const defineStyleRef = useRef<(up: StyleUpsert) => void>(() => {})
+  const applyHeadingLevelRef = useRef<(level: 0 | 1 | 2 | 3) => void>(() => {})
   const [showPreferences, setShowPreferences] = useState(false)
   const commandHostRef = useRef<CommandHost | null>(null)
   /** the commands the menu bar shows greyed out, as last reported to it */
   const menuDisabledRef = useRef<readonly CommandId[]>([])
+  /** the whole of that report, to send again when the menu has moved a tick by itself */
+  const menuStateRef = useRef<ReturnType<typeof menuCommandState> | null>(null)
   const runCommand = useCallback((command: ActionCommandId, payload?: string) => {
     if (commandHostRef.current) runMenuCommand(commandHostRef.current, command, payload)
   }, [])
@@ -1777,10 +1933,20 @@ export function App() {
   // thread popped up from its anchor icon while Show Comments is off
   const [commentPopup, setCommentPopup] = useState<string | null>(null)
   // Contextual mode opens the panel for a composer or a focus the margin cannot host; it stays until closed
-  const [commentPanelOpen, setCommentPanelOpen] = useState(false)
-  const [showStylesPane, setShowStylesPane] = useState(false)
-  const [showSelectionPane, setShowSelectionPane] = useState(false)
-  const [showCitationsPane, setShowCitationsPane] = useState(false)
+  const [commentPanelOpen, setCommentPanelOpen] = useSidePanel('comments', false, false, panelRoom)
+  const [showStylesPane, setShowStylesPane] = useSidePanel('styles', false, false, panelRoom)
+  const [showSelectionPane, setShowSelectionPane] = useSidePanel(
+    'selection',
+    false,
+    false,
+    panelRoom,
+  )
+  const [showCitationsPane, setShowCitationsPane] = useSidePanel(
+    'citations',
+    false,
+    false,
+    panelRoom,
+  )
   const [commentFocus, setCommentFocus] = useState<{
     id: string
     nonce: number
@@ -1886,7 +2052,7 @@ export function App() {
     }
   }, [])
   const [showZoteroQuickCite, setShowZoteroQuickCite] = useState(false)
-  const [showZoteroLibrary, setShowZoteroLibrary] = useState(false)
+  const [showZoteroLibrary, setShowZoteroLibrary] = useSidePanel('zotero', false, false, panelRoom)
   const [zoteroAutoRefresh, setZoteroAutoRefreshState] = useState(loadZoteroAutoRefresh)
   const zoteroAutoRefreshRef = useRef(zoteroAutoRefresh)
   zoteroAutoRefreshRef.current = zoteroAutoRefresh
@@ -1924,6 +2090,7 @@ export function App() {
   const [themeColors, setThemeColors] = useState<ThemeColors | null>(null)
   // Word's built-in table styles under the document theme, for Table Design
   const builtInTableStylesRef = useRef<Map<string, StyleInfo> | null>(null)
+  const [builtInQuickStyles, setBuiltInQuickStyles] = useState<StyleMap>(new Map())
   useEffect(() => {
     let live = true
     void loadBuiltInTableStyleInfos(themeColors).then((infos) => {
@@ -1933,10 +2100,20 @@ export function App() {
       live = false
     }
   }, [themeColors])
+  useEffect(() => {
+    let live = true
+    void loadBuiltInQuickStyleInfos(themeColors, themeFonts).then((infos) => {
+      if (live) setBuiltInQuickStyles(infos)
+    })
+    return () => {
+      live = false
+    }
+  }, [themeColors, themeFonts])
   const [themeColorsDirty, setThemeColorsDirty] = useState(false)
   const [themeFormat, setThemeFormat] = useState<ThemeFormat | null>(null)
   const [customSets, setCustomSets] = useState<CustomStyleSet[]>(customStyleSets)
   const [showSaveStyleSet, setShowSaveStyleSet] = useState(false)
+  const [showStyleOrganizer, setShowStyleOrganizer] = useState(false)
   const [savedThemes, setSavedThemes] = useState<SavedTheme[]>([])
   useEffect(() => {
     void loadSavedThemes().then(setSavedThemes)
@@ -1998,12 +2175,23 @@ export function App() {
     commentCardsPossible,
     commentPanelOpen,
   )
+  const openPanels: Array<[SidePanel, boolean]> = [
+    ['ai', showAi],
+    ['nav', navOpen],
+    ['comments', commentsUi.panel],
+    ['styles', showStylesPane],
+    ['citations', showCitationsPane],
+    ['selection', showSelectionPane],
+    ['zotero', showZoteroLibrary],
+    ['review', showReviewPane],
+  ]
+  panelRoom.openRef.current = openPanels.flatMap(([panel, open]) => (open ? [panel] : []))
   useEffect(() => {
     if (commentComposing) setCommentPanelOpen(true)
-  }, [commentComposing])
+  }, [commentComposing, setCommentPanelOpen])
   useEffect(() => {
     if (commentFocus && !commentCardsPossible) setCommentPanelOpen(true)
-  }, [commentFocus, commentCardsPossible])
+  }, [commentFocus, commentCardsPossible, setCommentPanelOpen])
   useEffect(() => {
     revisionDisplayState.mode = revisionDisplay
     revisionDisplayState.balloons = balloonMode
@@ -2056,7 +2244,7 @@ export function App() {
     }
     window.addEventListener('genoffice:ask-assistant', ask)
     return () => window.removeEventListener('genoffice:ask-assistant', ask)
-  }, [])
+  }, [setShowAi])
   // selection-scoped AI edit queue (anchors live as editor decorations)
   const [editQueue, setEditQueue] = useState<DocsEditQueueItem[]>([])
   const editQueueRef = useRef(editQueue)
@@ -2101,8 +2289,6 @@ export function App() {
   const [showTableModal, setShowTableModal] = useState(false)
   const [showZoomDialog, setShowZoomDialog] = useState(false)
   const [showEquationModal, setShowEquationModal] = useState(false)
-  /** the Insert Chart dialog and the type it opens on; null while closed */
-  const [chartModal, setChartModal] = useState<{ type?: ChartType; pick: number } | null>(null)
   const [showBookmarkModal, setShowBookmarkModal] = useState(false)
   const [showCrossRefModal, setShowCrossRefModal] = useState(false)
   const [showCaptionModal, setShowCaptionModal] = useState(false)
@@ -2159,7 +2345,7 @@ export function App() {
     if (!focusMode) return
     const onKey = (e: KeyboardEvent) => {
       // an open dialog takes the Escape for itself
-      if (e.key === 'Escape' && !document.querySelector('.modal-backdrop')) setFocusMode(false)
+      if (e.key === 'Escape' && !isModalOpen()) setFocusMode(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -2223,11 +2409,13 @@ export function App() {
   const saveImageAs = useCallback((src: string) => void window.desktop.saveImageAs(src), [])
   const [showFontDialog, setShowFontDialog] = useState(false)
   const [showParaDialog, setShowParaDialog] = useState(false)
-  /** label the reader gives a span they are withholding from the model */
+  /** the span the reader is naming to withhold it from the model */
   const [redactTarget, setRedactTarget] = useState<{
     from: number
     to: number
-    seed: string
+    selection: string
+    usedLabels: string[]
+    storedLabel: string | null
   } | null>(null)
   /** Word's table dialogs, shared by the ribbon, the right-click menu and the Table menu */
   const [tableDialog, setTableDialog] = useState<TableDialogKind | null>(null)
@@ -2621,6 +2809,15 @@ export function App() {
       kind,
       kind === 'header' ? headerAreaView : footerAreaView,
     ).images?.filter((img) => !img.floating)
+  /** those, and the floating ones the strip's lines keep off (hfStripImages) */
+  const hfStripImagesOf = (kind: 'header' | 'footer') =>
+    hfStripImages(
+      hfResolveAt(
+        kind === 'header' ? 0 : lastSectionIdx,
+        kind,
+        kind === 'header' ? headerAreaView : footerAreaView,
+      ).images,
+    )?.filter((img) => !hfImageHangsOnPara(img))
   /**
    * Write an edit made on section `si`'s strip to the part that owns it. `ownerAtOpen`
    * (the owner when the editor opened) refuses a write whose owner moved to an earlier
@@ -2683,6 +2880,42 @@ export function App() {
   }
   const commitHfPictureLink: HfLinkHost['set'] = (row, change, join) =>
     commitHfLinkChange((state) => withHfPictureLink(state, row, change), join)
+  /** where the picture of a strip under `at` leads, as the strip stands now */
+  const hfPictureAsShown = (at: HfFloatPick['target']) =>
+    hfResolveAt(at.section, at.kind, at.variant).images?.find(
+      (img) => img.hlinkDrawing === at.drawing,
+    )
+  // Insert Link on the selected picture of a header or footer that is no part of
+  // its text: the link is the picture's own and one step of the document's history
+  const hfPictureAsShownRef = useRef(hfPictureAsShown)
+  hfPictureAsShownRef.current = hfPictureAsShown
+  const hfPictureLinkRef = useRef<() => PictureLinkTarget | null>(() => null)
+  hfPictureLinkRef.current = () => {
+    const at = hfPictureRef.current?.target
+    const image = at && editor ? hfPictureAsShown(at) : undefined
+    if (!at || !editor || !image) return null
+    return {
+      // the focus goes back to the strip being edited
+      editor: hfEditorRef.current?.editor ?? editor,
+      pos: -1,
+      inline: false,
+      link: image.hlink ?? null,
+      strip: {
+        set: (link, join) =>
+          !readMode &&
+          !isProtected &&
+          commitHfLinkChange(
+            (state) =>
+              withHfPictureHyperlink(state, at.section, at.kind, at.variant, at.drawing, link),
+            join,
+          ),
+      },
+    }
+  }
+  useEffect(() => {
+    setStripPictureLinkSource(() => hfPictureLinkRef.current())
+    return () => setStripPictureLinkSource(null)
+  }, [])
   /** the INCLUDETEXT / LINK fields of the headers, footers and notes, for Edit > Links */
   const partFieldLinks = useMemo(
     () => [
@@ -2917,6 +3150,7 @@ export function App() {
     () => void requestAnimationFrame(() => setRespellNonce((n) => n + 1)),
     [],
   )
+  useEffect(() => window.desktop.onSpellDictionaryReady?.(respell), [respell])
   /** the headers and footers standing on the pages without an editor, in page order */
   const closedHfCopies = (): ClosedStoryCopy[] => {
     const pm = editor?.view.dom
@@ -3083,7 +3317,7 @@ export function App() {
     setPermRegionsEnabled(editor, !readMode && permRegionsActive)
     if (!readMode) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setReadMode(false)
+      if (e.key === 'Escape' && !isModalOpen()) setReadMode(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -4279,15 +4513,8 @@ export function App() {
       const ilvl = editor.isActive('docListItem')
         ? Number(editor.getAttributes('docListItem').ilvl) || 0
         : 0
-      editor
-        .chain()
-        .focus()
-        .setNode('docListItem', {
-          kind: levels[0]?.numFmt === 'bullet' ? 'bullet' : 'ordered',
-          numId,
-          ilvl,
-        })
-        .run()
+      const kindAttr = levels[0]?.numFmt === 'bullet' ? 'bullet' : 'ordered'
+      onSelectedParagraphs(editor, (c) => c.setNode('docListItem', { kind: kindAttr, numId, ilvl }))
       setListDialog(null)
     },
     [editor],
@@ -5089,7 +5316,14 @@ export function App() {
     setRedactTarget({
       from,
       to,
-      seed: editor.state.doc.textBetween(from, to, ' ').trim().slice(0, 24),
+      selection: editor.state.doc.textBetween(from, to, '\n').trim(),
+      usedLabels: redactLabelsInFile(
+        editor.getJSON(),
+        hfContents(hfStateRef.current),
+        footnotesLiveRef.current,
+        endnotesLiveRef.current,
+      ),
+      storedLabel: redactionLabelIn(editor, from, to),
     })
   }, [editor])
 
@@ -5612,15 +5846,24 @@ export function App() {
     return hfVariantHeightsPx(
       (kind, variant) => hfLayoutResolved(kind, hfResolveAt(0, kind, variant), hfPhantom),
       () => contentW,
-      hfStripGeom(section, legacyBands),
-      titlePg,
-      evenOddHf,
+      section,
+      { titlePg, evenOddHf, legacyBands, mirrorMargins, firstPageNo: firstPageNoOf(sections) },
     )
     // hfMeasureEpoch: re-measure once the doc-scoped styles have committed
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, hfResolveAt, hfPhantom, titlePg, evenOddHf, legacyBands, hfMeasureEpoch])
+  }, [
+    section,
+    sections,
+    hfResolveAt,
+    hfPhantom,
+    titlePg,
+    evenOddHf,
+    legacyBands,
+    mirrorMargins,
+    hfMeasureEpoch,
+  ])
   const effTopSingle = section ? effectiveTopPx(section, singleHfPx.headerPx) : 0
-  const effBottomSingle = section ? effectiveBottomPx(section, singleHfPx.footerPx) : 0
+  const effBottomSingle = section ? bodyBottomPx(section, singleHfPx) : 0
   const canvasSection = sections[0]?.settings ?? section
   const canvasBox = canvasSection ? sectionPageBox(canvasSection) : null
   // the canvas's first page draws the variant pageHfOf picks for it (titlePg
@@ -5636,7 +5879,7 @@ export function App() {
   )
   const canvasTop = section ? canvasContentTopPx(sections, section, firstPageHeaderPx) : 0
   // trailing paper padding belongs to the last page, which draws the default footer
-  const canvasBottom = canvasSection ? effectiveBottomPx(canvasSection, singleHfPx.footerPx) : 0
+  const canvasBottom = canvasSection ? bodyBottomPx(canvasSection, singleHfPx) : 0
 
   const singleVariantGeom = useMemo(
     () => ({
@@ -5657,12 +5900,12 @@ export function App() {
         secs,
         (i, kind, variant) =>
           hfLayoutResolved(kind, resolveHf(liveState, i, kind, variant), hfPhantom),
-        { titlePg, evenOddHf, legacyBands },
+        { titlePg, evenOddHf, legacyBands, mirrorMargins },
       )
     },
     // hfMeasureEpoch: re-measure once the doc-scoped styles have committed
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [hfState, hfPhantom, titlePg, evenOddHf, legacyBands, hfMeasureEpoch],
+    [hfState, hfPhantom, titlePg, evenOddHf, legacyBands, mirrorMargins, hfMeasureEpoch],
   )
 
   // paragraphs without w:pStyle take the default paragraph style's constraints (widowControl off in Normal)
@@ -5963,42 +6206,15 @@ export function App() {
       )
   }, [editor, sectEndnoteGroups, sections])
 
-  // canvas column mode:
-  //  - 'uniform': every section shares one equal-width multi-column spec (and is LTR) —
-  //    whole-page CSS multicol renders it (browser splits paragraphs across columns natively)
-  //  - 'mixed': some multi-column section coexists with other specs (or RTL columns) —
-  //    per-block column-layout decorations paint the engine's regions (block granularity)
-  //  - 'none': no multi-column sections.
-  // equalWidth="0" (unequal local layout columns) is not modeled, matching the engine's scope
-  const colMode = useMemo<'none' | 'uniform' | 'mixed'>(() => {
-    if (sections.length === 0) return 'none'
-    if (!sections.some((s) => sectionColumns(s) > 1)) return 'none'
-    const g0 = sectionColGeom(sections[0])
-    const uniform =
-      !sections.some(sectionBidi) &&
-      // a same-count nextColumn boundary advances a column and a continuous one
-      // balances the closed columns mid-page — whole-page CSS multicol can't
-      // paint either, so such documents go through mixed mode
-      !sections.some(
-        (s, i) => i > 0 && (s.startType === 'nextColumn' || s.startType === 'continuous'),
-      ) &&
-      sections.every((s) => {
-        const g = sectionColGeom(s)
-        return (
-          g.cols === g0.cols &&
-          g.cols > 1 &&
-          g.equalWidth &&
-          Math.abs(g.colWidthPx - g0.colWidthPx) < 0.5 &&
-          Math.abs(g.gapPx - g0.gapPx) < 0.5
-        )
-      })
-    return uniform ? 'uniform' : 'mixed'
-  }, [sections])
+  // canvas column mode (canvasColumnMode): 'mixed' paints every multi-column
+  // document through the per-block column-layout decorations
+  const colMode = useMemo<'none' | 'mixed'>(() => canvasColumnMode(sections), [sections])
 
-  // uniform-mode geometry for the whole-page CSS multicol path / measuring width swap
-  const colFlow = useMemo(
-    () => (colMode === 'uniform' ? sectionColGeom(sections[0]) : null),
-    [colMode, sections],
+  // Read Mode has no pages: equal columns shared by the whole document flow
+  // through the reading page as one CSS multicol box (readModeColumnFlow)
+  const readColFlow = useMemo(
+    () => (readMode ? readModeColumnFlow(sections) : null),
+    [readMode, sections],
   )
 
   // sectPr w:vAlign pages carry visual block translates (vAlignShiftSpecs), so
@@ -6010,11 +6226,10 @@ export function App() {
   // vertical-text sections (verticalTextSpecs) ride the same translate channel
   const hasVertical = useMemo(() => sections.some((s) => sectionVertical(s.settings)), [sections])
 
-  // single-flow measuring state for the columned canvas: uniform mode temporarily drops
-  // the CSS columns and sets the width to the column width; mixed mode neutralizes the
-  // per-block translates/gap compression (widths stay — line boxes must reflect column
-  // wrapping). Either way DOM measurement yields 1-D coordinates matching the engine's
-  // column flow (synchronous layout round-trip, no visible flicker)
+  // single-flow measuring state for the columned canvas: it neutralizes the per-block
+  // translates/gap compression (widths stay — line boxes must reflect column wrapping),
+  // so DOM measurement yields 1-D coordinates matching the engine's column flow
+  // (synchronous layout round-trip, no visible flicker)
   const measureSingleFlow = useCallback(
     function run<T>(pm: HTMLElement, fn: () => T): T {
       if (
@@ -6069,6 +6284,9 @@ export function App() {
       setFirstPageNo(null)
       setEdgeSectionPages(null)
       pageLayoutRef.current = null
+      pageOverlaysRef.current = null
+      overlaysAsDrawnRef.current = false
+      drawnCutsRef.current = null
       publishPageBoxes(null)
       return
     }
@@ -6108,13 +6326,13 @@ export function App() {
     // several reasons in one pass debounce into one follow-up; decoration-only
     // re-decisions (justify shrink, float flow) arrive after a pass and re-run
     // it from the changed block, through the same chain
-    const followUpAt = (why: string, dirtyIndex: number | null) => {
+    const followUpAt = (why: string, dirtyIndex: number | null, progress = false) => {
       retrigger.push(why)
-      if (chain.request(why, dirtyIndex) !== 'run') return
+      if (chain.request(why, dirtyIndex, progress) !== 'run') return
       selfScheduled = true
       onUpdate(null, dirtyIndex, true)
     }
-    const followUp = (why: string) => followUpAt(why, null)
+    const followUp = (why: string, progress = false) => followUpAt(why, null, progress)
     // anchored drawings that get their size after a pass (picture decode, late
     // group layout) re-run it from their block; the preview never prints a pass
     // whose floats were measured before the boxes existed
@@ -6226,6 +6444,8 @@ export function App() {
     let pageCuts: PageCut[] = []
     let visiblePrefix = [0]
     let locateGap: ReturnType<typeof pageLocator> | null = null
+    let paperLaid: [number | null, boolean] = [null, false]
+    let paperDrawn: [number | null, boolean] | null = null
     let planDiff: PlanDiff[] = []
     const sameBox = (a: BlockBox, b: BlockBox) =>
       a.el === b.el &&
@@ -6382,6 +6602,11 @@ export function App() {
         factor = swapZoom ? 1 : liveZoom
         let fast = false
         try {
+          // the pass reads the page as it stands at zoom 1, without what the
+          // last zoom needed (settleColumnFlowHeights)
+          if (editor) clearColumnFlowFixes(editor.view)
+          const drawnOn = paperDrawn && pmEl()
+          if (drawnOn) setPaperBox(drawnOn, ...paperLaid)
           const turned =
             !!editor && syncVerticalCellBoxes(editor.view.dom as HTMLElement, editor.view)
           fast = Boolean(!turned && edited && edited.size > 0 && tryFastPass(edited))
@@ -6390,10 +6615,29 @@ export function App() {
             else if (edited.size === 0) fastReject = 'none'
             remeasurePass(dirty)
           }
+          if (editor)
+            syncReflections(
+              editor.view.dom as HTMLElement,
+              (editor.storage.listNumbering as { styles?: Map<string, StyleInfo> } | undefined)
+                ?.styles,
+            )
         } finally {
+          // tables painted into columns keep, under the zoom, the height the
+          // layout at zoom 1 gave them (border snapping, settleColumnFlowHeights)
+          if (editor) recordColumnFlowHeights(editor.view)
           if (swapZoom) {
             zoomEl.style.zoom = String(liveZoom)
             factor = liveZoom
+            // a table that came out taller moved the pages below it: what the
+            // pass drew per page from its cuts is drawn again from the canvas
+            // (a fast pass drew nothing, and moved nothing)
+            if (editor && settleColumnFlowHeights(editor.view, liveZoom)) {
+              const drawnOn = fast && paperDrawn && pmEl()
+              if (!fast) {
+                pageOverlaysRef.current?.(true, liveZoom)
+                overlaysAsDrawnRef.current = true
+              } else if (drawnOn && paperDrawn) setPaperBox(drawnOn, ...paperDrawn)
+            }
             scroller.scrollTop = scrollTop
             scroller.scrollLeft = scrollLeft
           }
@@ -6441,9 +6685,9 @@ export function App() {
       const pageLeads = prevLayout
         ? pageLeadsOf(prevLayout.cuts, prevLayout.blocks)
         : new Map<Element, number>()
-      // header drawings reaching into the body of each page of the previous
+      // header and footer drawings reaching into the body of each page of the previous
       // pass (its cuts name the variant and section a page shows)
-      const headerObstacleCache = new Map<number, ReturnType<typeof hfBodyObstacles>>()
+      const headerObstacleCache = new Map<number, ReturnType<typeof hfPageBodyObstacles>>()
       const headerObstaclesOf = (pageIdx: number) => {
         const hit = headerObstacleCache.get(pageIdx)
         if (hit) return hit
@@ -6451,15 +6695,19 @@ export function App() {
         const prevSecs = lastSecListRef.current
         const si = prevSecs ? Math.min(cut?.section ?? 0, prevSecs.length - 1) : 0
         const set = prevSecs ? prevSecs[si]?.settings : section
-        let out: ReturnType<typeof hfBodyObstacles> = []
+        let out: ReturnType<typeof hfPageBodyObstacles> = []
         if (cut && set) {
           const end = prevSecs?.[si]?.lastBlockIndex
           const hsi = end === undefined ? -1 : hfSections.findIndex((s) => s.lastBlockIndex === end)
-          const images = hfResolveAt(hsi >= 0 ? hsi : si, 'header', cut.hf.variant).images
-          out = hfBodyObstacles(
-            images,
-            hfStripGeom(set, legacyBands),
-            effectiveTopPx(set, cut.hf.headerPx),
+          const at = hsi >= 0 ? hsi : si
+          out = hfPageBodyObstacles(
+            {
+              header: hfResolveAt(at, 'header', cut.hf.variant).images,
+              footer: hfResolveAt(at, 'footer', cut.hf.variant).images,
+            },
+            set,
+            cut,
+            { mirrorMargins, legacyBands },
           )
         }
         headerObstacleCache.set(pageIdx, out)
@@ -6476,6 +6724,7 @@ export function App() {
         pageLeads,
         headerObstaclesOf,
         pageBoxes,
+        !!prevLayout,
       )
       // natural-flow measuring state: in-paragraph gap widgets force a line break
       // at the PREVIOUS pass's cut, so measuring with them in layout re-confirms
@@ -6603,6 +6852,7 @@ export function App() {
       pageCuts = cuts
       visiblePrefix = visiblePagePrefix(slices)
       locateGap = null
+      drawnCutsRef.current = null
       lastBlocks = blocks
       lastPassChildCount = editor?.state.doc.childCount ?? lastPassChildCount
       const pageNotes = pageFootnotesOf(blocks, slices)
@@ -6690,6 +6940,7 @@ export function App() {
         const lineRectsOf = createLineRectsCache()
         const gapIds = new Set<string>()
         let firstPageFloats: { els: HTMLElement[]; key: string } | undefined
+        let lastPageFloats: { els: HTMLElement[]; key: string } | undefined
         if (viewMode === 'print' && !readMode) {
           const pmRect = pm.getBoundingClientRect()
           // per-page header/footer for the gaps (previous page's footer + next page's
@@ -6718,8 +6969,9 @@ export function App() {
             owner: number
           } => {
             // row-anchored logos render inside the strip (off their anchor row), not on the float layer
+            // the floating ones its lines keep off come along as shapers (hfStripImages)
             const split = (imgs?: HfImage[] | null) => ({
-              images: imgs?.filter((img) => !img.floating || hfImageHangsOnPara(img)),
+              images: hfStripImages(imgs),
               floats: [
                 ...(kind === 'header' && pendingWatermarkImage ? [pendingWatermarkImage] : []),
                 ...(imgs?.filter(
@@ -6742,7 +6994,7 @@ export function App() {
             }
           }
           /** reserved strip heights of the variant a page shows (capacity and gap band agree) */
-          const hfOfPage = (idx: number): { headerPx: number; footerPx: number } => cuts[idx].hf
+          const hfOfPage = (idx: number) => cuts[idx].hf
           /** width a strip is laid out at: the declaring section's column (hfPartWidthPx) */
           const stripColumnW = (hf: ReturnType<typeof pageHfOf>, kind: 'header' | 'footer') =>
             secList
@@ -6769,6 +7021,15 @@ export function App() {
               sectMarginBottom: twipsToPx(s.marginBottom),
               paperX: pageLeftOf(s),
               hostLeft: twipsToPx(s.marginLeft),
+            }
+          }
+          /** the same for its floating footer pictures: paragraph offsets measure from the footer strip's top */
+          const footFloatBoxOf = (pageIdx: number): HfFloatBox => {
+            const s = secList?.[slices[pageIdx].section]?.settings ?? section
+            const box = floatBoxOf(pageIdx)
+            return {
+              ...box,
+              paraOriginY: box.pageH - sectionPageBox(s).footerDist - hfOfPage(pageIdx).footerPx,
             }
           }
           const pageNoTextOf = (pageIdx: number) => cuts[pageIdx].display
@@ -6858,7 +7119,7 @@ export function App() {
             const prevHf = hfOfPage(k)
             const metrics = {
               marginTop: effectiveTopPx(nextSec, nextHf.headerPx),
-              marginBottom: effectiveBottomPx(prevSec, prevHf.footerPx),
+              marginBottom: bodyBottomPx(prevSec, prevHf),
               marginLeft: twipsToPx(nextSec.marginLeft),
               marginRight: twipsToPx(nextSec.marginRight),
               // header/footer strip inset on the paper (alignGapHfStrips): survives
@@ -6966,6 +7227,16 @@ export function App() {
                 tagHfFloatEl(makeHfFloatImgEl(img, floatBoxOf(k + 1), 'gap'), gapHeader, k + 1),
               )
             }
+            // the floating footer pictures of the page above the gap, hung from its bottom edge
+            const footBox: HfFloatBox | null =
+              gapFooter.floats.length > 0
+                ? { ...footFloatBoxOf(k), belowPaperPx: GAP_BAND + metrics.marginTop }
+                : null
+            if (footBox)
+              for (const img of gapFooter.floats)
+                hfEls.push(
+                  tagHfFloatEl(makeHfFloatImgEl(img, footBox, 'gapFoot'), gapFooter, k, 'footer'),
+                )
             const hfProps =
               hfEls.length > 0
                 ? {
@@ -6976,7 +7247,7 @@ export function App() {
                     // Page / Odd & Even toggle can swap the variant behind identical
                     // text), or stale PAGE/NUMPAGES / strip insets / edit targets
                     // survive reuse
-                    hfKey: `${pageNoTextOf(k)}·${pageNoTextOf(k + 1)}·${visiblePages}·${sectionPages[k]}/${sectionPages[k + 1]}·${gapFooter.section}${gapFooter.variant[0]}·${gapHeader.section}${gapHeader.variant[0]}·${hfSig(gapFooter.value)}·${hfSig(gapHeader.value)}·f${floatSig(gapHeader.floats)}·g${mixedWidths ? 1 : 0}:${stripGeomSig(prevSec, k)}:${stripGeomSig(nextSec, k + 1)}·h${docHyphenationSig()}`,
+                    hfKey: `e${gapHfDrawn}·${pageNoTextOf(k)}·${pageNoTextOf(k + 1)}·${visiblePages}·${sectionPages[k]}/${sectionPages[k + 1]}·${gapFooter.section}${gapFooter.variant[0]}·${gapHeader.section}${gapHeader.variant[0]}·${hfSig(gapFooter.value)}·${hfSig(gapHeader.value)}·f${floatSig(gapHeader.floats)}·ff${footBox ? `${floatSig(gapFooter.floats)}@${Math.round(footBox.paraOriginY ?? 0)},${Math.round(footBox.pageH)},${Math.round(footBox.belowPaperPx ?? 0)},${Math.round(footBox.paperX ?? 0)}` : ''}·g${mixedWidths ? 1 : 0}:${stripGeomSig(prevSec, k)}:${stripGeomSig(nextSec, k + 1)}·h${docHyphenationSig()}`,
                   }
                 : {}
             // previous page's footnotes: rendered into the top of the gap (page-bottom area), with the gap enlarged by the reserved height.
@@ -7003,7 +7274,9 @@ export function App() {
                 (id) => editNote('footnote', id),
                 noteCols,
               )
-              notesKey = `${noteCols ? `c${noteCols.count}:${Math.round(noteCols.gapPx)}:` : ''}${Math.round(fnH)}:${notesLeft.toFixed(1)}:${noteSettings.footnote.numFmt ?? ''}${notesBeneathText ? 'b' : ''}:${items.map((n) => `${n.no}${n.fmt ?? ''}${n.text}`).join('|')}:h${docHyphenationSig()}`
+              // the area hangs a few px below the body's end (.page-gap-notes): not onto a picture there
+              if (prevHf.footerRisePx) notes.style.marginTop = '-5px'
+              notesKey = `${prevHf.footerRisePx ? 'r' : ''}${noteCols ? `c${noteCols.count}:${Math.round(noteCols.gapPx)}:` : ''}${Math.round(fnH)}:${notesLeft.toFixed(1)}:${noteSettings.footnote.numFmt ?? ''}${notesBeneathText ? 'b' : ''}:${items.map((n) => `${n.no}${n.fmt ?? ''}${n.text}`).join('|')}:h${docHyphenationSig()}`
               notesMetrics = {
                 ...notesMetrics,
                 marginBottom: metrics.marginBottom + fnH,
@@ -7041,7 +7314,16 @@ export function App() {
                       }
                     : notesMetrics,
                 ...(pullUp > 0.5 ? { pullUp } : {}),
-                ...(cut.leadDropsSpaceBefore ? { suppressLeadMt: true } : {}),
+                ...(cut.leadDropsSpaceBefore
+                  ? {
+                      suppressLeadMt: true,
+                      leadDropPx: droppedLeadSpacePx(
+                        el,
+                        blocks[lead.block - 1]?.el,
+                        blocks[lead.block - 1]?.flowSpaceAfterPx,
+                      ),
+                    }
+                  : {}),
                 ...(cut.leadMtPx !== undefined ? { leadMtPx: cut.leadMtPx } : {}),
                 ...(notes ? { notes, notesKey } : {}),
                 ...hfProps,
@@ -7115,33 +7397,10 @@ export function App() {
                   // at the top of this page's column, so cloning the source header rows
                   // below the gap fills exactly that space. Clones are decorations —
                   // page-gap-inline keeps them out of the virtual coordinates.
-                  let repeatHeaderEls: HTMLElement[] | undefined
-                  let repeatHeaderPx = 0
-                  if (slice.repeatHeader) {
-                    const tableEl = tr.closest('table')
-                    const srcRows = tableEl
-                      ? (Array.from(tableEl.querySelectorAll(':scope > tbody > tr')).filter(
-                          (r) =>
-                            !r.classList.contains('page-gap') &&
-                            !r.classList.contains('page-repeat-header'),
-                        ) as HTMLElement[])
-                      : []
-                    const els: HTMLElement[] = []
-                    let acc = 0
-                    for (const row of srcRows) {
-                      if (acc >= slice.repeatHeader.height - 1.5) break
-                      const clone = row.cloneNode(true) as HTMLElement
-                      stripResizeChrome(clone)
-                      clone.classList.add('page-gap-inline', 'page-repeat-header')
-                      clone.setAttribute('contenteditable', 'false')
-                      els.push(clone)
-                      acc += row.getBoundingClientRect().height / factor
-                    }
-                    if (els.length > 0) {
-                      repeatHeaderEls = els
-                      repeatHeaderPx = acc
-                    }
-                  }
+                  const repeat = repeatHeaderClones(tr, slice.repeatHeader?.height, factor)
+                  const repeatHeaderEls = repeat?.els
+                  const repeatHeaderPx = repeat?.px ?? 0
+                  repeatHeaderEls?.forEach((el) => el.classList.add('page-gap-inline'))
                   // the spanning gap cell must cover exactly the table's column
                   // grid: a wider colSpan adds phantom columns, which collapses
                   // colgroup-less fixed-layout tables to ~1px columns (makeGapEl)
@@ -7170,9 +7429,7 @@ export function App() {
                         ...(repeatHeaderEls
                           ? {
                               repeatHeaderEls,
-                              // content signature: header edits with unchanged height
-                              // must still rebuild the widgets (same rule as hfKey)
-                              repeatHeaderKey: `${repeatHeaderEls.length}-${Math.round(slice.repeatHeader!.height)}-${hashStr(repeatHeaderEls.map((e) => e.innerHTML).join('§'))}`,
+                              repeatHeaderKey: repeat!.key,
                             }
                           : {}),
                       })
@@ -7281,8 +7538,88 @@ export function App() {
                 return
               }
               const cutCell = singleCutCell(cutRow, anchor, factor)
-              if (cutCell) {
-                // single-column row: insert a real inline gap band; bleed to the paper
+              const rowEdgeOf = (gapLeft: number) => {
+                const rr = cutRow?.getBoundingClientRect()
+                return cutRow && rr
+                  ? {
+                      rowEdge: {
+                        left: (rr.left - gapLeft) / factor,
+                        width: rr.width / factor,
+                        ...splitRowEdges(cutRow),
+                      },
+                    }
+                  : {}
+              }
+              // a row the page plan split over its cells: one in-cell gap per cell that carries on
+              const split = rowCellCutsAt(measured.rowSplits, b.top, lead.row ?? -1, slice.start)
+              // the header rows the table repeats lead the row's part on the next page
+              const repeat = cutRow
+                ? repeatHeaderClones(cutRow, slice.repeatHeader?.height, factor)
+                : null
+              const cellGaps: PageGapSpec[] = []
+              // (not under a mixed-column page: the pull-up over its vacated space
+              // rides the single band or the marker below)
+              for (const { cut, anchor: at, block } of splitRowAnchors(
+                cutRow,
+                pullUp > 0.5 ? [] : split.cuts,
+                factor,
+                lineRectsOf,
+              ) ?? []) {
+                const cellPos = posFromAnchor(editor.view, at)
+                const site =
+                  cellPos == null ? null : splitGapSite(editor.view, cellPos, block, factor)
+                if (!site) {
+                  cellGaps.length = 0
+                  break
+                }
+                // the widget's containing block is the host's content box
+                const hostCs = getComputedStyle(site.host)
+                const hostRect = site.host.getBoundingClientRect()
+                const inset = (side: 'Left' | 'Right') =>
+                  ((parseFloat(hostCs[`padding${side}`]) || 0) +
+                    (parseFloat(hostCs[`border${side}Width`]) || 0)) *
+                  factor
+                const r = {
+                  left: hostRect.left + inset('Left'),
+                  right: hostRect.right - inset('Right'),
+                }
+                cellGaps.push({
+                  pos: site.pos,
+                  kind: 'cell',
+                  page: k + 1,
+                  boundaryY: slice.start,
+                  liftPx: cut.liftPx + site.gapPx,
+                  beforePx: cut.beforePx - site.gapPx,
+                  ...(repeat ? { repeatPx: repeat.px } : {}),
+                  ...(site.after ? { after: true as const } : {}),
+                  metrics: {
+                    ...metrics,
+                    marginLeft: (r.left - pmRect.left) / factor - pageLeftOf(nextSec),
+                    marginRight: (pmRect.right - r.right) / factor - pageLeftOf(nextSec),
+                  },
+                  // the turn's own gap carries the strips; the rest only draw
+                  ...(cut.cell === split.turnCell
+                    ? {
+                        ...hfProps,
+                        ...rowEdgeOf(pmRect.left + pageLeftOf(nextSec) * factor),
+                        ...(repeat
+                          ? {
+                              repeatHeaderEls: repeat.els,
+                              repeatHeaderKey: repeat.key,
+                              repeatHeaderPx: repeat.px,
+                              repeatCols: cutRow
+                                ?.closest('table')
+                                ?.querySelector(':scope > colgroup'),
+                            }
+                          : {}),
+                      }
+                    : { peer: true as const }),
+                })
+              }
+              if (cellGaps.some((g) => !g.peer)) {
+                gaps.push(...cellGaps)
+              } else if (cutCell) {
+                // a row cut without a plan, one cell crossing: a real inline gap band; bleed to the paper
                 // edges from the anchor's block (the widget's containing block)
                 const r = (
                   anchorElement(anchor)?.closest('td > *, th > *') ?? cutCell
@@ -7299,10 +7636,11 @@ export function App() {
                     marginRight: (pmRect.right - r.right) / factor - pageLeftOf(nextSec),
                   },
                   ...(pullUp > 0.5 ? { pullUp } : {}),
+                  ...rowEdgeOf(pmRect.left + pageLeftOf(nextSec) * factor),
                   ...hfProps,
                 })
               } else {
-                // multi-cell row: keep the zero-height dashed marker (no hfProps — it can't host header/footer strips)
+                // neither: the zero-height dashed marker (it can't host header/footer strips)
                 gaps.push({ pos, kind: 'cut', page: k + 1, metrics })
               }
               return
@@ -7353,13 +7691,29 @@ export function App() {
               }
             }
           }
+          // the last page has no gap under it; its floating footer pictures ride a
+          // zero-height widget at the document end
+          if (slices.length > 0) {
+            const lastIdx = slices.length - 1
+            const lastFooter = pageHfOf(lastIdx, 'footer')
+            const floats = lastFooter.floats
+            if (floats.length > 0) {
+              const box = footFloatBoxOf(lastIdx)
+              lastPageFloats = {
+                els: floats.map((img) =>
+                  tagHfFloatEl(makeHfFloatImgEl(img, box, 'tail'), lastFooter, lastIdx, 'footer'),
+                ),
+                key: `${floatSig(floats)}·${Math.round(box.pageW)}x${Math.round(box.pageH)}·${Math.round(box.marginLeft)}·${Math.round(box.marginBottom)}·${Math.round(box.paraOriginY ?? 0)}·${Math.round(box.paperX ?? 0)}·${lastFooter.section}${lastFooter.variant[0]}${lastIdx}`,
+              }
+            }
+          }
           // silently dropped boundaries merge two pages into one giant page — surface them
           const boundaries = slices.slice(1).filter((s, k) => s.start !== slices[k].start).length
-          if (gaps.length + nestedGaps.length + overlayCutAnchors.length !== boundaries) {
+          const turns =
+            gaps.filter((g) => !g.peer).length + nestedGaps.length + overlayCutAnchors.length
+          if (turns !== boundaries) {
             gapBoundaryMismatch++
-            console.warn(
-              `[pagination] ${gaps.length + nestedGaps.length + overlayCutAnchors.length} page gaps built for ${boundaries} boundaries`,
-            )
+            console.warn(`[pagination] ${turns} page gaps built for ${boundaries} boundaries`)
           }
           // DOM-only (contenteditable=false subtrees the save path never reads);
           // a pristine open keeps the file's cached results like the refresh above
@@ -7422,6 +7776,7 @@ export function App() {
               el: tr,
               targetPx: f.targetPx,
               ...(f.extraPx ? { extraPx: f.extraPx } : {}),
+              ...(f.padPx !== undefined ? { padPx: f.padPx } : {}),
             })
         }
         setRowFills(editor.view, rowFillEls, layoutBatch, factor)
@@ -7507,24 +7862,43 @@ export function App() {
             carries.push({ y: anchor.top, px: Math.round(gapPx) })
           }
         }
-        // the cuts learn the gap widgets' geometry: every page reader below
-        // (float shifts, cell boxes, frames, status bar, thumbnails) reads them
-        applyGapLedger(cuts, gapLedgerOf([...gaps, ...nestedGaps.map((g) => g.gap)], overlayPages))
-        if (pageLayoutRef.current) pageLayoutRef.current.carries = carries
-        // no gap widgets (web / read mode, one page): the flow is the page
-        const ledgered = cuts.some((c) => c.gap)
-        setFloatVShifts(editor.view, floatVEls, layoutBatch)
-        stage('floatV')
+        const tableGapOf = new Map<number, PageGapSpec>()
+        for (const gap of gaps)
+          if ('pos' in gap && gap.kind === 'table' && !gap.floatGap && gap.page !== undefined)
+            tableGapOf.set(gap.page, gap)
         // mixed-column canvas: paint the engine's regions via per-block width/translate
         // decorations. Built while the natural measuring state still holds: a paragraph
         // cut at column seams resolves where its tail lines start in the plain flow
         const colSpecs =
           viewMode === 'print' && !readMode && colMode === 'mixed' && secList
-            ? columnLayoutSpecs(blocks, slices, secList, (el, off) =>
-                lineStartAnchor(el, off, factor, lineRectsOf),
+            ? columnLayoutSpecs(
+                blocks,
+                slices,
+                secList,
+                (el, off) => lineStartAnchor(el, off, factor, lineRectsOf),
+                (page) => {
+                  const m = tableGapOf.get(page)?.metrics
+                  return m && m.marginBottom + GAP_BAND + m.marginTop
+                },
               )
             : []
         for (const spec of colSpecs) {
+          for (const part of spec.table?.parts ?? []) {
+            const gap = part.turnPage === undefined ? undefined : tableGapOf.get(part.turnPage)
+            if (gap) {
+              // the rows below the gap start at their page's top: the table's
+              // flow height gives the stacked columns' space back
+              const prev = cuts[part.turnPage! - 1]
+              gap.pullUp = Math.max(0, prev.usedPx - prev.physUsedPx)
+              gap.columnTopPx = part.gapTopPx
+            } else if (part.headerPx > 0) {
+              const tr = outerTableRows(spec.el)[part.row]
+              const repeat = tr ? repeatHeaderClones(tr, part.headerPx, factor) : null
+              repeat?.els.forEach((el) => el.classList.add('page-gap-inline'))
+              part.headerEls = repeat?.els
+              part.headerKey = repeat?.key
+            }
+          }
           if (!spec.turn) continue
           const gap = lineGapOf.get(spec.el)
           if (gap) turnGap(gap, spec, spec.turn)
@@ -7534,8 +7908,16 @@ export function App() {
             delete spec.turn
           }
         }
+        // the cuts learn the gap widgets' geometry: every page reader below
+        // (float shifts, cell boxes, frames, status bar, thumbnails) reads them
+        applyGapLedger(cuts, gapLedgerOf([...gaps, ...nestedGaps.map((g) => g.gap)], overlayPages))
+        if (pageLayoutRef.current) pageLayoutRef.current.carries = carries
+        // no gap widgets (web / read mode, one page): the flow is the page
+        const ledgered = cuts.some((c) => c.gap)
+        setFloatVShifts(editor.view, floatVEls, layoutBatch)
+        stage('floatV')
         pm.classList.remove('measuring-natural')
-        setPageGaps(editor.view, gaps, firstPageFloats, layoutBatch)
+        setPageGaps(editor.view, gaps, firstPageFloats, layoutBatch, lastPageFloats)
         stage('pageGaps')
         // Draft keeps what decides where lines wrap, so its page breaks are the print layout's
         const wrapsAsPrint = (viewMode === 'print' || viewMode === 'draft') && !readMode
@@ -7635,6 +8017,7 @@ export function App() {
         syncNestedTableGaps(editor.view, nestedGaps)
         // in-table gap bands live in the spanning cell's coordinate space:
         // re-anchor them to the paper before the strips are measured/aligned
+        syncColumnTableFlow(pm)
         alignTableGapFills(pm, factor)
         stage('tableGapFills')
         // the stylesheet centers a strip on the paper: it sits on the left margin
@@ -7701,6 +8084,10 @@ export function App() {
             }),
           )
         }
+        let redrawOverlays: (
+          pageCuts: readonly PageCut[] | undefined,
+          zoomFactor: number,
+        ) => void = () => {}
         {
           // page border (w:pgBorders): per-page overlay boxes (w:display can
           // exclude pages; the border must not run through the page gaps)
@@ -7710,38 +8097,68 @@ export function App() {
           const firstFrame = pbSec
             ? { left: pageLeftOf(pbSec), width: twipsToPx(pbSec.pageWidth) }
             : undefined
-          syncPageBorders(wrapEl, borderStyle, factor, firstFrame, cuts)
-          stage('pageBorders')
-          syncLineNumbers(wrapEl, pm, blocks, secList ?? [], factor, blockMetaOf, firstFrame, cuts)
-          stage('lineNumbers')
-          syncColumnRules(
-            wrapEl,
-            pm,
-            blocks,
-            viewMode === 'print' && !readMode ? (secList ?? []) : [],
-            factor,
-            firstFrame,
-            cuts,
-          )
-          stage('columnRules')
-          // differing-width documents paint one sheet per page (the shared paper is transparent)
-          syncPageSheets(
-            wrapEl,
-            factor,
-            mixedPaper && viewMode === 'print' && !readMode ? (firstFrame ?? null) : null,
-            cuts,
-          )
+          const drawPageOverlays = (
+            pageCuts: readonly PageCut[] | undefined,
+            zoomFactor: number,
+            mark?: (name: string) => void,
+          ) => {
+            syncPageBorders(wrapEl, borderStyle, zoomFactor, firstFrame, pageCuts)
+            mark?.('pageBorders')
+            syncLineNumbers(
+              wrapEl,
+              pm,
+              blocks,
+              secList ?? [],
+              zoomFactor,
+              blockMetaOf,
+              firstFrame,
+              pageCuts,
+            )
+            mark?.('lineNumbers')
+            syncColumnRules(
+              wrapEl,
+              pm,
+              blocks,
+              viewMode === 'print' && !readMode ? (secList ?? []) : [],
+              zoomFactor,
+              firstFrame,
+              pageCuts,
+            )
+            mark?.('columnRules')
+            // differing-width documents paint one sheet per page (the shared paper is transparent)
+            syncPageSheets(
+              wrapEl,
+              zoomFactor,
+              mixedPaper && viewMode === 'print' && !readMode ? (firstFrame ?? null) : null,
+              pageCuts,
+            )
+          }
+          drawPageOverlays(cuts, factor, stage)
+          const drawMarginAnnotations = (
+            pageCuts: readonly PageCut[] | undefined,
+            zoomFactor: number,
+          ) =>
+            syncMarginAnnotations(
+              wrapEl,
+              pm,
+              comments,
+              zoomFactor,
+              doc.parsed.blocks,
+              editor.view,
+              marginHandlersRef.current,
+              pageCuts,
+            )
+          drawMarginAnnotations(cuts, factor)
+          // the same again, with the page cut marks of nested tables, when the
+          // pages moved under the zoom: without cuts the pages are read from the
+          // canvas as it is drawn
+          redrawOverlays = (pageCuts, zoomFactor) => {
+            syncCutOverlays(wrapEl, overlayCutAnchors, zoomFactor)
+            drawPageOverlays(pageCuts, zoomFactor)
+            drawMarginAnnotations(pageCuts, zoomFactor)
+          }
+          overlaysAsDrawnRef.current = false
         }
-        syncMarginAnnotations(
-          (pm.closest('.page-wrap') as HTMLElement) ?? pm,
-          pm,
-          comments,
-          factor,
-          doc.parsed.blocks,
-          editor.view,
-          marginHandlersRef.current,
-          cuts,
-        )
         stage('sheets+annotations')
         tSetGaps = performance.now() - tSet0
         if (obstaclesChanged) followUp('obstacles')
@@ -7764,14 +8181,18 @@ export function App() {
         // vertical-text line lengths) change line breaks: one follow-up remeasure with them in the DOM
         const wSig = wrapWidthSig([...secWSpecs, ...colSpecs, ...vertSpecs, ...sectStartSpecs])
         let wrapWidthsChanged = false
+        // column widths settling further down the document each pass are
+        // progress, not a loop (widthPassGate): a long document with columns
+        // of different widths needs a pass per seam
+        const colProgress = colGranted && colWidthPass.advanced
         if (wSig !== secWidthSig) {
           secWidthSig = wSig
           wrapWidthsChanged = true
-          followUp('width')
+          followUp('width', colProgress)
         }
         if (colGranted) {
           wrapWidthsChanged = true
-          followUp('columns')
+          followUp('columns', colProgress)
         }
         // freshly applied per-block letter-spacing changes line breaks the same way
         const cSig =
@@ -7802,16 +8223,20 @@ export function App() {
           )
         // the last page paints as a full sheet like the ones above it:
         // extend the canvas to that page's paper bottom, measured from the last gap
-        const edges = pagePaperEdges(cuts, mTopPx)
-        if (ledgered) locateGap = pageLocator(edges)
-        const bands = edges.filter((e) => e.gap.kind !== 'cut')
-        const lastBand = bands[bands.length - 1]
-        if (lastBand && slices.length > 1) {
+        const paperBoxOf = (
+          pageCuts: readonly PageCut[],
+          laid: boolean,
+        ): [number | null, boolean] => {
+          const edges = pagePaperEdges(pageCuts, mTopPx)
+          if (ledgered) locateGap = pageLocator(edges)
+          const bands = edges.filter((e) => e.gap.kind !== 'cut')
+          const lastBand = bands[bands.length - 1]
+          if (!lastBand || slices.length <= 1) return [null, false]
           const last = slices[slices.length - 1]
           const lastSec = secList?.[last.section]?.settings ?? section
           const lastHf = hfHs?.[last.section] ?? singleHfPx
           const paperTop = lastBand.gapBottom - effectiveTopPx(lastSec, lastHf.headerPx)
-          if (pageReaderShadow.enabled) {
+          if (laid && pageReaderShadow.enabled) {
             const gapEls = pm.querySelectorAll(PAGE_TURN_SEL)
             const lastGapEl = gapEls[gapEls.length - 1]
             const domTop = lastGapEl
@@ -7827,17 +8252,17 @@ export function App() {
           // following gap to pull up over the vacated space: pin the box to the
           // paper bottom (the stacked tail below holds nothing visible)
           const stackedTail = last.regions && colMode === 'mixed' && (last.physHeight ?? 0) > 0
-          setPaperBox(pm, paperH, !!stackedTail)
-        } else {
-          setPaperBox(pm, null)
+          return [paperH, !!stackedTail]
         }
-        {
-          // stored, not run: the boxes are read when gridlines or a snapping drag ask for them
-          const firstSet = secList?.[0]?.settings ?? section
+        paperLaid = paperBoxOf(cuts, true)
+        paperDrawn = null
+        setPaperBox(pm, ...paperLaid)
+        const firstSet = secList?.[0]?.settings ?? section
+        const pageBoxesOn = (pageCuts: readonly PageCut[]) =>
           publishPageBoxes(
             viewMode === 'print' && !readMode
               ? () =>
-                  measurePageBoxes(pm, cuts, {
+                  measurePageBoxes(pm, pageCuts, {
                     first: { left: pageLeftOf(firstSet), width: twipsToPx(firstSet.pageWidth) },
                     settingsOf: (i) =>
                       secList?.[Math.min(i, secList.length - 1)]?.settings ?? section,
@@ -7845,6 +8270,23 @@ export function App() {
                   })
               : null,
           )
+        pageBoxesOn(cuts)
+        // the paper box first: the last page's frame ends with the canvas
+        pageOverlaysRef.current = (asDrawn, zoomFactor) => {
+          const drawn = asDrawn
+            ? cutsAsDrawn(
+                cuts,
+                gapWidgetTops(pm, pm.getBoundingClientRect().top + mTopPx * zoomFactor, zoomFactor),
+              )
+            : null
+          if (drawn || drawnCutsRef.current) {
+            drawnCutsRef.current = drawn
+            paperDrawn = drawn && paperBoxOf(drawn, false)
+            if (!drawn && ledgered) locateGap = pageLocator(pagePaperEdges(cuts, mTopPx))
+            setPaperBox(pm, ...(paperDrawn ?? paperLaid))
+            pageBoxesOn(drawn ?? cuts)
+          }
+          redrawOverlays(asDrawn ? undefined : cuts, zoomFactor)
         }
         // endnote area: Word puts it right after the last body line, not at the page
         // bottom — anchor it to the flow end measured in the final display state
@@ -8026,7 +8468,7 @@ export function App() {
       // flow down every sheet (there the canvas and the cuts disagree). Sideways pages are
       // asked through the flow the layout cut, like columns standing side by side, and so
       // are the sheets of Multiple Pages: the same layout, drawn as a grid
-      if (viewMode !== 'print' || readMode || colMode === 'uniform') return null
+      if (viewMode !== 'print' || readMode) return null
       const byFlow = colMode === 'mixed' || hasVertical || multipageActiveRef.current != null
       if (timer !== null || isPhasedContentPending() || layoutDoc !== editor.state.doc) return null
       const { cuts } = layout
@@ -8166,6 +8608,13 @@ export function App() {
       onUpdate()
     }
     const offFontAliases = onFontAliasesChanged(onAliases)
+    const offTableStyle = onTableStyleFirstDrawn(() => {
+      const parsed = fileCtxRef.current.doc?.parsed
+      if (!parsed) return
+      // before the next paint: the table is already drawn under the style's name
+      flushSync(() => setDocCss(liveDocCss(liveParsed(parsed))))
+      onUpdate()
+    })
     // an answer that landed between the open's setDocCss and this subscription
     const landed = fontAliasAnswers()
     if (landed.seq !== seenAliasSeqRef.current) onAliases(landed.names)
@@ -8239,10 +8688,17 @@ export function App() {
       flushPaginationRef.current = () => {}
       locatePageRef.current = () => {}
       pageSourceRef.current = () => null
+      // the paper box outlives this closure: the next pass must not measure a drawn one
+      const drawnOn = paperDrawn && pmEl()
+      if (drawnOn) setPaperBox(drawnOn, ...paperLaid)
+      pageOverlaysRef.current = null
+      overlaysAsDrawnRef.current = false
+      drawnCutsRef.current = null
       if (timer) window.clearTimeout(timer)
       if (hfTimer) window.clearTimeout(hfTimer)
       document.fonts.removeEventListener('loadingdone', onLoadingDone)
       offFontAliases()
+      offTableStyle()
       scroller.removeEventListener('scroll', locate)
       editor?.off('update', onDocUpdate)
       editor?.off('transaction', onShrinkTr)
@@ -8285,6 +8741,7 @@ export function App() {
     hfState,
     hfSections,
     hfResolveAt,
+    gapHfDrawn,
     legacyBands,
     comments,
     commentsUi.cards,
@@ -8298,6 +8755,21 @@ export function App() {
     pendingWatermarkImage,
     watermarkDirty,
   ])
+  // a zoom change runs no layout pass, and the tables painted into columns
+  // come out at another height under the new zoom (settleColumnFlowHeights)
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const zoomEl = (editor.view.dom as HTMLElement).closest<HTMLElement>('.doc-zoom')
+    const liveZoom = canvasZoomOf(zoomEl, zoom / 100)
+    const moved = settleColumnFlowHeights(editor.view, liveZoom)
+    // a table that came out taller moved the pages below it: what is placed
+    // per page (borders, line numbers, column rules, the margin's comments and
+    // change bars) follows, and goes back once it no longer does
+    if (moved || overlaysAsDrawnRef.current) {
+      pageOverlaysRef.current?.(moved, liveZoom)
+      overlaysAsDrawnRef.current = moved
+    }
+  }, [zoom, editor])
   // the page under the viewport middle moves with the zoom, the layout does not
   useEffect(() => locatePageRef.current(), [zoom])
 
@@ -8312,6 +8784,15 @@ export function App() {
       layoutNow(true)
     }
   }, [showPagePreview, layoutNow])
+
+  // the continued merged cells of a table that runs on through columns carry the
+  // colours they were laid out with: a pass gives them the dark page's
+  const fillsDarkRef = useRef(darkPage)
+  useLayoutEffect(() => {
+    if (fillsDarkRef.current === darkPage) return
+    fillsDarkRef.current = darkPage
+    if (document.querySelector('.editor-scroll .doc-col-fill')) layoutNow(true)
+  }, [darkPage, layoutNow])
 
   // Shapes sized as a share of the page follow a page setup the user changed.
   // A file's own cached sizes stay as they are until then: a section counts
@@ -8469,21 +8950,25 @@ export function App() {
   useEffect(() => {
     if (!editor) return
     const refreshSelection = () => {
-      setSelectionWordCount(
-        selectedWordCount(
-          editor.state.doc,
-          editor.state.selection,
-          editor.storage.listNumbering?.defs,
-        ),
-      )
+      setSelectionWordCount(selectedWordsOf(editor))
       setSelectionHead(editor.state.selection.head)
       // a caret move in the body ends the stop on a change outside it
       if (lastStoryRef.current !== null) setActiveStoryId(null)
     }
     refreshSelection()
+    // ranges added to the selection leave the live one where it is
+    let added = multiSelectRanges(editor.view)
+    const onTransaction = () => {
+      const now = multiSelectRanges(editor.view)
+      if (now === added) return
+      added = now
+      setSelectionWordCount(selectedWordsOf(editor))
+    }
     editor.on('selectionUpdate', refreshSelection)
+    editor.on('transaction', onTransaction)
     return () => {
       editor.off('selectionUpdate', refreshSelection)
+      editor.off('transaction', onTransaction)
     }
   }, [editor])
   useEffect(() => {
@@ -8498,13 +8983,7 @@ export function App() {
       // a click on a listed change finds it again through the edits made since this read
       listsRead(editor, ranges)
       setRevisionRanges(ranges)
-      setSelectionWordCount(
-        selectedWordCount(
-          editor.state.doc,
-          editor.state.selection,
-          editor.storage.listNumbering?.defs,
-        ),
-      )
+      setSelectionWordCount(selectedWordsOf(editor))
       slowWalk = performance.now() - started > WORD_COUNT_SLOW_WALK_MS
     }
     const onUpdate = () => {
@@ -8576,7 +9055,7 @@ export function App() {
     localStorage.setItem(AI_REWRITE_ACK_KEY, '1')
     setShowAi(true)
     setAiPreset({ text: t('ribbonEditorPrompt'), nonce: Date.now(), autoRun: true })
-  }, [])
+  }, [setShowAi])
 
   // "has unsaved changes" check shared by the close guard and autosave; refreshed on every
   // render (all edit paths forceRender), so the guard's query reads the latest value
@@ -8678,6 +9157,11 @@ export function App() {
       return !!(el as HTMLElement).closest('.ProseMirror, td[contenteditable]')
     }
     const handler = (e: KeyboardEvent) => {
+      if (isModalOpen()) {
+        // Ctrl+H is Replace here; macOS would delete a letter of the dialog's field with it
+        if (e.ctrlKey && !e.shiftKey && !e.altKey && isCommandLetter(e, 'h')) e.preventDefault()
+        return
+      }
       const canEdit = !!editor?.isEditable && focusInEditor()
       const chord = chordFromEvent(e)
       const menuKey =
@@ -8790,11 +9274,11 @@ export function App() {
       }
       // Paragraph styles ⌥⌘0 Normal / ⌥⌘1..3 headings; Word for Mac's ⇧⌘N is Normal as well
       // (off the Mac Ctrl+Shift+N is New Window)
-      const STYLE_KEYS: Record<string, 'p' | 'h1' | 'h2' | 'h3'> = {
-        Digit0: 'p',
-        Digit1: 'h1',
-        Digit2: 'h2',
-        Digit3: 'h3',
+      const STYLE_KEYS: Record<string, 0 | 1 | 2 | 3> = {
+        Digit0: 0,
+        Digit1: 1,
+        Digit2: 2,
+        Digit3: 3,
       }
       const normalKey = IS_MAC && e.metaKey && e.shiftKey && !e.altKey && !e.ctrlKey
       if (normalKey && e.code === 'KeyN' && editor && canEdit) {
@@ -8804,8 +9288,7 @@ export function App() {
       if (isCommandKey(e) && e.altKey && !e.shiftKey && e.code in STYLE_KEYS && editor && canEdit) {
         e.preventDefault()
         // textboxes have no heading nodes — same gate as the ribbon style gallery
-        if (!getActiveSubEditor())
-          applyParagraphStyle(editor, STYLE_KEYS[e.code], ribbonStylesRef.current)
+        if (!getActiveSubEditor()) applyHeadingLevelRef.current(STYLE_KEYS[e.code])
       }
       // Word grow/shrink font ⇧⌘. / ⇧⌘, — via the ribbon closure so bursts stay coalesced
       if (
@@ -8860,7 +9343,8 @@ export function App() {
       // Clear character formatting ⌃␣ (Word uses Ctrl+Space on both platforms)
       if (e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.code === 'Space' && canEdit) {
         e.preventDefault()
-        ;(getActiveSubEditor() ?? editor)?.chain().focus().unsetAllMarks().run()
+        const target = getActiveSubEditor() ?? editor
+        if (target) onSelectedText(target, (c) => c.unsetAllMarks())
       }
       // Indent and outdent: ⌃⇧M (and ⌃M) / ⇧⌘M as in Word for Mac, Ctrl+M /
       // Ctrl+Shift+M elsewhere. Never bare ⌘M: it minimizes the window, and
@@ -9047,6 +9531,7 @@ export function App() {
     toggleMarks: () => setShowMarks((v) => !v),
     toggleStylesPane: () => setShowStylesPane((v) => !v),
     toggleSelectionPane: () => setShowSelectionPane((v) => !v),
+    togglePicturePane: (open) => setShowPicturePane((v) => open ?? !v),
     toggleCitationsPane: () => setShowCitationsPane((v) => !v),
     openZoteroQuickCite: () => setShowZoteroQuickCite(true),
     toggleZoteroLibrary: () => setShowZoteroLibrary((v) => !v),
@@ -9080,7 +9565,7 @@ export function App() {
     },
     nothingToCrop: () => setStatus(t('ribbonAutoCropNothing')),
     selectChartData: () => {
-      if (editor && !selectChartForData(editor)) setStatus(t('ribbonSelectDataNone'))
+      if (editor && !openDataOfChart(editor)) setStatus(t('ribbonSelectDataNone'))
     },
     stepFontSize: (dir) => ribbonActionsRef.current.stepFontSize?.(dir),
     clearFormatting: () =>
@@ -9127,18 +9612,22 @@ export function App() {
     },
     applyStyle: (styleId) => {
       const styles = ribbonStylesRef.current
-      // a document without a style table still offers the built-in gallery set
-      const info = (styles ?? FALLBACK_STYLES).get(styleId)
+      const info = styles?.get(styleId) ?? undefinedStyles.get(styleId)
       if (editor && info)
-        applyGalleryStyle(editor, getActiveSubEditor(), info, styles, formatState.charStyleId)
+        applyGalleryStyle(
+          editor,
+          getActiveSubEditor(),
+          info,
+          styles,
+          formatState.charStyleId,
+          definingStyle(info),
+        )
     },
     aiPreset: (text) => {
       setShowAi(true)
       setAiPreset({ text, nonce: Date.now(), autoRun: true })
     },
-    applyHeadingLevel: (level) => {
-      if (editor) applyParagraphStyle(editor, level ? `h${level}` : 'p', ribbonStylesRef.current)
-    },
+    applyHeadingLevel: (level) => applyHeadingLevelRef.current(level),
     checkSpelling: (grammarAt) => {
       setSpellingGrammarAt(grammarAt ?? null)
       setShowSpelling(true)
@@ -9242,6 +9731,7 @@ export function App() {
         changePictureIcon: setShowChangePictureIcon,
         paragraphSpacing: setShowParagraphSpacing,
         saveStyleSet: setShowSaveStyleSet,
+        styleOrganizer: setShowStyleOrganizer,
         reduceFileSize: (open: boolean) => {
           setReduceSelection(open && editor ? selectedPictureSources(editor.state) : [])
           setShowReduceFileSize(open)
@@ -9258,7 +9748,10 @@ export function App() {
         },
         preferences: setShowPreferences,
       })[dialog](true),
-    openChartDialog: (type) => setChartModal((open) => ({ type, pick: (open?.pick ?? 0) + 1 })),
+    insertChart: (type) => {
+      const pos = editor ? insertNewChart(editor, type) : null
+      if (pos !== null) openChartData(pos)
+    },
     openTableDialog: setTableDialog,
     openPasteSpecial: setPasteSpecialTarget,
     openTabsDialog: setTabsTarget,
@@ -9421,6 +9914,7 @@ export function App() {
     citationHeading: (category) => t(CITATION_CATEGORY_LABELS[category] ?? 'ribbonToaOther'),
     openLanguage: setLanguageTarget,
     openTextEffects: setTextEffectsTarget,
+    openTextPane,
     openFitText: (target) => {
       if (textStretch(target.state)) setFitTextTarget(target)
       else setStatus(t('ribbonAsianSelect'))
@@ -9682,7 +10176,15 @@ export function App() {
     notInTable: () => showToast(t('ribbonNotInTable'), 'error'),
   }
   // native application menu → renderer commands
-  useEffect(() => window.desktop.onMenuCommand(runCommand), [runCommand])
+  useEffect(
+    () =>
+      window.desktop.onMenuCommand(
+        menuCommandRunner(runCommand, () => {
+          if (menuStateRef.current) window.desktop.reportCommandState?.(menuStateRef.current)
+        }),
+      ),
+    [runCommand],
+  )
   // the menu's paste-and-match-style arms the plain-paste flag just before its
   // paste event fires, so the editor skips the Markdown lane (see genoffice#2856)
   useEffect(() => window.desktop.onPastePlain(armPlainPaste), [])
@@ -9765,6 +10267,36 @@ export function App() {
         }
       }
       const mod = e.metaKey || e.ctrlKey
+      // a linked picture is followed like a link of the text, its own link first (Word)
+      const ownHref = mod && editor ? pictureLinkUnder(editor, e.target) : null
+      // a linked picture of a header or footer at the point, by what lies over
+      // what: one in front of the text before anything of the text, one behind
+      // the text after it (hfPictureFollowedAt)
+      const stripHrefOf = (picture: HTMLElement) => {
+        const at = hfPictureTargetOf(picture)
+        return (at ? hfPictureAsShownRef.current(at)?.hlink?.href : null) ?? null
+      }
+      const stripPicture =
+        mod && editor && scrollContainerRef.current
+          ? hfPictureFollowedAt(
+              scrollContainerRef.current,
+              e.target as Element,
+              e.clientX,
+              e.clientY,
+              {
+                editing: hfEditingRef.current != null,
+                linked: (picture) => stripHrefOf(picture) != null,
+              },
+            )
+          : null
+      const stripHref = stripPicture ? stripHrefOf(stripPicture) : null
+      const pictureHref =
+        stripPicture && stripPicture.dataset.hfBehind == null ? stripHref : (ownHref ?? stripHref)
+      if (pictureHref) {
+        e.preventDefault()
+        openLink(pictureHref)
+        return
+      }
       // read-only display anchors are outside contenteditable and would navigate
       // the renderer in place
       const a = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null
@@ -9796,6 +10328,31 @@ export function App() {
   const onDocContextMenu = useCallback(
     (e: ReactMouseEvent) => {
       if (readMode || (bodyLocked && !commentsAllowed)) return
+      // a picture of the header or footer being edited that is no part of its
+      // text: the press selected it (hf-float-edit), the menu is its own
+      const stripPicture =
+        hfEditingRef.current && scrollContainerRef.current
+          ? hfPictureAt(scrollContainerRef.current, e.clientX, e.clientY, {
+              behind: true,
+              fixed: true,
+            })
+          : null
+      if (stripPicture && hfPictureTargetOf(stripPicture)) {
+        const seq = ++ctxSeq.current
+        window.desktop.claimContextMenu?.(seq)
+        const img =
+          stripPicture instanceof HTMLImageElement
+            ? stripPicture
+            : stripPicture.querySelector('img')
+        setCtxMenu({
+          x: e.clientX,
+          y: e.clientY,
+          seq,
+          imageSrc: img?.getAttribute('src') ?? null,
+          stripPicture: true,
+        })
+        return
+      }
       const bubble = (e.target as HTMLElement).closest(
         '.comment-bubble, .comment-balloon, .doc-del-marker',
       ) as HTMLElement | null
@@ -9956,6 +10513,17 @@ export function App() {
     [readMode, bodyLocked, commentsAllowed, editor],
   )
 
+  /** what of a page-gap strip stays while its text is edited: its pictures that
+   *  tell no line (they are selected there) and what shapes its lines; the
+   *  editor draws the picture lines between its paragraphs */
+  const hfKeptInEditing = (nodes: Node[]) =>
+    nodes.filter(
+      (n) =>
+        n instanceof HTMLElement &&
+        ((n.classList.contains('page-hf-images') &&
+          !n.classList.contains('page-hf-picture-line')) ||
+          n.classList.contains('page-hf-obstacle')),
+    )
   /** double-click on a page-gap strip: edit that page's header/footer in place */
   const startGapHfEdit = (el: HTMLElement) => {
     if (readMode || isProtected || hfEditorRef.current) return
@@ -9969,7 +10537,7 @@ export function App() {
     const value = resolved.value ?? { text: '' }
     let host = el
     let saved = Array.from(el.childNodes)
-    el.replaceChildren()
+    el.replaceChildren(...hfKeptInEditing(saved))
     el.classList.add('page-hf-editing')
     let committed = false
     const handle = mountHfEditor(el, {
@@ -9980,6 +10548,7 @@ export function App() {
       spellcheck: spellcheckActive,
       storyKey: hfCommitTarget(hfState, si, kind, variant)?.key,
       blank: hfBlankPara(kind, fileCtxRef.current.doc?.parsed.styles),
+      pictureLines: hfPictureLines(resolved.images).lines,
       onCommit: (next) => {
         committed = true
         // the ribbon may have unlinked the section since the editor opened
@@ -9987,7 +10556,11 @@ export function App() {
       },
       onExit: () => {
         host.classList.remove('page-hf-editing')
-        if (!committed) host.replaceChildren(...saved)
+        // the text committed at a pause is drawn already: the next pagination keeps this element
+        host.replaceChildren(...saved)
+        // a change of the format alone changes no key of the gap, so what was put back is
+        // from before it: ask for the strips anew
+        if (committed) setGapHfDrawn((n) => n + 1)
         if (hfEditorRef.current === handle) hfEditorRef.current = null
         setHfEditing(null)
       },
@@ -10006,7 +10579,7 @@ export function App() {
           return
         }
         saved = Array.from(next.childNodes)
-        next.replaceChildren(handle.editor.view.dom)
+        next.replaceChildren(...hfKeptInEditing(saved), handle.editor.view.dom)
         next.classList.add('page-hf-editing')
         host = next
         // detaching dropped the focus with the old widget
@@ -10174,13 +10747,13 @@ export function App() {
     const zf = zoom / 100
     const secList = layout.flow?.secList
     const bands = pageMarginBands(
-      layout.cuts,
+      cutsNow() ?? layout.cuts,
       parseFloat(getComputedStyle(pm).paddingTop) || 0,
       r.height / zf,
       (page) => {
         const cut = layout.cuts[page]!
         const set = secList?.[cut.section]?.settings ?? section
-        return set ? effectiveBottomPx(set, cut.hf.footerPx) : 0
+        return set ? bodyBottomPx(set, cut.hf) : 0
       },
     )
     return { bands, rect: r, zf }
@@ -10223,9 +10796,14 @@ export function App() {
       root,
       editing: () => hfEditingRef.current != null,
       editable: () => hfFloatEditRef.current.editable,
-      open: (pageIdx) => hfFloatEditRef.current.open('header', pageIdx),
+      open: (kind, pageIdx) => hfFloatEditRef.current.open(kind, pageIdx),
       commit: (t, edit) =>
-        hfFloatEditRef.current.commit(t.section, 'header', t.variant, t.drawing, edit),
+        hfFloatEditRef.current.commit(t.section, t.kind, t.variant, t.drawing, edit),
+      onSelection: (pick) => {
+        hfPictureRef.current = pick
+        setHfPicture(pick)
+      },
+      onDoubleClick: () => setShowPicturePane(true),
     })
   }, [])
   const toggleEvenOddHf = (on: boolean) => {
@@ -10348,15 +10926,28 @@ export function App() {
     }
   })()
 
-  // Word: double-clicking a picture only selects it (the press already did);
-  // the image viewer stays on the context menu
-  const onDocDoubleClick = useCallback((e: ReactMouseEvent) => {
-    const target = e.target as HTMLElement
-    if (!target.closest('.doc-page')) return
-    const gap = target.closest('.page-gap-hf') as HTMLElement | null
-    if (gap) startGapHfEditRef.current(gap)
-    else hfMarginDblClickRef.current(e)
-  }, [])
+  // a double-click on a picture opens Format Picture, as in Word; the image viewer stays
+  // on the context menu. One in a header or footer still closed opens that part first.
+  const onDocDoubleClick = useCallback(
+    (e: ReactMouseEvent) => {
+      if (editor && doubleClickedPicture(editor, getActiveSubEditor(), e.nativeEvent)) {
+        setShowPicturePane(true)
+        return
+      }
+      const target = e.target as HTMLElement
+      if (!target.closest('.doc-page')) return
+      const gap = target.closest('.page-gap-hf') as HTMLElement | null
+      if (gap) startGapHfEditRef.current(gap)
+      else hfMarginDblClickRef.current(e)
+    },
+    [editor],
+  )
+
+  useEffect(
+    () =>
+      editor ? watchDoubleClickOnAskButton(editor, () => setShowPicturePane(true)) : undefined,
+    [editor],
+  )
 
   // genoffice CLI (`open --block`, `selection`): the shell evaluates this hook
   useEffect(() => {
@@ -10546,6 +11137,11 @@ export function App() {
   )
   const ribbonStylesRef = useRef(ribbonStyles)
   ribbonStylesRef.current = ribbonStyles
+  /** the built-in styles this document does not define: listed as in Word, defined with their first use */
+  const undefinedStyles = useMemo(
+    () => (ribbonStyles ? undefinedBuiltIns(builtInQuickStyles, ribbonStyles) : builtInQuickStyles),
+    [builtInQuickStyles, ribbonStyles],
+  )
   const gridBasePt = useMemo(
     () => gridBaseSizePt(ribbonStyles, liveDocDefaults),
     [ribbonStyles, liveDocDefaults],
@@ -10780,6 +11376,8 @@ export function App() {
   const changeDesign = (
     change: (state: DesignState) => DesignState,
     slot?: DesignSlot,
+    /** the edit the change belongs to, in place of a step of its own */
+    into?: Transaction,
   ): boolean => {
     const parsed = fileCtxRef.current.doc?.parsed
     if (!parsed || !editor) return false
@@ -10795,6 +11393,7 @@ export function App() {
     if (recorded.redo.styles) designClockRef.current++
     commitDesign(withDesignSide(before, recorded.redo, null))
     if (slot) slot.change = recorded
+    else if (into) withDesignStep(into, { change: recorded })
     else recordDesignStep(editor, { change: recorded })
     return true
   }
@@ -10802,6 +11401,37 @@ export function App() {
     ...state,
     styles: upserts.reduce(withStyleUpsert, state.styles),
   })
+  const builtInDefinition = (styleId: string): StyleUpsert | null =>
+    undefinedStyles.has(styleId)
+      ? builtInQuickStyleUpsert(
+          styleId,
+          defaultParagraphStyleId(ribbonStylesRef.current),
+          !!themeFonts,
+        )
+      : null
+  /**
+   * What gives the document the definition of a built-in style it does not have,
+   * in the edit that uses it. Unstyled text is in Normal already: that needs none.
+   */
+  const definingStyle = (info: StyleInfo): ((tr: Transaction) => void) | undefined => {
+    const definition = info.isDefault ? null : builtInDefinition(info.styleId)
+    if (!definition) return undefined
+    return (tr) => {
+      // a text box has a history of its own, which cannot take the definition back
+      if (getActiveSubEditor()) upsertStyleDef(definition)
+      else changeDesign(withStyles([definition]), undefined, tr)
+    }
+  }
+  applyHeadingLevelRef.current = (level) => {
+    if (!editor) return
+    const builtIn =
+      level && !headingStyleId(ribbonStyles, level)
+        ? undefinedStyles.get(`Heading${level}`)
+        : undefined
+    if (builtIn)
+      applyGalleryStyle(editor, null, builtIn, ribbonStyles, null, definingStyle(builtIn))
+    else applyParagraphStyle(editor, level ? `h${level}` : 'p', ribbonStyles)
+  }
   // styles.xml with the pending definitions applied: what a style set is laid over
   const stylesXmlRef = useRef<{ parsed: object; styles: object; xml: string } | null>(null)
   useEffect(() => {
@@ -11069,6 +11699,22 @@ export function App() {
           const value = ctx.valueOf(kind, view)
           return value ? hfEditText(value) : ''
         }
+        const readOnly: NonNullable<AiHfState['readOnly']> = {}
+        const shown = (slot: AiHfSlot, kind: 'header' | 'footer', view: HfView) => {
+          const value = ctx.valueOf(kind, view)
+          const text = value ? hfShownOnlyText(value) : ''
+          if (text) readOnly[slot] = text
+        }
+        shown('header', 'header', 'default')
+        shown('footer', 'footer', 'default')
+        if (ctx.titlePg) {
+          shown('headerFirst', 'header', 'first')
+          shown('footerFirst', 'footer', 'first')
+        }
+        if (ctx.evenOddHf) {
+          shown('headerEven', 'header', 'even')
+          shown('footerEven', 'footer', 'even')
+        }
         return {
           header: textOf('header', 'default'),
           footer: textOf('footer', 'default'),
@@ -11079,6 +11725,7 @@ export function App() {
           titlePg: ctx.titlePg,
           evenOddHf: ctx.evenOddHf,
           multiSection: ctx.multiHf,
+          ...(Object.keys(readOnly).length > 0 ? { readOnly } : {}),
         }
       },
       set: (kind, view, text) => {
@@ -11650,8 +12297,10 @@ export function App() {
     setCommentFocus(null)
     cancelNewComment()
     if (commentsMode === 'list') setShowComments(false)
-  }, [cancelNewComment, commentsMode])
+  }, [cancelNewComment, commentsMode, setCommentPanelOpen])
   const toggleShowComments = useCallback(() => {
+    // out of the way of the picture pane, the panel comes back instead of closing unseen
+    if (commentsUi.panel && panelRoom.isHidden('comments')) return panelRoom.claim('comments')
     if (showComments) {
       setCommentPanelOpen(false)
       setCommentFocus(null)
@@ -11659,7 +12308,7 @@ export function App() {
       cancelNewComment()
     }
     setShowComments(!showComments)
-  }, [showComments, cancelNewComment])
+  }, [showComments, cancelNewComment, commentsUi.panel, panelRoom, setCommentPanelOpen])
 
   // the popped-up thread closes on Escape or a click outside it and its icon
   useEffect(() => {
@@ -11825,9 +12474,11 @@ export function App() {
   const menuHasMergeSource = Boolean(mergeSource)
   const menuInTextBox = Boolean(formatState.sub)
   const menuCanRepeat = canRepeatCommand({ editor })
+  const aiShown = showAi && !room.hidden.has('ai')
+  const reviewShown = showReviewPane && !room.hidden.has('review')
   useEffect(() => {
     const state = menuCommandState({
-      aiSidebar: showAi,
+      aiSidebar: aiShown,
       darkPage,
       hasDoc: menuHasDoc,
       editable: menuEditable,
@@ -11848,7 +12499,7 @@ export function App() {
         markup: markupShown(revisionDisplay),
         ribbon: !ribbonCollapsed,
         focus: focusMode,
-        reviewPane: showReviewPane,
+        reviewPane: reviewShown,
       },
       cellsSelected: menuCanMerge,
       labelSheet: menuLabelSheet,
@@ -11874,9 +12525,10 @@ export function App() {
       target: editTarget,
     })
     menuDisabledRef.current = state.disabled
+    menuStateRef.current = state
     window.desktop.reportCommandState?.(state)
   }, [
-    showAi,
+    aiShown,
     darkPage,
     menuHasDoc,
     menuEditable,
@@ -11896,7 +12548,7 @@ export function App() {
     focusMode,
     doc?.filePath,
     writeProtection?.recommended,
-    showReviewPane,
+    reviewShown,
     menuCanMerge,
     menuLabelSheet,
     menuHasSelection,
@@ -11923,6 +12575,16 @@ export function App() {
   const quickActions = useMemo(
     () => (
       <>
+        <label className={`autosave-toggle ${autoSave ? 'on' : ''}`} data-tip={t('appAutoSaveTip')}>
+          <span className="autosave-text">{t('appAutoSave')}</span>
+          <span className="autosave-knob" />
+          <input
+            type="checkbox"
+            aria-label={t('appAutoSave')}
+            checked={autoSave}
+            onChange={(e) => setAutoSave(e.target.checked)}
+          />
+        </label>
         <button
           className="qa-btn"
           data-tip={t('appSaveShortcutTip')}
@@ -11950,15 +12612,6 @@ export function App() {
         >
           <IconRedo size={16} />
         </button>
-        <label className={`autosave-toggle ${autoSave ? 'on' : ''}`} data-tip={t('appAutoSaveTip')}>
-          <span className="autosave-knob" />
-          <span className="autosave-text">{t('appAutoSave')}</span>
-          <input
-            type="checkbox"
-            checked={autoSave}
-            onChange={(e) => setAutoSave(e.target.checked)}
-          />
-        </label>
         <span className="qa-sep" aria-hidden="true" />
       </>
     ),
@@ -11994,7 +12647,8 @@ export function App() {
     }
     const wrap = editor?.view.dom.closest<HTMLElement>('.page-wrap')
     if (!wrap) return
-    const frames = pageFramesFromGaps(wrap, zoom / 100, undefined, pageLayoutRef.current?.cuts)
+    // from the canvas as drawn: the cuts are measured at 100%, and a zoomed table is a little shorter
+    const frames = pageFramesFromGaps(wrap, zoom / 100)
     // the canvas ends where the content ends; the grid shows the last sheet whole
     const last = frames[frames.length - 1]
     if (last && last.bottom - last.top < canvasPageH) last.bottom = last.top + canvasPageH
@@ -12297,7 +12951,6 @@ export function App() {
     '--header-dist': canvasBox ? `${canvasBox.headerDist}px` : undefined,
     '--footer-dist': canvasBox ? `${canvasBox.footerDist}px` : undefined,
     '--page-bg': pageColor ? `#${pageColor}` : undefined,
-    '--page-cols': colFlow && viewMode === 'print' ? colFlow.cols : undefined,
     // end-of-document footnote area sits on the last page's sheet
     '--last-page-w': mixedPaper && lastBox ? `${lastBox.width}px` : undefined,
     '--last-page-x': mixedPaper && lastSection ? `${pageLeftOf(lastSection)}px` : undefined,
@@ -12381,20 +13034,20 @@ export function App() {
         // over-wide tables may spill into the margins (Word/LO), capped at the paper edge
         <style>{`.doc-page { --doc-margin-left:${twipsToPx(section.marginLeft)}px; --doc-margin-right:${twipsToPx(section.marginRight)}px; --doc-margin-top:${twipsToPx((canvasSection ?? section).marginTop)}px }`}</style>
       )}
+      {readColFlow && viewMode === 'print' && (
+        // Read Mode columns (sectPr w:cols): the column gap follows the document's w:space;
+        // measuring-columns is the single-flow measuring state (columns removed, content-box
+        // width = column width, toggled instantaneously for measurement, invisible).
+        // .doc-page is border-box, so the measured width must add back the left/right margin padding
+        <style>{`.editor-scroll .doc-page { column-count: ${readColFlow.cols}; column-gap: ${readColFlow.gapPx}px; column-fill: balance; }
+.editor-scroll .doc-page.measuring-columns { column-count: auto; width: ${readColFlow.colWidthPx + twipsToPx(canvasSection?.marginLeft ?? section?.marginLeft ?? 0) + twipsToPx(canvasSection?.marginRight ?? section?.marginRight ?? 0)}px; }`}</style>
+      )}
       {/* Theme CSS comes from live state, so a Design ▸ Themes/Fonts/Colors pick shows
           on the page immediately instead of only in the saved file */}
       {doc && (
         <style data-doc-css="">
           {docThemeCss(themeFonts, themeColors, !!docBodyFont(doc.parsed))}
         </style>
-      )}
-      {colFlow && viewMode === 'print' && (
-        // columns (sectPr w:cols): column gap follows the document's w:space; measuring-columns
-        // is the single-flow measuring state (columns removed, content-box width = column width,
-        // toggled instantaneously for measurement, invisible).
-        // .doc-page is border-box, so the measured width must add back the left/right margin padding
-        <style>{`.editor-scroll .doc-page { column-count: ${colFlow.cols}; column-gap: ${colFlow.gapPx}px; column-fill: balance; }
-.editor-scroll .doc-page.measuring-columns { column-count: auto; width: ${colFlow.colWidthPx + twipsToPx(canvasSection?.marginLeft ?? section?.marginLeft ?? 0) + twipsToPx(canvasSection?.marginRight ?? section?.marginRight ?? 0)}px; }`}</style>
       )}
       <Ribbon
         actionsRef={ribbonActionsRef}
@@ -12414,10 +13067,11 @@ export function App() {
         onCommand={runCommand}
         editTarget={editTarget}
         styles={ribbonStyles}
+        builtInStyles={undefinedStyles}
         docDefaults={liveDocDefaults}
         documentListPresets={documentLists}
         recentListPresets={recentLists}
-        showAi={showAi}
+        showAi={aiShown}
         section={sections[activeSection]?.settings ?? section}
         tableGridlines={tableGridlines}
         activeSection={sections.length > 1 ? activeSection : null}
@@ -12441,7 +13095,7 @@ export function App() {
         sources={sources}
         citationStyle={citationStyle}
         zoteroNoteFields={zoteroNoteFields}
-        zoteroLibraryOpen={showZoteroLibrary}
+        zoteroLibraryOpen={showZoteroLibrary && !room.hidden.has('zotero')}
         zoteroAutoRefresh={zoteroAutoRefresh}
         showZotero={zoteroInstalled || zoteroDocumentData !== '' || zoteroNoteFields}
         zoom={Math.round(zoom)}
@@ -12453,9 +13107,10 @@ export function App() {
         showMarks={showMarks}
         showRuler={showRuler}
         showNav={showNav}
-        showStylesPane={showStylesPane}
+        showStylesPane={showStylesPane && !room.hidden.has('styles')}
+        showPicturePane={showPicturePane}
         commentCount={comments.length}
-        showComments={showComments}
+        showComments={showComments && !(commentsUi.panel && room.hidden.has('comments'))}
         commentsMode={commentsMode}
         onCommentsMode={setCommentsMode}
         openCommentCount={comments.filter((c) => !c.parentId && c.done !== true).length}
@@ -12468,7 +13123,7 @@ export function App() {
         revisionCount={revisionCount}
         revisionFilter={revisionFilter}
         revisionAuthors={reviewAuthors}
-        showReviewPane={showReviewPane}
+        showReviewPane={reviewShown}
         isProtected={bodyLocked}
         commentsAllowed={commentsAllowed}
         trackChangesForced={trackChangesForced}
@@ -12482,13 +13137,10 @@ export function App() {
         {...ribbonActions}
       />
 
-      <div className="app-main">
+      <div className="app-main" data-panels-aside={[...room.hidden].join(' ') || undefined}>
         {doc && (
-          <div
-            className={`ai-dock${showAi ? '' : ' collapsed'}${
-              !aiSidebarEnabled && !showAi ? ' ai-dock-off' : ''
-            }`}
-          >
+          // collapsed, the panel leaves no rail behind: the ribbon's Genspark AI button reopens it
+          <div className={`ai-dock${showAi ? '' : ' collapsed ai-dock-off'}`}>
             {/* always mounted: collapse must not drop state or in-flight runs */}
             <AiPanel
               key={aiPanelKey}
@@ -12501,7 +13153,7 @@ export function App() {
               }
               preset={aiPreset}
               open={showAi}
-              hideRail={!aiSidebarEnabled}
+              hideRail
               onExpand={() => setShowAi(true)}
               onCollapse={() => setShowAi(false)}
               filePath={doc?.filePath ?? null}
@@ -12552,7 +13204,7 @@ export function App() {
                 layout={() => pageLayoutRef.current}
               />
             )}
-            {doc && showNav && (
+            {doc && navOpen && (
               <NavPane
                 editor={editor}
                 doc={editor.state.doc}
@@ -12567,6 +13219,8 @@ export function App() {
             )}
             {doc && (
               <AiAskPopover
+                // an unsent note belongs to the document it was written in
+                key={`ask-${aiPanelKey}`}
                 editor={editor}
                 queueFull={editQueue.length >= EDIT_QUEUE_MAX}
                 getItem={getQueueItem}
@@ -12577,11 +13231,19 @@ export function App() {
               />
             )}
             {doc && <PasteOptionsChip editor={editor} />}
+            {doc && (
+              <ChartDataPopover
+                key={`chart-data-${aiPanelKey}`}
+                editor={editor}
+                onEditData={() => runCommand('edit-select-data')}
+              />
+            )}
             <div
+              ref={editorAreaRef}
               className={vRulerShown ? 'editor-area with-rulers' : 'editor-area'}
               style={
                 vRulerShown
-                  ? ({ '--vruler-w': `${vrulerBarWidth(zoom / 100)}px` } as CSSProperties)
+                  ? ({ '--vruler-w': `${VRULER_BAR_WIDTH}px` } as CSSProperties)
                   : undefined
               }
             >
@@ -12594,6 +13256,7 @@ export function App() {
                   <Ruler
                     section={rulerSection}
                     editor={editor}
+                    zoom={zoom / 100}
                     onTabStopsChange={(stops) => {
                       if (!editor) return
                       setParaAttrs(editor, { tabStops: stops ? JSON.stringify(stops) : null })
@@ -12617,7 +13280,7 @@ export function App() {
                   section={rulerSection}
                   editor={editor}
                   zoom={zoom / 100}
-                  top={rulerBarHeight(zoom / 100)}
+                  top={RULER_BAR_UNIT}
                   onMarginsChange={({ top, bottom }) => {
                     const sec = sections[activeSection]?.settings ?? section
                     ribbonActions.onSection({ ...sec, marginTop: top, marginBottom: bottom })
@@ -12715,7 +13378,7 @@ export function App() {
                             value={shownHeader ?? { text: '' }}
                             storyKey={hfCommitTarget(hfState, 0, 'header', headerAreaView)?.key}
                             blank={hfBlankPara('header', doc?.parsed.styles)}
-                            images={hfImagesOf('header')}
+                            images={hfStripImagesOf('header')}
                             readOnly={isProtected || readMode}
                             onCommit={(next) => {
                               const target = edgeHfTarget('header', headerAreaView)
@@ -12743,6 +13406,7 @@ export function App() {
                               )
                             }}
                             style={edgeHeaderStyle}
+                            pick={{ section: 0, variant: headerAreaView, pageIdx: 0 }}
                             boxGeom={
                               canvasSection && canvasBox
                                 ? {
@@ -12800,7 +13464,7 @@ export function App() {
                               hfCommitTarget(hfState, lastSectionIdx, 'footer', footerAreaView)?.key
                             }
                             blank={hfBlankPara('footer', doc?.parsed.styles)}
-                            images={hfImagesOf('footer')}
+                            images={hfStripImagesOf('footer')}
                             readOnly={isProtected || readMode}
                             onCommit={(next) => {
                               const target = edgeHfTarget('footer', footerAreaView)
@@ -12835,6 +13499,11 @@ export function App() {
                               )
                             }}
                             style={edgeFooterStyle}
+                            pick={{
+                              section: lastSectionIdx,
+                              variant: footerAreaView,
+                              pageIdx: lastPageIdx,
+                            }}
                             boxGeom={
                               lastSection && lastBox
                                 ? {
@@ -12971,6 +13640,21 @@ export function App() {
                 </button>
               </div>
             )}
+            {doc && editor && showPicturePane && (
+              <div className={`picture-pane-slot${room.floating ? ' floating' : ''}`}>
+                <FormatPane
+                  editor={editor}
+                  fs={formatState}
+                  theme={themeColors}
+                  onCommand={runCommand}
+                  hfPicture={hfPicture?.target.fixed ? null : hfPicture}
+                  onHfPicture={({ kind, section, variant, drawing }, edit) =>
+                    commitHfPictureAt(section, kind, variant, drawing, edit)
+                  }
+                  onClose={() => setShowPicturePane(false)}
+                />
+              </div>
+            )}
             {doc && commentsUi.panel && (
               <CommentsPanel
                 comments={comments}
@@ -12990,13 +13674,19 @@ export function App() {
               <StylesPane
                 editor={editor}
                 styles={ribbonStyles}
+                builtIns={undefinedStyles}
                 docDefaults={liveDocDefaults}
-                docName={doc.fileName}
-                docBytes={doc.parsed.internal.originalBytes}
                 fs={formatState}
                 canEdit={formatState.editable}
                 pending={styleUpserts}
-                onUpsert={upsertStyleDef}
+                zoom={zoom}
+                onApply={(info) => runCommand('apply-style', info.styleId)}
+                onUpsert={(up) => {
+                  // changing a built-in style defines it first
+                  const definition = builtInDefinition(up.styleId)
+                  if (definition) upsertStyleDef(definition)
+                  return upsertStyleDef(up)
+                }}
                 onNotice={setStatus}
                 onClose={() => setShowStylesPane(false)}
               />
@@ -13089,7 +13779,7 @@ export function App() {
                     aria-label={t('ribbonPrintLayout')}
                     onClick={() => switchView('print')}
                   >
-                    <IconPrintLayout size={14} paint={1.17} />
+                    <FluentIcon name="viewPrint" size={FL_STACK} />
                   </button>
                   <button
                     className={`status-view-btn${viewMode === 'web' ? ' on' : ''}`}
@@ -13097,7 +13787,7 @@ export function App() {
                     aria-label={t('ribbonWebLayout')}
                     onClick={() => switchView('web')}
                   >
-                    <IconWebLayout size={14} paint={1.17} />
+                    <FluentIcon name="viewWeb" size={FL_STACK} />
                   </button>
                   <button
                     className={`status-view-btn${viewMode === 'outline' ? ' on' : ''}`}
@@ -13105,7 +13795,7 @@ export function App() {
                     aria-label={t('ribbonOutlineView')}
                     onClick={() => switchView('outline')}
                   >
-                    <IconOutlineView size={14} paint={1.17} />
+                    <FluentIcon name="viewOutline" size={FL_STACK} />
                   </button>
                   <button
                     className={`status-view-btn${viewMode === 'draft' ? ' on' : ''}`}
@@ -13113,7 +13803,7 @@ export function App() {
                     aria-label={t('ribbonDraft')}
                     onClick={() => switchView('draft')}
                   >
-                    <IconDraftView size={14} paint={1.17} />
+                    <FluentIcon name="viewDraft" size={FL_STACK} />
                   </button>
                   <button
                     className={`status-view-btn${viewMode === 'story' ? ' on' : ''}`}
@@ -13121,7 +13811,7 @@ export function App() {
                     aria-label={t('ribbonStoryView')}
                     onClick={() => switchView('story')}
                   >
-                    <IconStoryView size={14} paint={1.17} />
+                    <FluentIcon name="viewStory" size={FL_STACK} />
                   </button>
                   <button
                     className={`status-view-btn${readMode ? ' on' : ''}`}
@@ -13129,12 +13819,16 @@ export function App() {
                     aria-label={t('ribbonReadMode')}
                     onClick={() => setReadModeExclusive(!readMode)}
                   >
-                    <IconReadMode size={14} paint={1.17} />
+                    <FluentIcon name="viewRead" size={FL_STACK} />
                   </button>
                 </div>
               )}
-              <button className="zoom-btn" onClick={() => setZoom((z) => stepDocsZoom(z, -1))}>
-                −
+              <button
+                className="zoom-btn"
+                aria-label="−"
+                onClick={() => setZoom((z) => stepDocsZoom(z, -1))}
+              >
+                <FluentIcon name="zoomOut" size={12} />
               </button>
               <input
                 className="zoom-slider"
@@ -13145,8 +13839,12 @@ export function App() {
                 value={Math.round(zoom)}
                 onChange={(e) => setZoom(Number(e.target.value))}
               />
-              <button className="zoom-btn" onClick={() => setZoom((z) => stepDocsZoom(z, 1))}>
-                +
+              <button
+                className="zoom-btn"
+                aria-label="+"
+                onClick={() => setZoom((z) => stepDocsZoom(z, 1))}
+              >
+                <FluentIcon name="zoomIn" size={12} />
               </button>
               <button
                 className="zoom-value"
@@ -13199,14 +13897,6 @@ export function App() {
           notes={{ footnote: footnotes, endnote: endnotes }}
           pagesOf={(positions) => commandHostRef.current?.pagesOf(positions) ?? null}
           onClose={() => setShowCrossRefModal(false)}
-        />
-      )}
-      {chartModal && (
-        <ChartInsertModal
-          editor={editor}
-          initialType={chartModal.type}
-          pick={chartModal.pick}
-          onClose={() => setChartModal(null)}
         />
       )}
       {showChangeCase && (
@@ -13373,6 +14063,7 @@ export function App() {
       {fitTextTarget && (
         <FitTextDialog
           width={fitTextOf(fitTextTarget)}
+          natural={selectedTextWidth(fitTextTarget)}
           onApply={namedApply('ribbonFitText', (twips) => setFitText(fitTextTarget, twips))}
           onClose={() => setFitTextTarget(null)}
         />
@@ -13543,6 +14234,20 @@ export function App() {
         <SaveStyleSetDialog
           onSave={(name) => runCommand('design-style-set-save', name)}
           onClose={() => setShowSaveStyleSet(false)}
+        />
+      )}
+      {doc && editor && showStyleOrganizer && (
+        <StyleOrganizerDialog
+          docName={doc.fileName}
+          docBytes={doc.parsed.internal.originalBytes}
+          pending={styleUpserts}
+          onUpsert={upsertStyleDef}
+          onDelete={(styleId, type) => {
+            unstyleDocument(editor, styleId, type)
+            upsertStyleDef({ styleId, remove: true })
+          }}
+          onNotice={setStatus}
+          onClose={() => setShowStyleOrganizer(false)}
         />
       )}
       {showParagraphSpacing && (
@@ -14090,6 +14795,7 @@ export function App() {
             saveFontDefault(font)
             setStatus(t('appFontDefaultDone'))
           }}
+          onTextEffects={() => openTextPane()}
           onClose={() => setShowFontDialog(false)}
         />
       )}
@@ -14121,21 +14827,26 @@ export function App() {
           }}
           onClose={() => setShowParaDialog(false)}
           onTabs={() => runCommand('format-tabs')}
-          onSetDefault={(pPr) => {
-            if (Object.keys(pPr).length === 0) return
-            const styleId = defaultParagraphStyleId(ribbonStyles) ?? 'Normal'
-            upsertStyleDef({
-              styleId,
-              ...(ribbonStyles?.has(styleId) ? {} : { builtIn: true }),
-              pPr,
-            })
-            setStatus(t('appParaDefaultDone'))
+          onSetDefault={(pPr, newDocs) => {
+            const kept = !!newDocs && Object.keys(newDocs).length > 0
+            if (kept) saveParagraphDefault(newDocs)
+            if (Object.keys(pPr).length > 0) {
+              const styleId = defaultParagraphStyleId(ribbonStyles) ?? 'Normal'
+              upsertStyleDef({
+                styleId,
+                ...(ribbonStyles?.has(styleId) ? {} : { builtIn: true }),
+                pPr,
+              })
+            } else if (!kept) return
+            setStatus(t(newDocs ? 'appParaDefaultNewDocs' : 'appParaDefaultDone'))
           }}
         />
       )}
       {doc && redactTarget && (
         <RedactDialog
-          seed={redactTarget.seed}
+          selection={redactTarget.selection}
+          usedLabels={redactTarget.usedLabels}
+          storedLabel={redactTarget.storedLabel}
           onCancel={() => setRedactTarget(null)}
           onSubmit={(label) => {
             // re-assert the captured range: the command marks the selection,
@@ -14372,7 +15083,6 @@ export function App() {
           delSectBreaks={delSectBreaks}
           hfParts={hfParsed?.hfParts ?? {}}
           legacyBands={legacyBands}
-          colFlow={viewMode === 'print' ? colFlow : null}
           colMode={viewMode === 'print' ? colMode : 'none'}
           hf={{
             header: hfPhantom ? hfWithPhantom(header, hfPhantom, hfParsed?.headerImages) : header,
@@ -14542,105 +15252,126 @@ export function App() {
         />
       )}
       {pgNumModal && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(e) => e.target === e.currentTarget && setPgNumModal(null)}
-        >
-          <div className="modal pgnum-dialog" role="dialog" aria-label={t('appPageNumFormatTitle')}>
+        <ModalBackdrop onClose={() => setPgNumModal(null)}>
+          <div
+            className="modal pgnum-dialog dlg pg-dlg pg-one"
+            role="dialog"
+            aria-label={t('appPageNumFormatTitle')}
+          >
             <h2>{t('appPageNumFormatTitle')}</h2>
-            <label className="pgnum-row">
-              {t('appNumberFormat')}
-              <Dropdown
-                value={pgNumModal.fmt}
-                ariaLabel={t('appNumberFormat')}
-                options={[
-                  { value: 'decimal', label: '1, 2, 3, …' },
-                  { value: 'numberInDash', label: '- 1 -, - 2 -, - 3 -, …' },
-                  { value: 'lowerLetter', label: 'a, b, c, …' },
-                  { value: 'upperLetter', label: 'A, B, C, …' },
-                  { value: 'lowerRoman', label: 'i, ii, iii, …' },
-                  { value: 'upperRoman', label: 'I, II, III, …' },
-                  { value: 'chineseCounting', label: '一, 二, 三, …' },
-                ]}
-                onPick={(v) => setPgNumModal({ ...pgNumModal, fmt: v })}
-              />
-            </label>
-            <label className="pgnum-check">
-              <input
-                type="checkbox"
-                name="pgnum-chapter"
-                checked={pgNumModal.chapStyle !== ''}
-                onChange={(e) =>
-                  setPgNumModal({ ...pgNumModal, chapStyle: e.target.checked ? '1' : '' })
-                }
-              />
-              {t('appPgNumIncludeChapter')}
-            </label>
-            <label className={`pgnum-row pgnum-sub${pgNumModal.chapStyle ? '' : ' disabled'}`}>
-              {t('appPgNumChapterStyle')}
-              <select
-                name="pgnum-chapter-style"
-                disabled={!pgNumModal.chapStyle}
-                value={pgNumModal.chapStyle || '1'}
-                onChange={(e) => setPgNumModal({ ...pgNumModal, chapStyle: e.target.value })}
-              >
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((level) => (
-                  <option key={level} value={level}>
-                    {t('ribbonStyleHeadingN', { n: level })}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={`pgnum-row pgnum-sub${pgNumModal.chapStyle ? '' : ' disabled'}`}>
-              {t('appPgNumSeparator')}
-              <select
-                name="pgnum-chapter-sep"
-                disabled={!pgNumModal.chapStyle}
-                value={pgNumModal.chapSep}
-                onChange={(e) => setPgNumModal({ ...pgNumModal, chapSep: e.target.value })}
-              >
-                <option value="hyphen">-</option>
-                <option value="period">.</option>
-                <option value="colon">:</option>
-                <option value="emDash">—</option>
-                <option value="enDash">–</option>
-              </select>
-            </label>
-            <h3 className="pgnum-title">{t('appPgNumbering')}</h3>
-            <label className="pgnum-check">
-              <input
-                type="radio"
-                name="pgnum-restart"
-                checked={!pgNumModal.restart}
-                onChange={() => setPgNumModal({ ...pgNumModal, restart: false })}
-              />
-              {t('appContinueFromPrev')}
-            </label>
-            <div className="pgnum-row">
-              <label className="pgnum-check">
-                <input
-                  type="radio"
-                  name="pgnum-restart"
-                  checked={pgNumModal.restart}
-                  onChange={() => setPgNumModal({ ...pgNumModal, restart: true })}
-                />
-                {t('appStartAt')}
-              </label>
-              <input
-                type="number"
-                min={0}
-                aria-label={t('appStartAt')}
-                value={pgNumModal.start}
-                onChange={(e) =>
-                  setPgNumModal({ ...pgNumModal, start: e.target.value, restart: true })
-                }
-              />
+            <div className="dlg-body">
+              <div className="dlg-panel">
+                <section className="dlg-group">
+                  <div className="dlg-grid">
+                    <label className="pgnum-row dlg-field">
+                      <span className="dlg-label">{t('appNumberFormat')}</span>
+                      <Dropdown
+                        value={pgNumModal.fmt}
+                        ariaLabel={t('appNumberFormat')}
+                        options={[
+                          { value: 'decimal', label: '1, 2, 3, …' },
+                          { value: 'numberInDash', label: '- 1 -, - 2 -, - 3 -, …' },
+                          { value: 'lowerLetter', label: 'a, b, c, …' },
+                          { value: 'upperLetter', label: 'A, B, C, …' },
+                          { value: 'lowerRoman', label: 'i, ii, iii, …' },
+                          { value: 'upperRoman', label: 'I, II, III, …' },
+                          { value: 'chineseCounting', label: '\u4e00, \u4e8c, \u4e09, …' },
+                        ]}
+                        onPick={(v) => setPgNumModal({ ...pgNumModal, fmt: v })}
+                      />
+                    </label>
+                    <label className="pgnum-check dlg-check">
+                      <input
+                        type="checkbox"
+                        name="pgnum-chapter"
+                        checked={pgNumModal.chapStyle !== ''}
+                        onChange={(e) =>
+                          setPgNumModal({ ...pgNumModal, chapStyle: e.target.checked ? '1' : '' })
+                        }
+                      />
+                      {t('appPgNumIncludeChapter')}
+                    </label>
+                    <label
+                      className={`pgnum-row pgnum-sub dlg-field${pgNumModal.chapStyle ? '' : ' disabled'}`}
+                    >
+                      <span className="dlg-label">{t('appPgNumChapterStyle')}</span>
+                      <select
+                        name="pgnum-chapter-style"
+                        disabled={!pgNumModal.chapStyle}
+                        value={pgNumModal.chapStyle || '1'}
+                        onChange={(e) =>
+                          setPgNumModal({ ...pgNumModal, chapStyle: e.target.value })
+                        }
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((level) => (
+                          <option key={level} value={level}>
+                            {t('ribbonStyleHeadingN', { n: level })}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label
+                      className={`pgnum-row pgnum-sub dlg-field${pgNumModal.chapStyle ? '' : ' disabled'}`}
+                    >
+                      <span className="dlg-label">{t('appPgNumSeparator')}</span>
+                      <select
+                        name="pgnum-chapter-sep"
+                        disabled={!pgNumModal.chapStyle}
+                        value={pgNumModal.chapSep}
+                        onChange={(e) => setPgNumModal({ ...pgNumModal, chapSep: e.target.value })}
+                      >
+                        <option value="hyphen">-</option>
+                        <option value="period">.</option>
+                        <option value="colon">:</option>
+                        <option value="emDash">—</option>
+                        <option value="enDash">–</option>
+                      </select>
+                    </label>
+                  </div>
+                </section>
+                <section className="dlg-group">
+                  <h3 className="pgnum-title">{t('appPgNumbering')}</h3>
+                  <label className="pgnum-check dlg-check">
+                    <input
+                      type="radio"
+                      name="pgnum-restart"
+                      checked={!pgNumModal.restart}
+                      onChange={() => setPgNumModal({ ...pgNumModal, restart: false })}
+                    />
+                    {t('appContinueFromPrev')}
+                  </label>
+                  <div className="pgnum-row dlg-grid">
+                    <label className="pgnum-check dlg-check">
+                      <input
+                        type="radio"
+                        name="pgnum-restart"
+                        checked={pgNumModal.restart}
+                        onChange={() => setPgNumModal({ ...pgNumModal, restart: true })}
+                      />
+                      {t('appStartAt')}
+                    </label>
+                    <NumberSpin>
+                      <input
+                        type="number"
+                        min={0}
+                        aria-label={t('appStartAt')}
+                        value={pgNumModal.start}
+                        onChange={(e) =>
+                          setPgNumModal({ ...pgNumModal, start: e.target.value, restart: true })
+                        }
+                      />
+                    </NumberSpin>
+                  </div>
+                  {sections.length > 1 && (
+                    <p className="pgnum-hint">
+                      {t('appPgNumSectionN', {
+                        n: Math.min(activeSection, sections.length - 1) + 1,
+                      })}
+                    </p>
+                  )}
+                </section>
+              </div>
             </div>
-            {sections.length > 1 && (
-              <p className="pgnum-hint">
-                {t('appPgNumSectionN', { n: Math.min(activeSection, sections.length - 1) + 1 })}
-              </p>
-            )}
             <div className="modal-actions">
               <button onClick={() => setPgNumModal(null)}>{t('appCancel')}</button>
               <button className="btn-primary" onClick={applyPgNumFormat}>
@@ -14648,7 +15379,7 @@ export function App() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalBackdrop>
       )}
     </div>
   )

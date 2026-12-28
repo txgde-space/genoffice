@@ -10,6 +10,9 @@
   --accent: var(--excel-green);
   --accent-dark: var(--excel-green-dark);
   --accent-soft: var(--excel-green-soft);
+  /* the flat Office band (Docs' #f5f5f5 / dark #1a1a1a): every Sheets rule that
+     paints the frame (tab row, ribbon, status bar) reads it */
+  --ribbon-frame-bg: var(--ribbon-band-bg);
 
   --surface-hover: #edf1ee;
   /* ribbon toggle states match the slides ribbon (--hover / --active-bg):
@@ -22,7 +25,8 @@
   --radius-small: var(--radius-4);
   --radius-medium: var(--radius-6);
   --shadow-panel: 0 8px 24px rgb(0 0 0 / 10%);
-  --shadow-modal: 0 3px 30px rgb(0 0 0 / 8%);
+  /* a dialog stands on the undimmed sheet: Docs' modal shadow and hairline */
+  --shadow-modal: 0 12px 40px rgb(0 0 0 / 22%), 0 0 0 1px rgb(0 0 0 / 8%);
 
   /* sheets-local chrome shades */
   --sheets-error: #b3261e;
@@ -79,8 +83,6 @@
   --sheets-toast-ink: #fff;
   --sheets-toast-ok: #34c759;
   --sheets-on-accent-hover: rgb(255 255 255 / 22%);
-  --sheets-mask-bg: rgb(0 0 0 / 50%);
-  --sheets-mask-bg-strong: rgb(0 0 0 / 50%);
   --sheets-shadow-drop: 0 6px 20px rgb(0 0 0 / 14%), 0 1px 3px rgb(0 0 0 / 8%);
   --sheets-shadow-menu: 0 6px 20px rgb(0 0 0 / 18%);
   --sheets-shadow-pane: 0 4px 18px rgb(0 0 0 / 12%);
@@ -119,6 +121,7 @@
   --ribbon-active: #454545;
   --focus: rgb(52 168 83 / 40%);
   --shadow-panel: 0 8px 24px rgb(0 0 0 / 45%);
+  --shadow-modal: 0 20px 50px rgb(0 0 0 / 65%), 0 0 0 1px rgb(255 255 255 / 10%);
   --sheets-error: #e57373;
   --sheets-ai-error: #f28b82;
   --sheets-ai-error-border: rgb(242 139 130 / 45%);
@@ -156,6 +159,7 @@
     --ribbon-active: #454545;
     --focus: rgb(52 168 83 / 40%);
     --shadow-panel: 0 8px 24px rgb(0 0 0 / 45%);
+    --shadow-modal: 0 20px 50px rgb(0 0 0 / 65%), 0 0 0 1px rgb(255 255 255 / 10%);
     --sheets-error: #e57373;
     --sheets-ai-error: #f28b82;
     --sheets-ai-error-border: rgb(242 139 130 / 45%);
@@ -387,59 +391,7 @@ textarea:disabled {
   background: var(--hover);
 }
 
-/* Go To dialog: defined-name list, one row per name with its ref. */
-.goto-name-list {
-  max-height: 180px;
-  margin: 10px 0 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-}
-
-.goto-name-list li + li {
-  border-top: 1px solid var(--border);
-}
-
-.goto-name-list button {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font-size: 12px;
-  text-align: left;
-}
-
-.goto-name-list button:hover {
-  background: var(--surface-hover);
-}
-
-.goto-name-list button span {
-  color: var(--text-muted);
-}
-
 /* Queries & Connections: a row that can refresh here ends with a Refresh button. */
-.queries-list li {
-  display: flex;
-}
-
-.queries-list li > button:first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.queries-list .query-refresh {
-  flex: none;
-  width: auto;
-  border-left: 1px solid var(--border);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
 
 .excel-header {
   position: relative;
@@ -471,10 +423,10 @@ textarea:disabled {
  * ShapeGallerySelect / EditableMenuSelect -> .menu-select-drop; the ribbon
  * color tools -> .sheets-color-pop inline — the .sheets-color-pop-portal
  * variant is a child of body and is never trapped). Keying on the host also
- * keeps the header under a dialog's dim backdrop: html.genoffice-popover-open
+ * keeps the header under a dialog's backdrop: html.genoffice-popover-open
  * also fires for the Dropdown/ColorDropdown inside Format Cells, Name
  * Manager, Pivot, Consolidate, Subtotal, Advanced Filter and Insert Function,
- * all under .dialog-backdrop (z-index: 40) — and "dialogs always dismiss the
+ * all under .dialog-backdrop (z-index: 40, dialogs.css) — and "dialogs always dismiss the
  * popover first" covers only dialogs opened FROM a popover, not popovers
  * opened INSIDE a dialog. A folded group's popup is hosted here as well. */
 .excel-header:has(
@@ -582,15 +534,15 @@ html.genoffice-popover-open .ribbon-tabs {
   cursor: default;
 }
 
-/* AutoSave toggle in the tab row — same knob as the docs/slides ribbons,
-   with the Excel-green accent. */
+/* AutoSave leads the tab row, as in Office: label, then knob */
 .autosave-toggle {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
-  margin-left: 4px;
-  margin-right: 4px;
+  margin-left: 8px;
+  margin-right: 6px;
   -webkit-app-region: no-drag;
   user-select: none;
 }
@@ -635,13 +587,11 @@ html.genoffice-popover-open .ribbon-tabs {
   white-space: nowrap;
 }
 
-.workbook-status {
-  max-width: min(360px, 30vw);
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* a narrow window gives the tabs the room: the knob stays, its tip names it */
+@media (max-width: 960px) {
+  .autosave-text {
+    display: none;
+  }
 }
 
 /* Hovering a tab tints the label, it doesn't paint a box */
@@ -679,7 +629,8 @@ html.genoffice-popover-open .ribbon-tabs {
 .ribbon {
   display: flex;
   align-items: stretch;
-  gap: 2px;
+  /* no gap of its own: the room between groups is the .ribbon-sep cell */
+  gap: 0;
   /* ribbon text ink, a touch off the app's --text — same shade
      as the .inline-tools glyphs */
   color: var(--text-primary);
@@ -719,31 +670,30 @@ html.genoffice-popover-open .ribbon-tabs {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  padding: 2px 8px;
-}
-
-/* group separator: a hairline inset from the band's top/bottom, like the slides
-   ribbon's .ribbon-sep (a plain border-right would span the full 80px band).
-   The 2px inset matches the groups' vertical padding, so the line spans exactly
-   the tallest group content (the two 30px rows) — same inset across all three
-   apps. */
-.ribbon-group::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  right: 0;
-  bottom: 2px;
-  width: 1px;
-  background: var(--border);
-}
-
-/* The AI group leads the band in every app: 4px side padding like the
-   docs/slides .ribbon-group, so the Genspark mark sits at the same x. */
-.ribbon-group:has(.ai-entry) {
+  /* the docs/slides group inset, so the Genspark mark that leads the band sits
+     at the same x in every app */
   padding: 2px 4px;
 }
 
-.ribbon-group:last-child::after {
+/* The cell between two groups, the Docs band's .ribbon-sep with its numbers:
+   16px wide with the rule in its middle, so one group's content stands 24px
+   from the next and the rule has the same room on both sides. It is the one
+   thing on the row that may shrink, and it gives room back (down to 13px)
+   before anything overflows, so ribbon-fit's ladder starts only once the cells
+   are at their smallest. RibbonGroup renders one after every group; a cell
+   with no group after it is not shown.
+   The 2px inset matches the groups' vertical padding, so the line spans exactly
+   the tallest group content (the two 30px rows) — same inset across all three
+   apps. */
+.ribbon-sep {
+  --ribbon-rule: var(--border);
+  flex: 0 1 16px;
+  min-width: 13px;
+  margin: 2px 0;
+  background: linear-gradient(var(--ribbon-rule), var(--ribbon-rule)) center / 1px 100% no-repeat;
+}
+
+.ribbon-sep:not(:has(~ .ribbon-group)) {
   display: none;
 }
 
@@ -934,14 +884,12 @@ html.genoffice-popover-open .ribbon-tabs {
  * Small icon-beside-label rows keep their labels, like the docs compact band.
  */
 .ribbon-compact .ribbon {
-  /* Two px taller than the docs/slides/pdf band. This header's rows sit on
-     * .5px offsets, and against the 5px classic scrollbar lane Chromium rounds
-     * the scrolled content up: a 45px band offered 40, a 46px band measured
-     * 41 on macOS but still read scrollHeight 43 on Linux, where the Review
-     * tab's letterform glyphs (🧮 U+6587 🗨) sit on font-metric fractions no other
-     * tab hits. 48px gives the rounded content room without moving anything
-     * inside the band. */
-  height: 48px;
+  /* The shared compact band (RIBBON_BAND_COMPACT, the Docs / Slides / PDF
+     45px). It used to be 48px because the Review tab's letterform glyphs
+     (🧮 U+6587 🗨) sat on font-metric fractions on Linux and read a pixel or
+     two of overflow; every glyph is a sized SVG now and the scrollbar lane is
+     gone, so the band takes the suite's height. */
+  height: 45px;
   padding-top: 5px;
   padding-bottom: 1px;
   /* Linux fallback fonts carry emoji and CJK glyphs on line boxes up to
@@ -982,9 +930,9 @@ html.genoffice-popover-open .ribbon-tabs {
   border: 0;
 }
 
-/* Groups centre on the shorter band. */
+/* Groups centre on the shorter band, with the Docs compact band's 3px inset. */
 .ribbon-compact .ribbon-group {
-  padding: 0 4px;
+  padding: 0 3px;
 }
 
 /* Stacked rows become single rows — the docs treatment of .rb-col: the font
@@ -1027,7 +975,7 @@ html.genoffice-popover-open .ribbon-tabs {
  * tall); transposed to two rows it fits with room to spare. */
 .ribbon-compact .chart-grid {
   grid-template-columns: none;
-  grid-template-rows: repeat(2, auto);
+  grid-template-rows: auto;
   grid-auto-flow: column;
 }
 
@@ -1121,15 +1069,9 @@ html.genoffice-popover-open .ribbon-tabs {
     display: none;
   }
 
-  .ribbon {
-    gap: 1px;
-    /* keep the 6px 12px band padding: docs/slides never compact it, and a
-       narrower inset shifts the shared Genspark entry 2px when switching apps */
-  }
-
-  .ribbon-group {
-    padding: 2px 6px;
-  }
+  /* the band padding and the room between groups stay as they are: docs/slides
+     never narrow them by window width (a narrower inset shifts the shared
+     Genspark entry when switching apps); ribbon-fit's tight band does that */
 
   .number-format {
     min-width: 60px;
@@ -1202,9 +1144,7 @@ html.genoffice-popover-open .ribbon-tabs {
   height: 16px;
 }
 
-/* Excel's split Paste: the glyph pastes, the caret opens Paste Special.
-   The pair shares the tall button's hover plate; the caret half darkens on
-   its own so the two targets read apart. */
+/* Excel's split Paste: the glyph pastes, the caret opens Paste Special. */
 .ribbon-tool.large.split-large .tool-icon-row {
   gap: 0;
   padding: 0;
@@ -1233,11 +1173,6 @@ html.genoffice-popover-open .ribbon-tabs {
   align-self: stretch;
   place-items: center;
   width: 14px;
-  border-radius: 0 4px 4px 0;
-}
-
-.split-large-caret:hover {
-  background: var(--ribbon-active);
 }
 
 /* Tall buttons as Excel draws them: icon on top, a label allowed two lines
@@ -1248,9 +1183,17 @@ html.genoffice-popover-open .ribbon-tabs {
    entries keep the one-line metrics they share with Docs and Slides, and
    the compact band keeps its own. */
 .excel-header:not(.ribbon-compact) .ribbon-tool.large:not(.ai-entry) {
+  /* Docs' big button (.rb-big): 3px over the plate, 5px plate to caption; it
+     stands 3px down so plate and first caption line sit on Docs' lines
+     (glyph 47px, caption ink 86.5px in the window) */
+  top: 3px;
   justify-content: flex-start;
-  gap: 2px;
-  padding: 2px 4px;
+  gap: 5px;
+  /* Docs' 7px side padding, and no minimum width: the button hugs its plate
+     and caption, so neighbours stand 16px apart ink to ink (7 + the 2px gap
+     + 7) whatever their captions, as .rb-big does */
+  min-width: 0;
+  padding: 3px 7px;
 }
 
 .excel-header:not(.ribbon-compact) .ribbon-tool.large:not(.ai-entry) .tool-icon-row {
@@ -1270,20 +1213,17 @@ html.genoffice-popover-open .ribbon-tabs {
   text-align: center;
   white-space: normal;
   text-wrap: balance;
+  /* a caption breaks between words only. Chinese and Japanese names have no
+     spaces and were cut in two wherever they passed 64px: the two short lines
+     stood in the middle of a box that stayed 64px wide, so the button was up
+     to 39px wider than its ink and its neighbours looked spaced out. They stay
+     on one line, as Docs' captions do, and the button hugs them. */
+  word-break: keep-all;
 }
 
 /* A pressed tall button (the current view, Split while on, the current
-   chart type) shows one plate over icon and label, as Excel marks it. */
-.excel-header:not(.ribbon-compact) .ribbon-tool.large.is-current:not(.ai-entry),
-.excel-header:not(.ribbon-compact) .ribbon-tool.large.active:not(.ai-entry) {
-  border-radius: 4px;
-  background: var(--ribbon-active);
-}
-
-.excel-header:not(.ribbon-compact) .ribbon-tool.large.is-current:not(.ai-entry) .tool-icon-row,
-.excel-header:not(.ribbon-compact) .ribbon-tool.large.active:not(.ai-entry) .tool-icon-row {
-  background: transparent;
-}
+   chart type, Filter / Show Comments / Watch Window while on) presses its
+   glyph plate only — see the "pressed large button" rule further down. */
 
 /* AutoSum / Fill / Clear: three slim rows beside the tall Editing buttons. */
 .inline-tools.mini-stack {
@@ -1655,12 +1595,13 @@ html.genoffice-popover-open .ribbon-tabs {
  * compact density (⌥⌘K) keeps its own tuned metrics. Only horizontal values
  * change, so the 80px band height is untouched. */
 .excel-header:not(.ribbon-compact) .ribbon.ribbon-tight {
-  gap: 0;
   padding-inline: 6px;
 }
 
-.excel-header:not(.ribbon-compact) .ribbon-tight > .ribbon-group:not(:has(.ai-entry)) {
-  padding-inline: 5px;
+/* the cells may shrink to 8px: 16px from one group's content to the next, the
+   Docs tight band's minimum */
+.excel-header:not(.ribbon-compact) .ribbon-tight > .ribbon-sep {
+  min-width: 8px;
 }
 
 .excel-header:not(.ribbon-compact) .ribbon-tight .ribbon-tool.large,
@@ -2262,38 +2203,11 @@ button.check-item:hover {
   background: var(--hover);
 }
 
-.zoom-dialog .zoom-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 8px 12px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.zoom-dialog .zoom-choices legend {
-  padding: 0 4px;
-  font-size: 12px;
-  color: var(--text-dim);
-}
-
-.zoom-dialog .dialog-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.zoom-dialog .zoom-custom input[type='number'] {
-  width: 64px;
-  margin-left: 6px;
-}
-
 .app-shell.copilot-collapsed .sheet-body {
   grid-template-columns: 34px minmax(0, 1fr);
 }
 
-/* sidebar setting off: the rail is not mounted, so the sheet takes the whole row */
+/* the panel is closed: no rail is mounted (as in Docs), so the sheet takes the whole row */
 .app-shell.copilot-off .sheet-body {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -2349,7 +2263,7 @@ button.check-item:hover {
   z-index: 59;
   display: inline-flex;
   border: 1px solid var(--border);
-  border-radius: var(--radius-30);
+  border-radius: var(--radius-8);
   background: var(--surface);
   box-shadow: var(--sheets-shadow-menu);
 }
@@ -2367,8 +2281,8 @@ button.check-item:hover {
   gap: 5px;
   padding-block: 5px;
   padding-inline: 10px 8px;
-  border-start-start-radius: var(--radius-30);
-  border-end-start-radius: var(--radius-30);
+  border-start-start-radius: calc(var(--radius-8) - 1px);
+  border-end-start-radius: calc(var(--radius-8) - 1px);
   color: var(--color-ai-action);
 }
 
@@ -2376,8 +2290,8 @@ button.check-item:hover {
   justify-content: center;
   min-width: 24px;
   border-inline-start: 1px solid var(--border);
-  border-start-end-radius: var(--radius-30);
-  border-end-end-radius: var(--radius-30);
+  border-start-end-radius: calc(var(--radius-8) - 1px);
+  border-end-end-radius: calc(var(--radius-8) - 1px);
   color: var(--text);
 }
 
@@ -2385,103 +2299,10 @@ button.check-item:hover {
   background: var(--hover);
 }
 
+/* above the grid's own floating chrome; the look is shared (ai-ask-popover.css) */
 .ai-ask-pop {
-  position: fixed;
   z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-12);
-  background: var(--surface);
-  box-shadow: var(--sheets-shadow-menu);
   font-family: var(--gs-font-sans);
-}
-
-.ai-ask-pop-title {
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.ai-ask-pop-sub {
-  margin-top: -4px;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-}
-
-.ai-ask-pop-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-8);
-  outline: none;
-  background: var(--color-bg-page);
-  color: var(--color-text-primary);
-  font: inherit;
-  font-size: 14px;
-}
-
-.ai-ask-pop-input:focus {
-  border-color: var(--accent);
-}
-
-.ai-ask-pop-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ai-ask-chip {
-  padding: 4px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-30);
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.ai-ask-chip:hover {
-  background: var(--hover);
-  color: var(--color-text-primary);
-}
-
-.ai-ask-pop-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.ai-ask-cancel,
-.ai-ask-confirm {
-  padding: 6px 12px;
-  border-radius: var(--radius-6);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.ai-ask-cancel {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--color-text-secondary);
-}
-
-.ai-ask-confirm {
-  border: 1px solid transparent;
-  background: var(--color-ai-action);
-  color: var(--color-ai-action-text);
-}
-
-.ai-ask-confirm:hover:not(:disabled) {
-  background: var(--color-ai-action-hover);
-}
-
-.ai-ask-confirm:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 .copilot {
@@ -2798,7 +2619,7 @@ textarea:focus {
   overflow: auto;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-medium);
-  padding: 10px;
+  padding: 10px 10px 7px;
   background: var(--surface);
   box-shadow: var(--shadow-panel);
   font-size: 11px;
@@ -2855,22 +2676,45 @@ textarea:focus {
   border-color: var(--accent);
 }
 
-.chart-editor-error {
+/* the line kept for an error: 2px under its field, 5px over what follows, 14px in either place */
+.chart-editor .dlg-error-slot {
+  width: 0;
+  min-width: 100%;
+  height: 11px;
+  margin: -4px 0 1px;
+}
+
+.chart-editor-series .dlg-error-slot {
+  margin-top: -2px;
+}
+
+.chart-editor .dlg-error {
+  margin: 0;
+  /* clear of the field over it and of the buttons that stay at the bottom */
+  scroll-margin-block: 26px 44px;
+  overflow: hidden;
   color: var(--danger);
   font-size: 10px;
-  max-width: 210px;
+  line-height: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-editor input.chart-editor-range[aria-invalid='true'] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
 }
 
 /* Sticky footer: with many series the panel scrolls, but Apply/Cancel must
    stay reachable without scrolling to the end. */
 .chart-editor-actions {
   position: sticky;
-  bottom: -10px;
+  bottom: -7px;
   display: flex;
   justify-content: flex-end;
   gap: 6px;
-  margin: -2px -10px -10px;
-  padding: 8px 10px 10px;
+  margin: -2px -10px -7px;
+  padding: 5px 10px 7px;
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
@@ -3112,6 +2956,11 @@ textarea:focus {
   cursor: pointer;
 }
 
+/* it stands over the grid's own layers, and would show through an open dialog */
+body:has(.dialog-backdrop) .shape-delete-button {
+  visibility: hidden;
+}
+
 .shape-delete-button:not([data-ready='true']) {
   visibility: hidden;
 }
@@ -3314,43 +3163,6 @@ textarea:focus {
   border-left: 2px solid var(--sheets-excel-blue);
 }
 
-.allow-edit-list {
-  list-style: none;
-  margin: 0 0 10px;
-  padding: 0;
-  max-height: 180px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.allow-edit-list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.allow-edit-list li:last-child {
-  border-bottom: none;
-}
-
-.allow-edit-name {
-  font-weight: 600;
-  min-width: 90px;
-}
-
-.allow-edit-ref {
-  flex: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-.dialog-actions-inline {
-  margin-top: 8px;
-}
-
 .page-break-watermark {
   width: 100%;
   height: 100%;
@@ -3498,139 +3310,12 @@ textarea:focus {
   gap: 8px;
 }
 
-.chart-format-pane input[type='number'],
-.chart-format-pane input[type='text'],
-.chart-format-pane select {
+.chart-format-pane.gs-controls
+  .pane-section
+  label
+  > :is(.number-spin, .gs-dd, .color-dd, .dlg-input, input[type='range']) {
+  flex: none;
   width: 120px;
-  padding: 3px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  font-size: 12px;
-}
-
-.chart-format-pane input[type='range'] {
-  width: 110px;
-}
-
-/* Select Data dialog */
-.select-data-dialog {
-  width: 560px;
-}
-
-/* Combo mode: two extra columns (series type, secondary axis). */
-.select-data-dialog.combo {
-  width: 720px;
-}
-
-.select-data-rows {
-  display: flex;
-  max-height: 300px;
-  flex-direction: column;
-  overflow-y: auto;
-  gap: 6px;
-}
-
-.select-data-row {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 1.1fr 1.4fr 1.4fr auto;
-  gap: 6px;
-}
-
-.select-data-row.combo {
-  grid-template-columns: 1fr 1.15fr 1.15fr 0.75fr auto auto;
-}
-
-.select-data-head {
-  margin-bottom: 2px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.select-data-row input {
-  min-width: 0;
-  height: 26px;
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-}
-
-.select-data-row input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
-.select-data-row input::placeholder {
-  color: var(--text-muted);
-  opacity: 0.7;
-}
-
-.select-data-row select {
-  min-width: 0;
-  height: 26px;
-  padding: 0 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-}
-
-.select-data-row select:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
-.select-data-row input[type='checkbox'] {
-  justify-self: center;
-  height: auto;
-  padding: 0;
-  border: none;
-  background: transparent;
-  accent-color: var(--accent);
-}
-
-.select-data-row > span:last-child {
-  display: flex;
-  gap: 4px;
-}
-
-.select-data-row button {
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  border-radius: var(--radius-small);
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.select-data-row button:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.select-data-actions {
-  display: flex;
-  padding-top: 8px;
-  gap: 8px;
-}
-
-.select-data-actions button {
-  padding: 0 14px;
-}
-
-.select-data-actions button:hover:not(:disabled) {
-  background: var(--surface-hover);
 }
 
 /* Legend placement around the pie (right is the classic default). */
@@ -3870,969 +3555,9 @@ textarea:focus {
   cursor: pointer;
 }
 
-/* Format Cells dialog (⌘1) */
-.dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: grid;
-  place-items: center;
-  background: var(--sheets-mask-bg);
-  backdrop-filter: blur(4px);
-}
-
-.format-cells-dialog {
-  display: grid;
-  gap: 10px;
-  /* The tab row cannot compress below its labels, and the single grid column
-     sizes every row to that width — with a fixed 420px card, locales with
-     long tab labels (fr 490px, pl 528px measured) paint the fields, lists and
-     buttons past the card edge. Size the card to its widest incompressible
-     row instead; 420px stays the floor (en fits at 407px, so en/zh keep
-     today's exact size), the cap keeps small windows usable. The sample
-     <output> keeps overflow: hidden, so a long cell value contributes no
-     min-content and cannot widen the card. */
-  width: min-content;
-  min-width: 420px;
-  max-width: min(92vw, 560px);
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  padding: 14px;
-  background: var(--surface);
-  box-shadow: var(--shadow-modal);
-}
-
-.encrypted-workbook-password-dialog {
-  width: min(420px, calc(100vw - 32px));
-  min-width: 0;
-  gap: 14px;
-  padding: 18px;
-}
-
-.format-cells-dialog.encrypted-workbook-password-dialog header {
-  font-size: 15px;
-}
-
-.encrypted-workbook-password-dialog .dialog-body {
-  display: grid;
-  gap: 12px;
-  min-height: 0;
-}
-
-.encrypted-workbook-password-copy {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.encrypted-workbook-password-dialog label {
-  display: grid;
-  gap: 6px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.encrypted-workbook-password-dialog input[type='password'] {
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  color: var(--text);
-  background: var(--surface);
-  font-size: 13px;
-}
-
-.encrypted-workbook-password-dialog input[type='password']:focus-visible {
-  border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--sheets-focus-ring);
-}
-
-.encrypted-workbook-password-dialog .dialog-error {
-  margin: 0;
-}
-
-.format-cells-dialog header {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.dialog-tabs {
-  display: flex;
-  gap: 2px;
-  border-bottom: 1px solid var(--border);
-}
-
-.dialog-tabs button {
-  border: 0;
-  padding: 5px 12px;
-  background: transparent;
-  font-size: 12px;
-}
-
-.dialog-tabs button.active {
-  color: var(--accent-dark);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-
-.dialog-body {
-  min-height: 150px;
-}
-
-.dialog-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.dialog-grid label {
-  display: grid;
-  gap: 4px;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.dialog-grid select,
-.dialog-grid input:not([type='checkbox']):not([type='radio']) {
-  /* Fill the grid cell; intrinsic input width would otherwise force
-     narrow columns (e.g. the 3-column header/footer dialog) to overflow. */
-  width: 100%;
-  min-width: 0;
-  height: 26px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  padding: 0 6px;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-}
-
-.dialog-grid .dialog-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  align-self: end;
-}
-
-/* Autosave-recovery prompt (styled replacement for the native message box) */
-.recovery-dialog {
-  /* 400px was enough on macOS; Windows fonts/DPI plus a long filename
-     blew the implicit grid column past the card, so Restore sat outside. */
-  width: min(480px, calc(100vw - 32px));
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.recovery-dialog .dialog-body,
-.recovery-dialog .dialog-actions {
-  min-width: 0;
-}
-
-.recovery-dialog .dialog-actions {
-  flex-wrap: wrap;
-}
-
-.recovery-dialog .dialog-body {
-  display: grid;
-  gap: 10px;
-  min-height: 0;
-}
-
-.recovery-heading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.recovery-heading h2 {
-  margin: 0;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.recovery-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  color: var(--accent-dark);
-  background: var(--accent-soft);
-}
-
-.recovery-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.recovery-body {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.recovery-file {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-8);
-  padding: 8px 10px;
-  background: var(--surface-subtle);
-  font-size: 12px;
-}
-
-.recovery-file-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text);
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.recovery-file-time {
-  flex: none;
-  color: var(--text-tertiary);
-  font-size: 11px;
-}
-
-/* Format Cells → Number tab */
-.numfmt-tab {
-  display: grid;
-  grid-template-columns: 118px 1fr;
-  gap: 12px;
-}
-
-.numfmt-cats {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 3px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  align-self: start;
-}
-
-.numfmt-cats button {
-  border: 0;
-  padding: 4px 8px;
-  background: transparent;
-  border-radius: var(--radius-small);
-  font-size: 12px;
-  color: var(--text);
-  text-align: start;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.numfmt-cats button:hover:not(.active) {
-  background: var(--surface-hover);
-}
-
-.numfmt-cats button.active {
-  background: var(--accent);
-  color: var(--sheets-on-accent);
-}
-
-.numfmt-body {
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  min-width: 0;
-}
-
-.numfmt-field {
-  display: grid;
-  gap: 4px;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.numfmt-field select,
-.numfmt-field input {
-  height: 26px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  padding: 0 6px;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-}
-
-.numfmt-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.numfmt-body .dialog-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.numfmt-sample output {
-  min-height: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  padding: 4px 6px;
-  font-size: 12px;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.numfmt-list {
-  display: flex;
-  flex-direction: column;
-  max-height: 138px;
-  overflow-y: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-}
-
-.numfmt-list button {
-  flex: 0 0 auto;
-  border: 0;
-  padding: 3px 8px;
-  background: transparent;
-  font-size: 12px;
-  color: var(--text);
-  text-align: start;
-  white-space: nowrap;
-}
-
-.numfmt-list button:hover:not(.active) {
-  background: var(--surface-hover);
-}
-
-.numfmt-list button.red {
-  color: var(--danger);
-}
-
-.numfmt-list button.active {
-  background: var(--accent);
-  color: var(--sheets-on-accent);
-}
-
-.numfmt-note {
-  margin: 0;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-/* Genspark DS modal footer buttons: secondary = bg-subtle, primary = black (#232425) */
-.dialog-actions button,
-.select-data-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
-  /* .primary-action/.secondary set min-height: 34px globally; the DS sm size wins here */
-  min-height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 12px;
-  background: var(--color-bg-page);
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.dialog-actions button:hover:not(:disabled),
-.select-data-actions button:hover:not(:disabled) {
-  background: var(--color-bg-subtle);
-  color: var(--color-text-primary);
-}
-
-.dialog-actions button:active:not(:disabled),
-.select-data-actions button:active:not(:disabled) {
-  filter: brightness(0.88);
-  transform: scale(0.98);
-}
-
-.dialog-actions button:focus-visible,
-.select-data-actions button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--sheets-focus-ring);
-}
-
-.dialog-actions button:disabled,
-.select-data-actions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.dialog-actions button.primary,
-.dialog-actions .primary-action,
-.select-data-actions button.primary {
-  border-color: var(--color-btn-primary);
-  background: var(--color-btn-primary);
-  color: var(--color-btn-primary-text);
-}
-
-.dialog-actions button.primary:hover:not(:disabled),
-.dialog-actions .primary-action:hover:not(:disabled),
-.select-data-actions button.primary:hover:not(:disabled) {
-  border-color: var(--color-btn-primary-hover);
-  background: var(--color-btn-primary-hover);
-  color: var(--color-btn-primary-text);
-}
-
-.dialog-actions button {
-  min-width: 68px;
-}
-
-/* Consolidate dialog */
-.dialog-grid .dialog-span {
-  grid-column: 1 / -1;
-}
-
-.cells-dialog {
-  min-width: 280px;
-}
-
-.cells-dialog-body {
-  display: grid;
-  gap: 8px;
-  min-height: 0;
-  font-size: 12px;
-  color: var(--text);
-}
-
-/* Pivot dialog: long localized labels and stacked field rows outgrow the
-   shared 420px card, so it gets its own bounds and a scrolling body. */
-.format-cells-dialog.pivot-dialog {
-  display: flex;
-  flex-direction: column;
-  width: auto;
-  max-width: min(92vw, 640px);
-  max-height: 88vh;
-}
-
-.pivot-dialog .dialog-grid {
-  min-height: 0;
-  overflow: auto;
-}
-
-/* fieldsets don't shrink below min-content unless min-width is reset */
-.pivot-dialog .dialog-grid fieldset {
-  min-width: 0;
-}
-
-.input-row {
-  display: flex;
-  gap: 6px;
-}
-
-.input-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-.reference-list {
-  grid-column: 1 / -1;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-  max-height: 130px;
-  overflow-y: auto;
-}
-
-.reference-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  padding: 3px 6px;
-}
-
-/* Insert Function dialog */
-.insert-function-dialog {
-  width: 460px;
-}
-
-.fn-filter-row {
-  display: flex;
-  gap: 8px;
-}
-
-.fn-filter-row input {
-  flex: 1;
-}
-
-.fn-list {
-  display: flex;
-  flex-direction: column;
-  max-height: 240px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-}
-
-.fn-row {
-  display: grid;
-  gap: 2px;
-  padding: 5px 8px;
-  border: none;
-  border-bottom: 1px solid var(--surface-subtle);
-  background: var(--surface);
-  text-align: left;
-  font-size: 12px;
-}
-
-.fn-row span {
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fn-row:hover {
-  background: var(--surface-hover);
-}
-
-.fn-syntax {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.fn-row.active {
-  background: var(--accent-soft);
-}
-
-.fn-syntax code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-}
-
-.dialog-floating {
-  position: fixed;
-  top: 120px;
-  right: 24px;
-  z-index: 40;
-}
-
-.function-args-dialog {
-  width: 460px;
-  min-width: 0;
-  box-shadow: var(--shadow-menu);
-}
-
-.function-args-dialog.collapsed {
-  width: 360px;
-}
-
-.fn-args-name {
-  margin: 0;
-  font-weight: 600;
-}
-
-.fn-args-rows {
-  display: grid;
-  gap: 6px;
-  max-height: 40vh;
-  overflow-y: auto;
-}
-
-.fn-args-row {
-  display: grid;
-  grid-template-columns: 110px 1fr 120px;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.fn-args-row label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-muted);
-}
-
-.fn-args-row label.required {
-  font-weight: 700;
-  color: var(--text);
-}
-
-.fn-args-row output {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-}
-
-.fn-args-pick {
-  flex: none;
-  padding: 2px 8px;
-}
-
-.fn-args-call-result {
-  margin: 0;
-  min-height: 1.2em;
-  text-align: right;
-  color: var(--text-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-}
-
-.fn-args-result {
-  margin: 0;
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
-}
-
-/* Insert Symbol dialog */
-.symbol-grid {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
-  max-height: 240px;
-  overflow-y: auto;
-  margin-bottom: 8px;
-}
-
-.symbol-grid button {
-  height: 30px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--surface);
-  font-size: 16px;
-  line-height: 1;
-}
-
-.symbol-grid button:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-/* Insert Screenshot dialog */
-.screenshot-dialog {
-  width: 520px;
-}
-
-.screenshot-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  max-height: 300px;
-  overflow-y: auto;
-  margin-bottom: 8px;
-}
-
-.screenshot-grid button {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--surface);
-  font-size: 11px;
-}
-
-.screenshot-grid button:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-.screenshot-grid button.capturing {
-  opacity: 0.6;
-}
-
-.screenshot-grid img {
-  width: 100%;
-  height: 84px;
-  object-fit: contain;
-}
-
-.screenshot-grid span {
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Insert Icons dialog */
-.icons-dialog {
-  width: 560px;
-}
-
-/* nine categories are wider than the card: they wrap instead of widening
-   the single grid column (and with it the grid and the actions) past it */
-.icons-dialog .dialog-tabs {
-  flex-wrap: wrap;
-}
-
-.icons-dialog .dialog-tabs button {
-  white-space: nowrap;
-}
-
-.icons-toolbar {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 14px 0;
-}
-
-.icons-toolbar input {
-  flex: 1;
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--surface);
-  font-size: 12px;
-}
-
-.icons-colors {
-  display: flex;
-  gap: 4px;
-}
-
-.icons-colors button {
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-}
-
-.icons-colors button.active {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.icons-grid {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
-  max-height: 300px;
-  overflow-y: auto;
-}
-
-.icons-grid button {
-  display: grid;
-  place-items: center;
-  height: 40px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-small);
-  background: none;
-  font-size: 24px;
-}
-
-.icons-grid button:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-/* Equation dialog */
-.equation-dialog {
-  width: 560px;
-}
-
-.equation-presets {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.equation-presets button {
-  display: grid;
-  place-items: center;
-  min-height: 52px;
-  padding: 4px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: none;
-  font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', serif;
-  font-size: 13px;
-}
-
-.equation-presets button:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-.equation-latex {
-  width: 100%;
-  margin-top: 10px;
-  padding: 5px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--surface);
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
-}
-
-.equation-preview {
-  display: grid;
-  place-items: center;
-  min-height: 90px;
-  margin-top: 10px;
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-}
-
-.equation-error {
-  padding: 0 12px;
-  color: var(--danger);
-  font-size: 12px;
-}
-
-/* Recommended Charts dialog */
-.recommended-charts-dialog {
-  width: 640px;
-  max-width: min(92vw, 640px);
-}
-
-.recommended-charts-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  max-height: 340px;
-  overflow-y: auto;
-}
-
-.recommended-charts-grid button {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--surface);
-  text-align: left;
-  font-size: 11px;
-}
-
-.recommended-charts-grid button:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-.recommended-charts-grid svg {
-  width: 100%;
-  height: auto;
-  background: var(--surface);
-}
-
-.recommended-charts-grid span {
-  color: var(--text-secondary);
-}
-
-/* Insert/Edit Link dialog */
-.link-dialog {
-  width: 420px;
-}
-.link-dialog .dialog-body label {
-  display: grid;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.link-dialog .dialog-body input {
-  padding: 6px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  font-size: 13px;
-}
-
-/* Sort / Remove Duplicates dialogs */
-.sort-dialog {
-  width: 420px;
-}
-.sort-dialog .dialog-note,
-.format-cells-dialog .dialog-note {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.format-cells-dialog .dialog-note {
-  grid-column: 1 / -1;
-}
-.name-manager-dialog {
-  width: 520px;
-}
-.name-manager-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 10px;
-  font-size: 12px;
-}
-.name-manager-table th,
-.name-manager-table td {
-  text-align: left;
-  padding: 4px 6px;
-  border-bottom: 1px solid var(--border);
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.name-manager-table tbody tr {
-  cursor: pointer;
-}
-.name-manager-table tbody tr.selected {
-  background: var(--accent-soft);
-}
-.name-manager-empty {
-  color: var(--text-muted);
-}
+/* the PivotTable Fields pane's message */
 .dialog-error {
   color: var(--sheets-error);
-}
-.sort-header-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  margin-bottom: 10px;
-}
-.sort-level {
-  display: grid;
-  grid-template-columns: 60px 1fr 90px;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 12px;
 }
 
 .styles-row.as-button {
@@ -4845,125 +3570,6 @@ textarea:focus {
 }
 .styles-row.as-button:hover {
   color: var(--accent-dark);
-}
-
-/* AI settings modal (ported from apps/docs' SettingsModal, excel-green themed) */
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--sheets-mask-bg-strong);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-}
-
-.modal {
-  width: 440px;
-  background: var(--surface);
-  border-radius: 16px;
-  padding: 22px 24px;
-  box-shadow: var(--shadow-modal);
-}
-
-.modal h2 {
-  margin: 0 0 16px;
-  font-size: 17px;
-}
-
-.modal label {
-  display: block;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 12px;
-}
-
-.modal input,
-.modal select {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  height: 34px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  padding: 0 10px;
-  font-size: 13px;
-  outline: none;
-  background: var(--surface);
-}
-
-.modal input:focus,
-.modal select:focus {
-  border-color: var(--accent);
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.btn-primary {
-  height: 34px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--sheets-on-accent);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.btn-primary:hover {
-  background: var(--accent-dark);
-}
-
-.btn-ghost {
-  border: none;
-  background: none;
-  color: var(--accent);
-  font-size: 13px;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 12px;
-}
-
-.btn-ghost:hover {
-  background: var(--surface-hover);
-}
-
-.provider-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 16px;
-}
-
-.provider-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  border-radius: 999px;
-  padding: 5px 13px;
-  font-size: 12.5px;
-  cursor: pointer;
-  color: inherit;
-}
-
-.provider-tab:hover {
-  border-color: var(--accent);
-}
-
-.provider-tab-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-dark);
-  font-weight: 600;
 }
 
 .provider-dot {
@@ -4985,25 +3591,6 @@ textarea:focus {
   overflow-y: auto;
   padding: 32px 16px;
   font-family: var(--gs-font-sans);
-}
-
-.ai-chat-empty {
-  margin-top: 36px;
-  padding: 0 10px;
-  text-align: center;
-}
-
-.ai-chat-empty-title {
-  font-size: var(--text-body-lg);
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin-bottom: 8px;
-}
-
-.ai-chat-empty-body {
-  color: var(--color-text-secondary);
-  font-size: var(--text-small);
-  line-height: 1.5;
 }
 
 /* Chat messages (scaled to the 14px panel): user = gray pill, AI = plain text without a bubble, no accent colors */
@@ -5072,11 +3659,11 @@ textarea:focus {
 .ai-md ul,
 .ai-md ol {
   margin-bottom: 20px;
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 
 .ai-md li {
-  margin-left: 20px;
+  margin-inline-start: 20px;
   line-height: 28px;
 }
 
@@ -5125,42 +3712,6 @@ textarea:focus {
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.5;
-}
-
-/* Inline "Applied N edits [Undo]" banner shown after auto-apply */
-.ai-auto-applied {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.ai-auto-applied-text {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.ai-undo-btn {
-  padding: 2px 8px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 11.5px;
-  cursor: pointer;
-  transition: background 0.1s;
-}
-
-.ai-undo-btn:hover {
-  background: var(--accent);
-  color: var(--sheets-on-accent);
-  border-color: var(--accent);
 }
 
 /* Thinking indicator (white background, no container):
@@ -5275,7 +3826,7 @@ textarea:focus {
   display: inline-block;
   width: 6px;
   height: 1em;
-  margin-left: 2px;
+  margin-inline-start: 2px;
   border-radius: 1px;
   background: var(--color-text-secondary);
   vertical-align: text-bottom;
@@ -5614,28 +4165,6 @@ textarea:focus {
 }
 
 /* ─── Slicer ─────────────────────────────────────────────────────────── */
-
-/* Field picker: grid of button tiles */
-.slicer-picker-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 4px 18px 10px;
-}
-
-.slicer-picker-field {
-  padding: 6px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.slicer-picker-field:hover {
-  border-color: var(--accent);
-  color: var(--accent-dark);
-}
 
 /* Slicer overlay stack on the right side of the worksheet */
 .slicer-stack {
@@ -5984,62 +4513,6 @@ textarea:focus {
   cursor: crosshair !important;
 }
 
-/* Watch Window: floating non-modal panel (Formulas > Watch Window) */
-.watch-window {
-  position: fixed;
-  right: 18px;
-  bottom: 64px;
-  width: 420px;
-  max-height: 320px;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--sheets-shadow-slicer);
-  overflow: hidden;
-  z-index: 1000;
-}
-
-.watch-window header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px 6px 10px;
-  background: var(--accent);
-  color: var(--sheets-on-accent);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.watch-title {
-  flex: 1;
-}
-
-.watch-add,
-.watch-close {
-  border: none;
-  background: transparent;
-  color: var(--sheets-on-accent);
-  font-size: 12px;
-  line-height: 1;
-  padding: 3px 6px;
-  cursor: pointer;
-  border-radius: 4px;
-}
-
-.watch-add:hover,
-.watch-close:hover {
-  background: var(--sheets-on-accent-hover);
-}
-
-.watch-empty {
-  margin: 0;
-  padding: 14px 12px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
 /* View ▸ Page Layout: the printed pages laid over the grid canvas, which
    keeps the formula bar and the sheet tabs in reach. */
 .page-layout-view {
@@ -6086,52 +4559,6 @@ textarea:focus {
   background: var(--accent-soft);
 }
 
-.watch-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  overflow-y: auto;
-}
-
-.watch-table th,
-.watch-table td {
-  padding: 4px 8px;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-  max-width: 130px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.watch-table th {
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.watch-formula {
-  font-family: ui-monospace, monospace;
-}
-
-.watch-gone td {
-  text-decoration: line-through;
-  color: var(--text-muted);
-}
-
-.watch-remove {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  border-radius: 4px;
-  padding: 2px 4px;
-}
-
-.watch-remove:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
 /* View > Formula Bar toggle: an app-level setting (not in the file), hiding
    Univer's formula-bar row; the flex workbench reflows the grid below. */
 #univer-container.formula-bar-hidden [data-u-comp='formula-bar'] {
@@ -6143,25 +4570,6 @@ textarea:focus {
    with the themed Dropdown doesn't shift layout (reference: the matching
    block in apps/slides styles.css). */
 
-/* dialog fields: fill the grid cell like the old `.dialog-grid select`
-   (100% × 26px) / `.numfmt-field select` rules */
-.dialog-grid .gs-dd,
-.numfmt-field .gs-dd {
-  width: 100%;
-  min-width: 0;
-}
-
-.dialog-grid .gs-dd-btn,
-.numfmt-field .gs-dd-btn {
-  border-radius: var(--radius-small);
-}
-
-/* pivot rows: the field pickers keep their old inline flex: 1 stretch */
-.pivot-dialog .gs-dd.pivot-dd-grow {
-  flex: 1;
-  min-width: 0;
-}
-
 /* floating chart editor: old `.chart-editor select` was 120px+ × 24px, 11px type */
 .chart-editor .gs-dd {
   min-width: 120px;
@@ -6172,31 +4580,8 @@ textarea:focus {
   font-size: 11px;
 }
 
-/* chart format pane: old `.chart-format-pane select` was a fixed 120px */
-.chart-format-pane .gs-dd {
-  width: 120px;
-}
-
-/* custom-sort dialog: the old .select-like triggers were 28px tall; widths
-   come from the .sort-level grid columns */
-.sort-level .gs-dd {
-  min-width: 0;
-}
-
-.sort-level .gs-dd-btn {
-  height: 28px;
-}
-
-/* Insert Function filter row: a floor so the trigger doesn't resize with
-   each picked category (the old select sized to its longest option) */
-.fn-filter-row .gs-dd {
-  flex-shrink: 0;
-  min-width: 120px;
-}
-
 /* Excel split color tools: the glyph applies the current color, the slim
-   caret opens the palette. The pair reads as one control — shared hover
-   tint, individually highlighted halves (docs-ribbon parity). */
+   caret opens the palette. */
 .inline-tools .menu-select.color-split {
   display: inline-flex;
   align-items: stretch;
@@ -6204,7 +4589,6 @@ textarea:focus {
 
 .inline-tools .color-split .color-tool {
   min-width: 24px;
-  border-radius: var(--radius-small) 0 0 var(--radius-small);
 }
 
 .inline-tools .color-tool-caret {
@@ -6215,21 +4599,11 @@ textarea:focus {
   height: 30px;
   padding: 0;
   cursor: pointer;
-  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  border-radius: var(--radius-small);
 }
 
 .inline-tools .color-tool-caret .chev {
   margin-left: 0;
-}
-
-.inline-tools .color-split:hover .color-tool:not(:disabled),
-.inline-tools .color-split:hover .color-tool-caret:not(:disabled) {
-  background: var(--ribbon-hover);
-}
-
-.inline-tools .color-tool-caret:hover:not(:disabled),
-.inline-tools .color-tool-caret.is-active {
-  background: var(--ribbon-active, var(--ribbon-hover));
 }
 
 /* Border dropdown entries: glyph + label, Excel-style; the drop sits inside
@@ -6247,238 +4621,12 @@ textarea:focus {
   background: transparent;
 }
 
-/* Find & Replace panel (Ctrl+F / Ctrl+H): Excel-style modeless dialog.
-   Sits above the grid but below modal dialog backdrops (z 900+), so Format
-   Cells and friends still cover it. */
-.find-replace-panel {
-  position: fixed;
-  top: 96px;
-  right: 24px;
-  z-index: 120;
-  display: grid;
-  gap: 10px;
-  width: min(560px, calc(100vw - 32px));
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  padding: 14px;
-  background: var(--surface);
-  box-shadow: var(--shadow-modal);
-}
-
-.find-replace-panel header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: move;
-  user-select: none;
-  touch-action: none;
-}
-
-.find-replace-panel .fr-close {
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 16px;
-  line-height: 1;
-  padding: 2px 6px;
-  border-radius: var(--radius-small);
-  cursor: pointer;
-}
-
-.find-replace-panel .fr-close:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.find-replace-panel .fr-grid {
-  display: grid;
-  gap: 10px;
-}
-
-.find-replace-panel .fr-grid > label {
-  display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.find-replace-panel .fr-grid input:not([type='checkbox']),
-.find-replace-panel .fr-options select {
-  width: 100%;
-  min-width: 0;
-  height: 26px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  padding: 0 6px;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-}
-
-.find-replace-panel .fr-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.find-replace-panel .fr-options label {
-  display: grid;
-  gap: 4px;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.find-replace-panel .fr-checks {
-  display: flex;
-  gap: 16px;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.find-replace-panel .fr-status {
-  min-height: 16px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.find-replace-panel .fr-actions {
-  flex-wrap: wrap;
-}
-
-.find-replace-panel .fr-results {
-  display: grid;
-  gap: 6px;
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-}
-
-.find-replace-panel .fr-results table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  display: block;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-.find-replace-panel .fr-results th,
-.find-replace-panel .fr-results td {
-  text-align: start;
-  padding: 3px 8px;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 260px;
-}
-
-.find-replace-panel .fr-results th {
-  color: var(--text-muted);
-  font-weight: 500;
-  position: sticky;
-  top: 0;
-  background: var(--surface);
-}
-
-.find-replace-panel .fr-results tbody tr {
-  cursor: pointer;
-}
-
-.find-replace-panel .fr-results tbody tr:hover {
-  background: var(--hover);
-}
-
-.find-replace-panel .fr-results-count {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-/* Spelling panel (F7 / Review ▸ Proofing) rides the find-replace panel chrome;
-   these only add its note line, selected row and the suggestion chips. */
-
-.find-replace-panel .spell-note {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.find-replace-panel .fr-results tbody tr.spell-selected {
-  background: var(--accent-soft);
-}
-
-.find-replace-panel .spell-detail {
-  display: grid;
-  gap: 8px;
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-}
-
-.find-replace-panel .spell-detail-text {
-  display: grid;
-  gap: 2px;
-  font-size: 12px;
-  word-break: break-word;
-}
-
-.find-replace-panel .spell-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.find-replace-panel .spell-suggestion {
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--accent-dark);
-  padding: 3px 10px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.find-replace-panel .spell-suggestion:hover {
-  background: var(--hover);
-}
-
-.find-replace-panel .spell-no-suggestion {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.find-replace-panel .spell-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 /* The stock Univer find dialog is replaced by .find-replace-panel; it still
    mounts (its controller carries the find-session lifecycle) but must never
    show. Keyed on the component marker because the portal wrapper carries no
    stable class. */
 body > div:has([data-u-comp='find-replace-dialog']) {
   display: none !important;
-}
-
-.protect-sheet-allow {
-  list-style: none;
-  margin: 0 0 10px;
-  padding: 6px 10px;
-  max-height: 220px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  columns: 2;
-}
-
-.protect-sheet-allow label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 0;
-  break-inside: avoid;
 }
 
 /* Table Design tab: name box, option checks and the styles gallery. Swatch
@@ -6491,8 +4639,7 @@ body > div:has([data-u-comp='find-replace-dialog']) {
   font-size: 11px;
   color: var(--text-muted);
 }
-.table-name-input,
-.table-range-input {
+.table-name-input {
   width: 100%;
   box-sizing: border-box;
   padding: 3px 6px;
@@ -6502,10 +4649,6 @@ body > div:has([data-u-comp='find-replace-dialog']) {
   color: var(--text);
   font: inherit;
   font-size: 12px;
-}
-.table-range-input {
-  margin: 6px 0 10px;
-  font-family: ui-monospace, monospace;
 }
 .table-options .check-item[disabled] {
   opacity: 0.5;
@@ -6571,81 +4714,6 @@ body > div:has([data-u-comp='find-replace-dialog']) {
   border-radius: 1px;
   background: var(--text-muted);
   opacity: 0.6;
-}
-
-.fill-series-groups {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-.fill-series-groups fieldset {
-  min-width: 0;
-  flex: 1;
-  display: grid;
-  gap: 6px;
-  padding: 6px 10px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.fill-series-groups fieldset:disabled {
-  opacity: 0.5;
-}
-
-.fill-series-groups .dialog-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.paste-special-body {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 16px;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.paste-special-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 8px 12px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.paste-special-group legend {
-  padding: 0 4px;
-  color: var(--text-dim);
-}
-
-.paste-special-types {
-  grid-row: span 2;
-}
-
-.paste-special-flags {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0 12px;
-}
-
-.paste-special-body .dialog-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.paste-special-body .dialog-check.is-disabled {
-  color: var(--text-dim);
-}
-
-.paste-special-body + .dialog-actions .secondary:first-child {
-  margin-right: auto;
 }
 
 /* Excel-style sheet-tab context menu (replaces Univer's footer tab menu). */
@@ -6720,61 +4788,6 @@ body > div:has([data-u-comp='find-replace-dialog']) {
 
 [data-u-comp='slide-tab-item'][data-grouped='true'] {
   box-shadow: inset 0 -2px 0 0 var(--accent) !important;
-}
-
-.sheet-tab-dialog {
-  min-width: 320px;
-}
-
-.sheet-tab-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-}
-
-.sheet-tab-select {
-  width: 100%;
-  padding: 2px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.sheet-tab-select option {
-  padding: 3px 6px;
-}
-
-.sheet-tab-list {
-  display: flex;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 4px;
-}
-
-.sheet-tab-list [role='option'] {
-  padding: 4px 8px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.sheet-tab-list [role='option'].selected {
-  background: var(--accent-soft);
-  color: var(--accent-dark);
-}
-
-.sheet-tab-dialog .dialog-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
 }
 
 /* Blink refuses to place a caret (and drops typed keys) in an empty editable
@@ -7016,92 +5029,59 @@ body > div:has([data-u-comp='find-replace-dialog']) {
   font-size: 11px;
 }
 
-/* Print with Preview */
-.format-cells-dialog.print-dialog {
-  width: min(96vw, 1100px);
-  max-width: 96vw;
-  height: min(92vh, 760px);
-  grid-template-rows: auto 1fr auto auto;
-  min-width: 0;
-}
-
-.print-dialog-body {
+/* Number-stored-as-text hover card: unlike the comment tooltip it carries
+   buttons, so it takes pointer events and survives the move into itself. */
+.num-text-card {
+  position: fixed;
+  z-index: 130;
+  width: 264px;
   display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 14px;
-  min-height: 0;
-}
-
-.print-settings {
-  align-content: start;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.print-pages-row {
-  display: grid;
-  grid-template-columns: 1fr 56px 56px;
   gap: 6px;
-}
-
-.print-preview {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  min-height: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--surface-subtle);
-}
-
-.print-preview-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.print-preview-bar button {
-  min-width: 28px;
-  height: 24px;
+  padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+  font-size: 12px;
+}
+
+.num-text-card-title {
+  font-weight: 600;
+}
+
+.num-text-card-body {
+  color: var(--text-secondary);
+}
+
+.num-text-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.num-text-card-actions button {
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
   background: var(--surface);
   color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
 }
 
-.print-preview-bar button:disabled {
-  opacity: 0.4;
+.num-text-card-actions button:hover {
+  background: var(--hover);
 }
 
-.print-preview-spacer {
-  flex: 1;
+.num-text-card-actions .num-text-card-convert {
+  border-color: var(--color-btn-primary);
+  background: var(--color-btn-primary);
+  color: var(--color-btn-primary-text);
 }
 
-.print-preview-pane {
-  position: relative;
-  min-height: 0;
-  overflow: auto;
-  display: grid;
-  place-items: center;
-  padding: 12px;
-}
-
-.print-preview-page {
-  position: relative;
-  overflow: hidden;
-  box-shadow: var(--shadow-modal);
-}
-
-.print-preview-page iframe {
-  position: absolute;
-  left: 0;
-  top: 0;
-  border: 0;
-  transform-origin: 0 0;
-  pointer-events: none;
+.num-text-card-actions .num-text-card-convert:hover {
+  border-color: var(--color-btn-primary-hover);
+  background: var(--color-btn-primary-hover);
 }
 
 /* PivotTable Fields pane */
@@ -7364,70 +5344,6 @@ body > div:has([data-u-comp='find-replace-dialog']) {
   height: 100%;
 }
 
-.visual-dialog .dialog-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.visual-dialog-textarea {
-  width: 100%;
-  min-height: 72px;
-  resize: vertical;
-}
-
-.visual-dialog-field {
-  display: grid;
-  grid-template-columns: 90px 1fr auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.visual-dialog-field input {
-  min-width: 0;
-}
-
-.visual-dialog-size,
-.visual-dialog-placement {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.visual-dialog-remove {
-  align-self: flex-start;
-}
-
-/* ── Withholding cells from the model ─────────────────────────────────────
- * The dialog itself wears the app's .modal-backdrop / .modal chrome; only
- * the three pieces unique to a redaction are added here. The placeholder
- * preview is the important one: it is the literal text the model will read,
- * so the reader has to see it before committing to the mark. */
-.redact-dialog-desc {
-  display: block;
-  margin-bottom: 6px;
-  line-height: 1.5;
-}
-
-.redact-dialog-range {
-  margin: 0 0 12px;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.redact-dialog-preview {
-  margin: 0 0 12px;
-  padding: 6px 8px;
-  border-radius: var(--radius-small);
-  font-family: 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 12px;
-  word-break: break-all;
-  color: var(--color-brand-secondary);
-  background: var(--color-bg-subtle);
-  border: 1px solid var(--color-border-default);
-}
-
 /* A note's picture has nowhere to go inside Univer's note popup, so it gets a
    pane of its own. Both panes want the right edge, so each steps aside while
    the other is open rather than covering it. */
@@ -7607,7 +5523,7 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
 .streamed-filter-panel {
   box-sizing: border-box;
   width: min(400px, 90vw);
-  padding: 16px;
+  padding: 16px 16px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
@@ -7625,8 +5541,8 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   gap: 6px;
 }
 
-.streamed-filter-panel button,
-.streamed-filter-search {
+/* the sort buttons come from the engine: in the panel's own ink, in dark as well */
+.streamed-filter-panel button:not(.gs-btn) {
   border: 1px solid var(--border);
   border-radius: 5px;
   background: transparent;
@@ -7634,7 +5550,7 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   padding: 4px 8px;
 }
 
-.streamed-filter-panel button:disabled {
+.streamed-filter-panel button:not(.gs-btn):disabled {
   opacity: 0.45;
 }
 
@@ -7643,17 +5559,9 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   margin-block: 8px;
 }
 
-.streamed-filter-tabs button[aria-pressed='true'] {
-  background: color-mix(in srgb, currentColor 8%, transparent);
-}
-
-.streamed-filter-search,
 .streamed-filter-checklist {
   box-sizing: border-box;
   width: 100%;
-}
-
-.streamed-filter-checklist {
   margin: 8px 0;
   border: 1px solid var(--border);
   border-radius: 5px;
@@ -7675,10 +5583,6 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   text-overflow: ellipsis;
 }
 
-.streamed-filter-checklist input {
-  accent-color: var(--accent);
-}
-
 .streamed-filter-checklist small {
   opacity: 0.7;
 }
@@ -7688,15 +5592,25 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   overflow: auto;
 }
 
+/* the line kept for an error, between the list and the buttons */
+.streamed-filter-panel .dlg-error-slot {
+  height: 15px;
+  margin: -6px 0 5px;
+}
+
+.streamed-filter-panel .dlg-error {
+  margin: 0;
+  overflow: hidden;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .streamed-filter-footer > div {
   display: flex;
   gap: 6px;
-}
-
-.streamed-filter-panel .streamed-filter-confirm {
-  background: var(--color-btn-primary);
-  color: var(--color-btn-primary-text);
-  border-color: transparent;
 }
 
 /* ---- Excel's shrinking ribbon (ribbon-fit.ts) ----
@@ -7707,9 +5621,14 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   align-content: flex-start;
   align-items: flex-start;
   justify-content: center;
-  gap: 1px 4px;
-  /* three 20px rows and their 1px gaps */
-  max-height: 64px;
+  /* three 20px rows with nothing between them, centred on the band: the lines
+     of every other three-row stack (Cut / Copy / Format Painter, AutoSum /
+     Fill / Clear, Docs' stacks). With 1px gaps in a 64px box that hung from
+     the group's top the rows stood 21px apart and up to 1.5px off the stack
+     beside them. */
+  gap: 0 4px;
+  align-self: center;
+  max-height: 60px;
 }
 
 .excel-header:not(.ribbon-compact) .ribbon-group.ribbon-medium .ribbon-tool.large:not(.ai-entry) {
@@ -8004,12 +5923,12 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
 
 /* The quick-access glyphs on the tab row (save, undo, redo) drew a 1px line
    in full text ink beside the band's 1.15px grey glyphs: 16px on a 24 grid,
-   1.15 x 24 / 16. The AI-naming mark is a solid badge and keeps its ink. */
-.ribbon-tabs .qa-btn:not(.qa-name-with-ai) svg:is([viewBox='0 0 24 24'], [viewBox='0 0 24 24'] *) {
+   1.15 x 24 / 16. */
+.ribbon-tabs .qa-btn svg:is([viewBox='0 0 24 24'], [viewBox='0 0 24 24'] *) {
   stroke-width: 1.725;
 }
 
-.ribbon-tabs .qa-btn:not(.qa-name-with-ai):not(:disabled) {
+.ribbon-tabs .qa-btn:not(:disabled) {
   color: var(--toolbar-ink);
 }
 
@@ -8027,30 +5946,23 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   background: transparent;
 }
 
-.excel-header .ribbon-tool.large.ai-entry:not(:disabled):hover .tool-icon-row {
-  background: var(--toolbar-hover);
-}
-
 .excel-header .ribbon-tool.large.as-button.ai-entry.active .tool-icon-row {
   background: var(--toolbar-pressed);
 }
 
-/* a toggled-on control is filled with the app accent, glyph in white */
+/* a toggled-on control (Bold, an alignment, Wrap Text) is the grey pressed
+   plate and keeps its glyph's own colours, as Excel and the Docs ribbon mark
+   it; the app accent stays on the selected tab */
 .excel-header .inline-tools button.is-active:not(.color-tool-caret),
 .excel-header .inline-tools button.is-active:not(.color-tool-caret):hover {
-  background: var(--accent);
-  color: var(--sheets-on-accent);
-}
-
-.excel-header .inline-tools button.is-active:not(.color-tool-caret) .tool-symbol {
-  color: var(--sheets-on-accent);
+  background: var(--toolbar-pressed);
 }
 
 /* ---- group rules: quiet, spanning the content block ---- */
-.excel-header .ribbon-group::after {
-  top: 4px;
-  bottom: 4px;
-  background: var(--toolbar-divider);
+.excel-header .ribbon-sep {
+  --ribbon-rule: var(--toolbar-divider);
+  margin-top: 4px;
+  margin-bottom: 4px;
 }
 
 /* ---- fields: one flat rounded field, hairline border only ---- */
@@ -8282,21 +6194,20 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   top: calc(100% - 2px);
 }
 
-/* ---- split buttons (font colour, fill colour): the Docs pill ----
- * Only the outer corners round, so the two halves read as one control;
- * hovering either half washes both, and the half under the pointer (or whose
- * palette is open) takes the pressed tint. */
-.excel-header .inline-tools .color-split .color-tool {
-  border-radius: 5px 0 0 5px;
+/* ---- split buttons (font colour, fill colour): as in Docs ----
+ * The two halves do two different things, so only the half under the pointer
+ * lights up, on a plate of its own with four round corners; the ⌄ stays
+ * pressed while its menu is open. */
+.excel-header .inline-tools .color-split :is(.color-tool, .color-tool-caret) {
+  border-radius: 5px;
 }
 
-.excel-header .inline-tools .color-split .color-tool-caret {
-  border-radius: 0 5px 5px 0;
+.excel-header .inline-tools .color-split :is(.color-tool, .color-tool-caret):hover:not(:disabled) {
+  background: var(--toolbar-hover);
 }
 
-.excel-header .inline-tools .color-split .color-tool:hover:not(:disabled),
-.excel-header .inline-tools .color-split .color-tool-caret:hover:not(:disabled),
-.excel-header .inline-tools .color-split .color-tool-caret.is-active {
+.excel-header .inline-tools .color-split .color-tool-caret.is-active,
+.excel-header .inline-tools .color-split .color-tool-caret.is-active:hover:not(:disabled) {
   background: var(--toolbar-pressed);
 }
 
@@ -8350,6 +6261,20 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
 .excel-header:not(.ribbon-compact) .ribbon-tool.large > span:not(.tool-icon-row) {
   min-height: 26px;
   line-height: 13px;
+}
+
+/* a group shrunk to small rows (ribbon-fit's medium step) sets its caption
+   on the row's one line: the large caption's 26px two-line block would push
+   the name 6px above its glyph and ⌄ */
+.excel-header:not(.ribbon-compact)
+  .ribbon-group.ribbon-medium
+  .ribbon-tool.large:not(.ai-entry)
+  > span:not(.tool-icon-row) {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  min-height: 0;
+  line-height: normal;
 }
 
 /* the Genspark mark is a solid square: at the line glyphs' size it outweighs
@@ -8553,6 +6478,26 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   height: auto;
 }
 
+/* ---- Editing's three slim rows are a three-row stack ----
+ * AutoSum / Fill / Clear took the band's 26px control height: three rows and
+ * their gaps came to 80px, overran the band's content block top and bottom and
+ * stood 27px apart (28px on the tight band, whose 2px tool gap they also took).
+ * They keep to the three-row lines of Cut / Copy / Format Painter and of the
+ * Docs band: 20px rows with nothing between them, centred on the band. The
+ * glyph and caption spans inside a button keep their own box. */
+.excel-header:not(.ribbon-compact) .inline-tools.mini-stack {
+  gap: 0;
+}
+
+.excel-header:not(.ribbon-compact) .mini-stack :is(span, button):not(.menu-select-drop *),
+.excel-header:not(.ribbon-compact) .mini-stack .menu-select > .select-like {
+  height: 20px;
+}
+
+.excel-header:not(.ribbon-compact) .mini-stack :is(button, label) span:not(.menu-select-drop *) {
+  height: auto;
+}
+
 /* ---- no scrollbar under the band ----
  * An overflowing band is reached through the edge arrows
  * (@genoffice/ui ribbon-edge-scroll), the trackpad or the wheel. The 5px lane
@@ -8609,4 +6554,872 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
 .excel-header:not(.ribbon-compact) .ribbon-captionless > .ribbon-group:not(:first-child)::before {
   flex: 0 0 8px;
   min-width: 8px;
+}
+
+/* ================= the suite's Office ribbon (RIBBON-SPEC.md) =================
+ * The Docs ribbon's look on Excel's controls: one flat band from the tab row
+ * to the status bar, glyphs at the shared sizes (32px on large buttons, the
+ * Fluent 20px artboard / a 16-unit glyph drawn at 18px on Home's two-row
+ * blocks, 16px in stacks and menus), Word's ⌄, split buttons lit by halves, the
+ * grey pressed plate, 14px check boxes and the 28px status bar. Numbers
+ * mirror @genoffice/ui/ribbon-metrics.ts; colours are the shared band tokens
+ * (--ribbon-band-*, --status-*, --zoom-*), --toolbar-* and --wd-ico-* tokens. Sizes set on a glyph's own element
+ * (FluentIcon / WordGlyph write width and height inline) are overridden with
+ * !important, as Docs does. */
+
+/* ---- one band: tab row, ribbon and status bar on the Office band grey ---- */
+.excel-header,
+.ribbon-tabs {
+  background: var(--ribbon-band-bg);
+}
+
+.excel-header {
+  border-bottom-color: var(--ribbon-band-rule);
+}
+
+/* ---- glyph ink: near-black text ink, as the Docs glyphs ---- */
+.excel-header :is(.fl-icon, .wd-icon),
+.status-bar :is(.fl-icon, .wd-icon),
+.menu-select-drop :is(.fl-icon, .wd-icon) {
+  display: block;
+  flex: none;
+  color: var(--text);
+}
+
+/* the drawn glyphs of Home's two-row blocks (Font, Alignment, Number) take
+   the toolbar ink, as Docs' Font / Paragraph rows draw them; the Fluent ones
+   there and every large glyph keep the near-black text ink */
+.excel-header .tool-symbol[data-slot='row'] > .wd-icon {
+  color: var(--toolbar-ink);
+}
+
+/* the status bar's glyphs (views, zoom out / in) are secondary text; the
+   current view goes back to text ink on its plate */
+.status-bar :is(.fl-icon, .wd-icon) {
+  color: var(--text-secondary);
+}
+
+.excel-header .fl-icon,
+.status-bar .fl-icon,
+.menu-select-drop .fl-icon {
+  fill: currentColor;
+  stroke: none;
+}
+
+.excel-header .wd-icon,
+.menu-select-drop .wd-icon {
+  overflow: visible;
+}
+
+/* ---- large buttons: a 32px glyph on a 32px plate ---- */
+.excel-header .ribbon-tool.large .tool-symbol[data-slot='big'],
+.excel-header .ribbon-group-fold .tool-symbol {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-tool.large .tool-icon-row,
+.excel-header:not(.ribbon-compact) .ribbon-group-fold .tool-icon-row {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 4px;
+}
+
+/* the 3px drop that set the old 28px plate on the shared glyph line is taken
+   by the 4px taller plate */
+.excel-header:not(.ribbon-compact) .ribbon-tool.large,
+.excel-header:not(.ribbon-compact) .ribbon .ribbon-group.ribbon-collapsed > .ribbon-group-fold {
+  top: 1px;
+  /* Docs' 5px plate-to-caption gap and 3px top pad (.rb-big) */
+  gap: 5px;
+  padding: 3px 7px 0;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-group.ribbon-medium .ribbon-tool.large {
+  top: 0;
+}
+
+/* a 16-unit glyph standing in for a group on its folded button: 24px, so the
+   1px line stays 1px */
+.excel-header .tool-symbol[data-slot='big'] > .wd-icon[data-fl-size='16'],
+.excel-header .ribbon-group-fold .tool-symbol > .wd-icon[data-fl-size='16'] {
+  width: 24px !important;
+  height: 24px !important;
+  stroke-width: 0.667 !important;
+}
+
+/* GenOffice's AI glyphs on a large button: the 24-unit AI line glyphs at
+   Docs' 28px (.ai-feature-icon), the line kept at ~1.25px */
+.excel-header .ribbon-tool.large .tool-symbol svg.ai-glyph {
+  width: 28px;
+  height: 28px;
+  color: var(--color-brand-secondary);
+  stroke-width: 1.07;
+}
+
+/* ---- Home's two-row blocks: Fluent's 20px artboard, drawn glyphs at 18px ---- */
+.excel-header .tool-symbol[data-slot='row'] > .wd-icon[data-fl-size='16']:not([data-small]) {
+  width: 18px !important;
+  height: 18px !important;
+  stroke-width: 0.89 !important;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-rows .inline-tools > button:not(.labeled),
+.excel-header:not(.ribbon-compact) .ribbon-rows .inline-tools .color-split .color-tool {
+  min-width: 24px;
+  padding: 0 3px;
+}
+
+/* ---- stacks and menus: 16px ---- */
+.excel-header .tool-symbol[data-slot='stack'] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.excel-header .tool-symbol[data-slot='stack'] > .wd-icon[data-fl-size='32'],
+.menu-select-drop .menu-option-icon > .wd-icon[data-fl-size='32'] {
+  width: 16px !important;
+  height: 16px !important;
+  stroke-width: 2 !important;
+}
+
+.menu-select-drop .menu-option-icon > svg.ai-glyph {
+  width: 16px;
+  height: 16px;
+  color: var(--color-brand-secondary);
+}
+
+/* a group shrunk to small rows (ribbon-fit's medium step) draws its large
+   glyphs at the stack size */
+.excel-header:not(.ribbon-compact) .ribbon-group.ribbon-medium .ribbon-tool.large .tool-symbol {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.excel-header:not(.ribbon-compact)
+  .ribbon-group.ribbon-medium
+  .ribbon-tool.large
+  .tool-symbol
+  > :is(.fl-icon, .wd-icon) {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.excel-header:not(.ribbon-compact)
+  .ribbon-group.ribbon-medium
+  .ribbon-tool.large
+  .tool-symbol
+  > .wd-icon[data-fl-size='32'] {
+  stroke-width: 2 !important;
+}
+
+/* the compact band: large glyphs at 22px, as Docs' compact band */
+.ribbon-compact .ribbon-tool.large .tool-symbol[data-slot='big'],
+.ribbon-compact .ribbon-group-fold .tool-symbol {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+}
+
+.ribbon-compact .ribbon-tool.large .tool-symbol > :is(.fl-icon, .wd-icon),
+.ribbon-compact .ribbon-group-fold .tool-symbol > :is(.fl-icon, .wd-icon) {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+.ribbon-compact .ribbon-tool.large .tool-symbol > .wd-icon[data-fl-size='32'],
+.ribbon-compact .ribbon-group-fold .tool-symbol > .wd-icon[data-fl-size='32'] {
+  stroke-width: 1.45 !important;
+}
+
+.ribbon-compact .ribbon-tool.large .tool-symbol > .wd-icon[data-fl-size='16'],
+.ribbon-compact .ribbon-group-fold .tool-symbol > .wd-icon[data-fl-size='16'] {
+  stroke-width: 0.73 !important;
+}
+
+.ribbon-compact .ribbon-tool.large .tool-symbol svg.ai-glyph {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- Word's ⌄: 6 x 4px of ink on a ~1.5px line, a step darker than the glyphs ---- */
+.excel-header .chev {
+  width: 11px;
+  height: 11px;
+  margin-left: 0;
+  color: var(--ribbon-caret-ink);
+}
+
+.excel-header .chev path {
+  d: path('M6.94 8.98 12 15.02 17.06 8.98');
+  stroke-width: 3.2;
+}
+
+/* ---- large split buttons (Paste, Insert, Delete, AutoSum, Genspark AI):
+   both halves the plate's height; only the half under the pointer lights up
+   (the caption belongs to the glyph half), and the ⌄ stays pressed while its
+   menu is open ---- */
+.excel-header .ribbon-tool.large.split-large {
+  position: relative;
+}
+
+.excel-header .ribbon-tool.large.split-large .tool-icon-row {
+  gap: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.excel-header .split-large-main {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  padding: 0 1px 0 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+.excel-header .split-large-caret {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  width: 14px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+/* the halves have plates of their own, not the row's */
+.excel-header .ribbon-tool.large.split-large:hover .tool-icon-row {
+  background: transparent;
+}
+
+.excel-header .split-large-main:hover:not(:disabled),
+.excel-header .split-large:has(> .split-large-label:hover:not(:disabled)) .split-large-main,
+.excel-header .split-large-caret:hover:not(:disabled) {
+  background: var(--toolbar-hover);
+}
+
+.excel-header .split-large-caret.is-active,
+.excel-header .split-large-caret.is-active:hover:not(:disabled) {
+  background: var(--toolbar-pressed);
+}
+
+.excel-header .split-large-label {
+  display: block;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.split-large > .split-large-label {
+  min-height: 26px;
+  line-height: 13px;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.split-large > .split-large-label strong {
+  display: block;
+  max-width: 64px;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 13px;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* the Genspark AI entry: the brand badge at 24px on the 32px plate; the
+   panel shows for itself whether it is open, so no pressed plate */
+.excel-header .ribbon-tool.large.ai-split .split-large-main > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--text);
+}
+
+.excel-header .ribbon-tool.large.ai-split.active:not(:hover):not(.is-open) .tool-icon-row {
+  background: transparent;
+}
+
+.excel-header .ribbon-tool.large.ai-split > .split-large-label strong {
+  white-space: nowrap;
+}
+
+.ribbon-compact .ribbon-tool.large.ai-split .split-large-main > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* a split button shrunk to a small row (Cells' medium step): glyph, caption, ⌄ */
+.excel-header:not(.ribbon-compact) .ribbon-group.ribbon-medium .split-large > .split-large-label {
+  order: 1;
+  min-height: 0;
+  text-align: left;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-group.ribbon-medium .split-large .split-large-caret {
+  order: 2;
+  height: 20px;
+}
+
+.excel-header:not(.ribbon-compact)
+  .ribbon-group.ribbon-medium.icons-only
+  .split-large
+  > .split-large-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.excel-header .inline-tools .color-split .color-tool-caret {
+  width: 14px;
+}
+
+/* a toggled split face (Underline on) keeps the pressed plate */
+.excel-header .inline-tools .color-split .color-tool.is-active {
+  background: var(--toolbar-pressed);
+}
+
+/* ---- an icon with its ⌄ and no frame (Orientation): the same form as the
+   split buttons beside it ---- */
+.excel-header .inline-tools .menu-select > .icon-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 0 1px 0 3px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.excel-header .inline-tools .menu-select > .icon-menu .menu-select-value {
+  display: inline-flex;
+}
+
+/* ---- Insert ▸ Charts: Excel's small category buttons, glyph + ⌄, three to a
+   row on the two-row block's lines ---- */
+.excel-header .chart-grid {
+  grid-template-columns: repeat(3, auto);
+  grid-auto-rows: 22px;
+  gap: 9px 2px;
+}
+
+.excel-header:not(.ribbon-compact) .chart-grid > * {
+  height: 22px;
+}
+
+.excel-header .chart-grid .menu-select > .chart-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: 22px;
+  padding: 0 1px 0 3px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.excel-header .chart-grid .menu-select > .chart-cat:hover,
+.excel-header .chart-grid .menu-select > .chart-cat[aria-expanded='true'] {
+  background: var(--toolbar-hover);
+}
+
+.excel-header .chart-grid .chart-cat .menu-select-value {
+  display: inline-flex;
+}
+
+.excel-header .chart-grid .tool-symbol {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+/* ---- check boxes: Docs' 14px rounded box, the tick drawn; rows have no
+   pressed state ---- */
+.check-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--toolbar-field-border);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.check-box.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.check-box svg {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.excel-header .check-item {
+  gap: 7px;
+}
+
+/* ---- menus: a check column for toggled entries, 16px glyphs ---- */
+.menu-select-drop button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* the row's gap stands between glyph and name now; the glyph's own 8px margin
+   on top of it left them 16px apart, twice the tick-to-name distance */
+.menu-select-drop button > .menu-option-icon {
+  margin-right: 0;
+}
+
+.menu-select-drop button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.menu-select-drop button:disabled:hover {
+  background: none;
+}
+
+.menu-select-drop .menu-option-check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+
+.menu-select-drop .menu-option-check svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- the 1px hidden caption must not take its longest word's width ----
+ * The caption floor (min-content, so no word runs out of its button) holds
+ * only for captions on show: a caption folded to a 1px box on the compact
+ * band or a folded group's button stays 1px. */
+.ribbon-compact .ribbon-group-fold strong,
+.ribbon-compact .ribbon-tool.large strong {
+  min-width: 0;
+}
+
+/* ---- status bar: Docs' 28px bar (27 + a 1px rule), 12px text ---- */
+.status-bar {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 23px 0 25px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--ribbon-band-bg);
+  border-top: 1px solid var(--status-band-rule);
+}
+
+.status-bar .status-right {
+  gap: 0;
+}
+
+.status-bar .view-switch {
+  gap: 5px;
+  margin-right: 4px;
+}
+
+/* the three views as 16px glyphs on 31 x 22 plates; the current one wears
+   the darker plate */
+.status-bar .view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  color: var(--text-secondary);
+}
+
+.status-bar .view-btn:hover {
+  background: var(--toolbar-hover);
+}
+
+.status-bar .view-btn[aria-checked='true'],
+.status-bar .view-btn[aria-checked='true']:hover {
+  background: var(--status-view-on);
+  color: var(--text);
+}
+
+.status-bar .zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.status-bar .zoom-btn:hover,
+.status-bar .zoom-value:hover {
+  background: var(--toolbar-hover);
+}
+
+/* a 100px even track, 4px thick, under an 18 x 14 pill thumb */
+.status-bar .zoom-slider {
+  appearance: none;
+  width: 100px;
+  height: 22px;
+  margin: 0 2px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.status-bar .zoom-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--zoom-track);
+}
+
+.status-bar .zoom-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 7px;
+  background: var(--zoom-knob);
+  box-shadow: var(--zoom-knob-shadow);
+}
+
+/* the line glyphs that replaced the typed ✕ / × and emoji in the panels and
+   dialogs the ribbon opens (panel-glyphs.tsx): centred in their button, in
+   the button's own ink */
+.panel-glyph {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+/* Docs' 2px side padding: the older 4px pushed the right-aligned zoom group
+   2px left of Docs' */
+.status-bar .zoom-value {
+  height: 22px;
+  margin-left: 6px;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+
+/* ---- large captions: Docs' two 13px lines, first lines on one baseline ----
+ * The plain large buttons set their caption on 1.1em lines (12.1px), the split
+ * buttons on 13px: their first lines sat a pixel apart. Every large caption,
+ * Genspark AI's included, now takes the 13px line in a 26px block. */
+.excel-header:not(.ribbon-compact) .ribbon-tool.large > span:not(.tool-icon-row) strong,
+.excel-header:not(.ribbon-compact) .ribbon-tool.large > .split-large-label strong {
+  min-height: 26px;
+  line-height: 13px;
+}
+
+/* the Genspark entry stands on the exact pixel it has in the other editors, so
+   it holds still when switching tabs: 6px either side of the mark, half a
+   pixel lower than the other large buttons, and the inset kept on a tight band */
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.ai-split {
+  top: 1.5px;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 7px 0;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.ai-split .split-large-main {
+  padding: 0 6px;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon.ribbon-tight {
+  padding-inline-start: 12px;
+}
+
+/* a pressed large button (the current view, Split or spelling while on, the
+   current chart type) presses its glyph plate only, as Docs does; the caption
+   stays outside the plate */
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.is-current:not(.ai-entry),
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.active:not(.ai-entry) {
+  background: transparent;
+}
+
+.excel-header .ribbon-tool.large.is-current:not(.ai-entry) .tool-icon-row,
+.excel-header .ribbon-tool.large.active:not(.ai-entry) .tool-icon-row {
+  border-radius: 4px;
+  background: var(--toolbar-pressed);
+}
+
+/* a folded group's button wears a copy of the group's first glyph: a row
+   glyph (Fluent 20 artboard, a 16-unit drawing) is drawn at 24px there, a
+   large one keeps its 32px */
+.excel-header .ribbon-group-fold .tool-symbol > .fl-icon:not([data-fl-size='32']) {
+  width: 24px !important;
+  height: 24px !important;
+}
+
+/* the large split button's halves fill the 32px plate exactly: the glyph
+   half's own box is the plate's height, so the 32px glyph sits in it edge to
+   edge, as on every other large button */
+.excel-header .ribbon-tool.large.split-large .tool-icon-row > .split-large-main,
+.excel-header .ribbon-tool.large.split-large .tool-icon-row > .split-large-caret {
+  box-sizing: border-box;
+  /* auto, so they stretch: 100% of the compact band's unsized plate left the ⌄ 11px tall */
+  height: auto;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* the row hugs its two halves: a caption wider than they are (Genspark AI)
+   stretched it, and set them apart */
+.excel-header .ribbon-tool.large.split-large .tool-icon-row {
+  align-items: stretch;
+  align-self: center;
+  width: max-content;
+  min-width: 0;
+}
+
+.excel-header .split-large-main > .tool-symbol {
+  align-self: center;
+}
+
+/* (outranks the older `.ribbon-tool.large:not(.ai-entry) .tool-icon-row`
+   1px block padding, which left the split halves 30px tall in a 32px plate
+   and the glyph a pixel past its half's plate) */
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.split-large:not(.ai-entry) .tool-icon-row {
+  padding: 0;
+}
+
+/* ---- two-row blocks: 22px rows 9px apart (SMALL_ROW_GAP), as Docs' Font and
+   Paragraph rows; the pair centres on the band, its rows ~31px centre to
+   centre ---- */
+.excel-header:not(.ribbon-compact) .ribbon-rows {
+  gap: 9px;
+  margin-top: 0;
+}
+
+.excel-header:not(.ribbon-compact)
+  :is(.row-stack, .styles-stack):has(> * + *):not(:has(> * + * + *)) {
+  row-gap: 9px;
+  margin-top: 0;
+}
+
+.excel-header:not(.ribbon-compact) .row-stack:has(> * + * + * + *) {
+  gap: 9px 6px;
+  margin-top: 0;
+}
+
+/* ---- the second pass against Excel for Mac ---- */
+
+/* Data ▸ Sort A to Z / Z to A: two small icon buttons, one over the other,
+   left of the large Sort (Excel), on the two-row block's lines */
+.excel-header .row-stack.sort-pair > .styles-row.icon-only {
+  justify-content: center;
+  width: 24px;
+  min-width: 24px;
+  padding: 0;
+  gap: 0;
+}
+
+/* View ▸ Focus Cell: a toggle with its glyph and name, pressed while on */
+.excel-header .check-item.focus-cell-toggle {
+  gap: 5px;
+  padding-left: 4px;
+}
+
+.excel-header .check-item.focus-cell-toggle.is-current,
+.excel-header .check-item.focus-cell-toggle.is-current:hover {
+  background: var(--toolbar-pressed);
+}
+
+/* Insert ▸ Charts: Excel's category buttons fill three rows a column at a
+   time (Column, Line, Pie | X Y, Radar, Combo) */
+.excel-header:not(.ribbon-compact) .chart-grid {
+  grid-template-columns: none;
+  grid-template-rows: repeat(3, 20px);
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  gap: 1px 2px;
+}
+
+.excel-header:not(.ribbon-compact) .chart-grid > *,
+.excel-header:not(.ribbon-compact) .chart-grid .menu-select > .chart-cat {
+  height: 20px;
+}
+
+/* menus: the tick column as Docs' menus draw it, 16px wide in the accent */
+.menu-select-drop .menu-option-check {
+  width: 16px;
+  color: var(--accent);
+}
+
+/* Border Color now shows the ⌄ that opens its palette */
+.excel-header .inline-tools .color-tool:has(> .chev) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 0 1px 0 3px;
+}
+
+/* the status bar's three views wear the View tab's glyphs, drawn at the
+   status bar's 16px (the 32-unit drawings keep a 1px line) */
+.status-bar .view-btn .wd-icon[data-fl-size='32'] {
+  width: 16px !important;
+  height: 16px !important;
+  stroke-width: 2 !important;
+}
+
+.status-bar .view-btn .wd-icon {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.status-bar .view-btn[aria-checked='true'] :is(.fl-icon, .wd-icon) {
+  color: var(--text);
+}
+
+/* ---- the rows of a stack share their vertical lines ----
+ * In a stack of small rows the glyphs stand on one line and the captions start
+ * on one line: every row is as wide as the widest in its column, its glyph box
+ * 4px in, its caption after the glyph's own gap. The ⌄ follows its caption, as
+ * in Excel, and is not pushed out to a line of its own. Rows built from a split
+ * button (Cells' Insert and Delete, AutoSum, Group and Ungroup) kept their
+ * halves' own padding and stood 2 to 4px right of the rows around them. Compact
+ * density lays stacks out as single rows and is left alone. */
+
+/* a group shrunk to small rows (ribbon-fit's medium step) */
+.excel-header:not(.ribbon-compact) .ribbon-group.ribbon-medium > .ribbon-group-content {
+  align-items: stretch;
+}
+
+/* a split button as a small row: the glyph half is the glyph's own 16px box,
+   and the ⌄ half keeps a 14px target around a ⌄ standing where a plain row's
+   does */
+.excel-header:not(.ribbon-compact) .ribbon-group.ribbon-medium .split-large .split-large-main {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-group.ribbon-medium .split-large .split-large-caret {
+  margin-right: -1.5px;
+  margin-left: -1.5px;
+}
+
+/* Editing's AutoSum / Fill / Clear: a split button over two menu buttons */
+.excel-header:not(.ribbon-compact) .inline-tools.mini-stack {
+  justify-items: stretch;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon .mini-stack > .menu-select {
+  display: flex;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon .mini-stack > .menu-select > .select-like.compact {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 0 6px 0 4px;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon .mini-stack > .color-split > .color-tool.labeled {
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 0 4px 0 4px;
+}
+
+.excel-header:not(.ribbon-compact)
+  .ribbon
+  .ribbon-group.icons-only
+  .mini-stack
+  > .color-split
+  > .color-tool.labeled {
+  gap: 0;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon .mini-stack > .color-split > .color-tool-caret {
+  box-sizing: content-box;
+  width: 11px;
+  padding: 0 6px 0 0;
+}
+
+/* stacks of caption rows (Formulas' Defined Names, Page Layout's Themes) */
+.excel-header:not(.ribbon-compact) .row-stack {
+  justify-items: stretch;
+}
+
+/* View ▸ Focus Cell stands under check boxes: its 16px glyph is centred on
+   their 12px boxes and its name starts where theirs do */
+.excel-header:not(.ribbon-compact) .check-item.focus-cell-toggle {
+  gap: 6px;
+  padding-left: 5px;
+}
+
+/* ---- the Genspark entry holds still across editors ----
+ * It leads the band in every editor, so switching tabs must not move it: a
+ * tight band keeps the entry's own inset, and compact density draws the mark
+ * at 20px on the same spot everywhere. Change these numbers in all six. */
+.ribbon-compact .ribbon .ribbon-tool.large.ai-split {
+  min-width: 0;
+  padding: 2px 5px;
+}
+
+.excel-header.ribbon-compact .ribbon-tool.large.ai-split .tool-icon-row {
+  align-self: flex-start;
+  min-height: 24px;
+}
+
+.excel-header.ribbon-compact .ribbon-tool.large.ai-split .split-large-main {
+  padding: 0 5px;
+}
+
+/* the 28px mark centred on its caption (packages/ui ribbon-cards.css): glyph
+   and ⌄ are one row here, so the row gives up the ⌄'s 14px at its end */
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.split-large.ai-split .tool-icon-row {
+  margin-inline-end: -14px;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.ai-split .split-large-main {
+  padding: 0 4px;
+}
+
+.excel-header:not(.ribbon-compact) .ribbon-tool.large.ai-split .split-large-main > svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* Two or four small rows stand two to a column, spaced apart, as on the other
+   ribbons: at three to a column the fourth hung alone beside a full stack
+   (Insert > Illustrations). */
+.excel-header:not(.ribbon-compact)
+  .ribbon-group.ribbon-medium
+  > .ribbon-group-content:has(> :is(:nth-child(2), :nth-child(4)):last-child) {
+  row-gap: 8px;
+  max-height: 52px;
 }

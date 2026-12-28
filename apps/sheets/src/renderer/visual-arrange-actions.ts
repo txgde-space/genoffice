@@ -18,7 +18,10 @@ import {
   reorderVisualAdd,
   updateVisualAdd,
 } from './edit-journal'
+import { floatCellPicture } from './cell-image-float'
 import { t } from './i18n/locale'
+import { oleOpenNotice } from './ole-visual'
+import { showToast } from './toast-bus'
 import {
   captureVisualJournal,
   projectVisualEdits,
@@ -124,6 +127,10 @@ export function handleVisualCommand(
     pasteVisual(ctx)
     return true
   }
+  if (group === 'float-from-cell') {
+    void floatCellPicture(ctx)
+    return true
+  }
   if (!runtime || !visualId) return true
   if (!state) {
     // Demo workbooks have no journal: deletion still works object by
@@ -161,6 +168,9 @@ export function handleVisualCommand(
     }
     case 'view':
       if (visual.kind === 'image') void viewPicture(ctx, state, visual)
+      return true
+    case 'open-object':
+      if (visual.kind === 'ole') void openEmbeddedObject(state, visual)
       return true
     case 'embed-in-cell':
       void embedVisualInCell(ctx, runtime, state, visual)
@@ -616,6 +626,37 @@ async function viewPicture(
   if (request === viewRequest) ctx.viewImage(shown)
 }
 
+let openingObject = false
+
+/// One at a time: a second double-click must not stack the main process's questions.
+async function openEmbeddedObject(
+  state: LazyWorkbookState,
+  visual: WorkbookVisualObject,
+): Promise<void> {
+  if (openingObject) return
+  openingObject = true
+  try {
+    const notice = oleOpenNotice(
+      await window.desktopApi.openEmbeddedObject({
+        sessionId: state.file.sessionId,
+        visualId: visual.id,
+        labels: {
+          ask: t('appObjectOpenAsk'),
+          warn: t('appObjectOpenWarn'),
+          open: t('appObjectOpenBtn'),
+          cancel: t('appCancel'),
+          blocked: t('appObjectFileBlocked'),
+        },
+      }),
+    )
+    if (notice) showToast(t(notice), 'info')
+  } catch {
+    showToast(t('appObjectNotOpened'), 'info')
+  } finally {
+    openingObject = false
+  }
+}
+
 /// The viewer shows what the sheet shows: cropped-away pixels stay hidden.
 export function cropDataUrl(
   source: string,
@@ -654,7 +695,9 @@ export function cropRect(
 }
 
 /// The media type an embedded picture can carry; null for anything else.
-function embeddedImageType(dataUrl: string): 'image/png' | 'image/jpeg' | 'image/gif' | null {
+export function embeddedImageType(
+  dataUrl: string,
+): 'image/png' | 'image/jpeg' | 'image/gif' | null {
   const mime = /^data:([^;,]+)[;,]/.exec(dataUrl)?.[1]
   return (['image/png', 'image/jpeg', 'image/gif'] as const).find((type) => type === mime) ?? null
 }

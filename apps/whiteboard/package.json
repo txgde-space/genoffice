@@ -14,9 +14,11 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@fluentui/svg-icons": "1.1.346",
     "@genoffice/agent-core": "*",
     "@genoffice/ai-provider": "*",
     "@genoffice/ai-search": "*",
+    "@genoffice/docx-engine": "*",
     "@genoffice/electron-utils": "*",
     "@genoffice/i18n": "*",
     "@genoffice/ui": "*",

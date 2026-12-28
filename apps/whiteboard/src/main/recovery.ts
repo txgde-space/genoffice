@@ -2,11 +2,23 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { BOARD_EXTENSION, MAX_BOARD_BYTES, boardSchema, type Board } from '../shared/board'
+import {
+  BOARD_EXTENSION,
+  LEGACY_BOARD_EXTENSION,
+  MAX_BOARD_BYTES,
+  type Board,
+} from '../shared/board'
+import { readBoard } from '../shared/read-board'
 
-/** Where the unsaved state of the board at `filePath` is kept between saves. */
+/**
+ * Where the unsaved state of the board at `filePath` is kept between saves. The copy keeps
+ * the name it had before .board, so one left by an earlier version is still found.
+ */
 export const recoveryPathFor = (dir: string, filePath: string): string =>
-  join(dir, `${createHash('sha1').update(filePath).digest('hex').slice(0, 16)}.${BOARD_EXTENSION}`)
+  join(
+    dir,
+    `${createHash('sha1').update(filePath).digest('hex').slice(0, 16)}.${LEGACY_BOARD_EXTENSION}`,
+  )
 
 export function fileNameOf(title: string, fallback: string): string {
   const plain = Array.from(title.trim())
@@ -39,7 +51,7 @@ export async function readRecovery(
   if (!details) return
   try {
     if (!details.isFile() || details.size > MAX_BOARD_BYTES) throw new Error('not a board')
-    const board = boardSchema.parse(JSON.parse(await readFile(copy, 'utf8')))
+    const board = readBoard(JSON.parse(await readFile(copy, 'utf8')))
     if (JSON.stringify(board) !== JSON.stringify(original)) {
       return { board, written: details.mtimeMs }
     }

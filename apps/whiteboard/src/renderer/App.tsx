@@ -1,16 +1,22 @@
 import { WHITEBOARD_NAME } from '../shared/name'
+import { darkPageColor } from '@genoffice/ui/dark-page-color'
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useId,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import {
+  Dropdown,
   IS_MAC_PLATFORM,
   GensparkMark,
+  NumberSpin,
   aiPanelInitiallyOpen,
   rememberAiPanelOpen,
   useAiPanelPrefs,
@@ -23,8 +29,14 @@ import {
   turnOf,
   withText,
   withoutEmptyText,
+  MAX_PAGES,
+  MAX_PAGE_OBJECTS,
+  linkedPage,
+  pageOf,
+  withPage,
   type ArrowShape,
   type Board,
+  type Page,
   type Point,
   type Shape,
   withColor,
@@ -37,20 +49,32 @@ import {
   bounds,
   boxBetween,
   extent,
+  fitShows,
   fitTo,
   overlaps,
+  reveal,
+  viewBox,
   worldPoint,
   zoomAt,
+  pinched,
   type Box,
   type Camera,
+  clearSpan,
+  panToShow,
 } from './geometry'
-import { Icon, type IconName } from './icons'
-import { ShapeView, arrowLabelLines, editorBox, fontFamily } from './ShapeView'
+import { FL_STACK, Icon, type IconName } from './icons'
+import { PageTabs } from './PageTabs'
+import { ShapeView, arrowLabelLines, editorBox, fitSections, fontFamily } from './ShapeView'
+import { applyOps } from '../ops/board-ops'
 import { lineJumps, type Hops } from './line-jumps'
 import { AiPanel } from './ai/AiPanel'
+import { linePicture } from './line-pictures'
 import { JUMP_GLYPHS, StylePanel, styleable } from './StylePanel'
 import { ContextMenu, type MenuItem } from './ContextMenu'
-import { pictureFrame, pictureScope } from './picture'
+import { pagePicture } from './page-picture'
+import { pictureOf, pictureScope } from './picture'
+import { resolveDarkBoard, useBoardThemeIsDark, writeDarkBoardPref } from './dark-board-pref'
+import { changeFits } from './change-fits'
 import { arrivalOffset, copiedText, pastesObjects } from './clipboard'
 import { menuSelection, pasteOffset, pressHeld } from './context-menu'
 import {
@@ -60,6 +84,18 @@ import {
   importDiagram,
   pastedDiagram,
 } from './import/import-diagram'
+import { TableDataDialog } from './table-data/TableDataDialog'
+import { detectMapping } from './table-data/columns'
+import { diagramTable, tableText } from './table-data/export'
+import {
+  MAX_TABLE_BYTES,
+  TABLE_ACCEPT,
+  TABLE_FILE_RE,
+  pastedTable,
+  tableOf,
+  type Table,
+} from './table-data/rows'
+import { readPicture } from './import/read-picture'
 import {
   dragTurn,
   pivot,
@@ -88,15 +124,35 @@ import {
   followConnectors,
   midpoint,
   removeShapes,
+  MAX_LINE_POINTS,
+  bendPath,
   routePoints,
+  withBend,
   withoutLoosePorts,
+  SIDE_PORTS,
+  elbowRun,
+  sidePort,
+  sidePortPoint,
+  withPort,
+  withRunAt,
+  type Port,
 } from './connectors'
+import {
+  hasLevel,
+  kept,
+  mindMapOf,
+  revealed,
+  subtopics,
+  withFold,
+  withLevel,
+  withTopic,
+} from './mind-map'
 import { diagramShapes, relayout, type DiagramSpec, type Direction } from './ai/diagram-layout'
 import {
   LIBRARY,
   SHAPE_SECTIONS,
   libraryEntry,
-  libraryShape,
+  placedShape,
   shapeDef,
   type ShapeDef,
   type ShapeName,
@@ -141,9 +197,24 @@ const tools = [
   ['comment', 'C', 'toolComment'],
 ] as const
 type Tool = (typeof tools)[number][0] | ShapeName
+/** a drawing tool's glyph: the pen and eraser wear Docs' Draw-tab drawings, the comment Docs' New Comment */
+const TOOL_ICON: Record<(typeof tools)[number][0], IconName> = {
+  select: 'select',
+  hand: 'handTool',
+  note: 'note',
+  text: 'textBox',
+  rectangle: 'rectangle',
+  ellipse: 'ellipse',
+  arrow: 'arrow',
+  pen: 'drawPen',
+  eraser: 'drawEraser',
+  frame: 'frame',
+  comment: 'comment',
+}
 type Panel =
   | 'comments'
   | 'find'
+  | 'pages'
   | 'map'
   | 'timer'
   | 'templates'
@@ -169,8 +240,7 @@ type Grid = 'dots' | 'lines' | 'none'
 
 /**
  * Where the selection bar goes, in workspace pixels: under the selection, on its left edge,
- * kept inside the window and clear of the palettes around it (the tool rail, the AI pane on
- * the side it is docked, the header row, the bottom bar). A selection too low for the bar to
+ * kept inside the board and clear of the tool rail. A selection too low for the bar to
  * fit under it gets the bar above, past its rotate handle; one that fills the height keeps
  * the bar at the bottom.
  */
@@ -178,14 +248,11 @@ function barPlace(
   selection: { left: number; top: number; bottom: number },
   bar: { width: number; height: number },
   board: { width: number; height: number },
-  aiPane: 'left' | 'right' | undefined,
 ) {
-  // the pane is docked beside the board only in the floating layout; 363 = its 355 + the 8px gap
-  const docked = board.width > 760 ? aiPane : undefined
-  const minLeft = docked === 'left' ? 423 : 60
-  const maxLeft = board.width - 8 - (docked === 'right' ? 363 : 0) - bar.width
-  const minTop = 64
-  const maxTop = board.height - 56 - bar.height
+  const minLeft = 60
+  const maxLeft = board.width - 8 - bar.width
+  const minTop = 8
+  const maxTop = board.height - 8 - bar.height
   const under = selection.bottom + 14
   const over = selection.top - 36 - bar.height
   return {
@@ -207,6 +274,27 @@ const palette = [
   '#ef4444',
 ]
 const resetCamera: Camera = { x: 0, y: 0, zoom: 1 }
+
+/** What the pen and the sticky note put down next, picked beside the tool rail. */
+type Ink = { penColor: string; penWidth: number; noteColor: string }
+const DEFAULT_INK: Ink = { penColor: '#253247', penWidth: 3, noteColor: palette[0] }
+const PEN_COLORS = [
+  '#253247',
+  '#0869d6',
+  '#ef4444',
+  '#16a34a',
+  '#f59e0b',
+  '#7c3aed',
+  '#db2777',
+  '#0891b2',
+  '#64748b',
+]
+const PEN_WIDTHS = [1.5, 3, 5, 8]
+const NOTE_COLORS = palette.slice(0, 5)
+
+// the zoom slider runs evenly over the zoom's 0.1 to 4 range: each step the same factor
+const zoomStep = (zoom: number) => Math.round((100 * Math.log(zoom / 0.1)) / Math.log(40))
+const stepZoom = (step: number) => 0.1 * 40 ** (step / 100)
 const chord = (keys: string) =>
   IS_MAC_PLATFORM
     ? keys
@@ -222,15 +310,30 @@ interface Gesture {
   start: Point
   screen: Point
   camera: Camera
-  before: Board
+  before: Page
+  // what was selected as the pointer came down, before the press changed it
+  picked: Set<string>
   selected: Set<string>
   // what a move carries: the selection, whole pools and what sits in their lanes
   moving: ReadonlySet<string>
-  kind: 'pan' | 'move' | 'resize' | 'rotate' | 'marquee' | 'erase' | 'draw' | 'endpoint'
+  kind:
+    | 'pan'
+    | 'move'
+    | 'resize'
+    | 'rotate'
+    | 'marquee'
+    | 'erase'
+    | 'draw'
+    | 'endpoint'
+    | 'bend'
+    | 'segment'
   tool: Tool
   // the arrow end being dragged, and the object an arrow being drawn starts on
   end?: 'start' | 'end'
+  // the point of a line's path being dragged as a bend, or the place a new one goes in
+  bend?: { at: number; insert: boolean }
   from?: string
+  fromAt?: Port
   lane?: string
   id: string
   points: Point[]
@@ -241,6 +344,59 @@ interface Gesture {
 
 const NO_GUIDES: Guide[] = []
 
+/**
+ * A number of the selected object that can be typed. What is typed is taken when the field is
+ * left or Enter is pressed, so a number is whole before it moves anything, and is one step to
+ * undo. A step of its arrows is whole as it is, and taken at once.
+ */
+function MeasureField({
+  label,
+  value,
+  set,
+  min,
+}: {
+  label: string
+  value: number
+  set(value: number): void
+  min?: number
+}) {
+  const shown = String(Math.round(value * 100) / 100)
+  const [draft, setDraft] = useState<string>()
+  const take = (text = draft) => {
+    const typed = Number(text)
+    setDraft(undefined)
+    if (text === undefined || text.trim() === '' || !Number.isFinite(typed)) return
+    if (Math.abs(typed) > 1e7 || (min !== undefined && typed < min) || typed === value) return
+    set(typed)
+  }
+  return (
+    <label>
+      {label}
+      <NumberSpin onStep={take}>
+        <input
+          // the platform's number field reads a number as the user's locale writes it
+          type="number"
+          step="any"
+          min={min}
+          aria-label={label}
+          value={draft ?? shown}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={() => take()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') take()
+            // Escape drops what is typed, however long it is held; with nothing typed it is
+            // the panel's to close on
+            else if (event.key === 'Escape' && (draft !== undefined || event.repeat))
+              setDraft(undefined)
+            else return
+            event.stopPropagation()
+          }}
+        />
+      </NumberSpin>
+    </label>
+  )
+}
+
 const VISIO_NOTE: Record<VisioNoteKind, StringKey> = {
   rotated: 'visioNoteRotated',
   pictures: 'visioNotePictures',
@@ -248,17 +404,30 @@ const VISIO_NOTE: Record<VisioNoteKind, StringKey> = {
   truncated: 'visioNoteTruncated',
   pages: 'visioNotePages',
 }
-const OFF_BOARD = '.whiteboard-ai,.popup,.board-header,.error-banner,.context-menu'
+const OFF_BOARD = '.whiteboard-ai,.popup,.error-banner,.context-menu,.modal-backdrop'
 const TEXT_FIELD = 'input,textarea,select,[contenteditable]'
+
+// a board as it was, and the page that was on screen then
+interface Past {
+  board: Board
+  page: string
+}
 
 interface Edit {
   target: string
   before: Board
   // set when this edit follows the object's creation: the state to go back to if it stays empty
-  created?: { board: Board; undo: Board[]; redo: Board[] }
+  created?: { board: Board; undo: Past[]; redo: Past[] }
 }
 
-function newShape(tool: Tool, id: string, start: Point, end: Point, points: Point[]): Shape {
+function newShape(
+  tool: Tool,
+  id: string,
+  start: Point,
+  end: Point,
+  points: Point[],
+  ink: Ink = DEFAULT_INK,
+): Shape {
   if (tool === 'arrow' || tool === 'pen') {
     const path = tool === 'arrow' ? [start, end] : points
     const rectangle = bounds(path.map((p) => ({ ...p, width: 1, height: 1 })))
@@ -266,14 +435,17 @@ function newShape(tool: Tool, id: string, start: Point, end: Point, points: Poin
       ...rectangle,
       id,
       type: tool,
-      color: '#253247',
+      color: tool === 'pen' ? ink.penColor : '#253247',
+      ...(tool === 'pen' && ink.penWidth !== DEFAULT_INK.penWidth
+        ? { strokeWidth: ink.penWidth }
+        : {}),
       points: path.map((p) => ({ x: p.x - rectangle.x, y: p.y - rectangle.y })),
     }
   }
   const isClick = Math.hypot(start.x - end.x, start.y - end.y) < 5
   const def = libraryEntry(tool)
   if (def)
-    return libraryShape(
+    return placedShape(
       tool as ShapeName,
       id,
       isClick ? { ...start, width: def.width, height: def.height } : boxBetween(start, end),
@@ -288,37 +460,81 @@ function newShape(tool: Tool, id: string, start: Point, end: Point, points: Poin
     ...(isClick ? { ...start, width, height } : boxBetween(start, end)),
     id,
     type,
-    color: type === 'note' ? palette[0] : type === 'comment' ? palette[2] : '#ffffff',
+    color: type === 'note' ? ink.noteColor : type === 'comment' ? palette[2] : '#ffffff',
     text: '',
   }
 }
 
+/**
+ * A shape gallery cell, as Docs' Shapes gallery: the shape's solid silhouette in the
+ * glyph ink, its inner lines (a document's fold, a database's lid) cut out of the fill
+ * with a mask so they read on any band, never painted over in white.
+ */
 function ShapeIcon({ name }: { name: ShapeName }) {
+  const cut = `wbs${useId().replace(/:/g, '')}`
   const def: ShapeDef = LIBRARY[name]
-  const stroke = {
-    'aria-hidden': true,
+  const lines = {
     fill: 'none',
-    stroke: 'currentColor',
+    stroke: 'black',
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
   } as const
+  if (def.icon)
+    return (
+      <svg className="wb-shape" viewBox="0 0 48 48" aria-hidden="true">
+        <path d={def.icon} fill="currentColor" />
+      </svg>
+    )
   if ('glyph' in def)
     return (
-      <svg viewBox="0 0 48 48" strokeWidth={2.8} {...stroke}>
-        <path d={def.glyph.fill} />
-        {def.glyph.lines && <path d={def.glyph.lines} />}
+      <svg className="wb-shape" viewBox="0 0 48 48" aria-hidden="true">
+        {def.glyph.lines && (
+          <mask id={cut} maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+            <rect width="48" height="48" fill="white" />
+            <path d={def.glyph.lines} strokeWidth={2.8} {...lines} />
+          </mask>
+        )}
+        <path
+          d={def.glyph.fill}
+          fill="currentColor"
+          mask={def.glyph.lines ? `url(#${cut})` : undefined}
+        />
       </svg>
     )
   const height = Math.min(22, (22 * def.height) / def.width)
   return (
-    <svg viewBox="0 0 24 24" strokeWidth={1.4} {...stroke}>
+    <svg className="wb-shape" viewBox="0 0 24 24" aria-hidden="true">
       <g transform={`translate(1 ${(24 - height) / 2})`}>
-        <path d={def.path(22, height)} />
-        {def.detail && <path d={def.detail(22, height)} />}
+        {def.detail && (
+          <mask id={cut} maskUnits="userSpaceOnUse" x="-1" y="-12" width="24" height="48">
+            <rect x="-1" y="-12" width="24" height="48" fill="white" />
+            <path d={def.detail(22, height)} strokeWidth={1.4} {...lines} />
+          </mask>
+        )}
+        <path
+          d={def.path(22, height)}
+          fill="currentColor"
+          mask={def.detail ? `url(#${cut})` : undefined}
+        />
       </g>
     </svg>
   )
 }
+
+/** the connector routes' glyphs */
+const ROUTE_ICONS = {
+  straight: 'routeStraight',
+  elbow: 'routeElbow',
+  curved: 'routeCurved',
+} as const
+
+/** the four layer moves: each its own glyph (to front and forward are not one move) */
+const LAYER_ICONS = {
+  front: 'arrangeToFront',
+  forward: 'arrangeForward',
+  backward: 'arrangeBackward',
+  back: 'arrangeToBack',
+} as const satisfies Record<Layer, IconName>
 
 const ROUTE_LABELS = {
   straight: 'routeStraight',
@@ -385,6 +601,8 @@ function Button({
   kbd,
   place,
   opens,
+  size,
+  text,
 }: {
   icon: IconName
   label: string
@@ -400,10 +618,14 @@ function Button({
   place?: 'right'
   /** the panel this button opens and closes */
   opens?: Panel
+  /** the glyph slot: FL_SMALL on the palettes, FL_STACK on the small rows */
+  size?: number
+  /** the label is written beside the glyph */
+  text?: boolean
 }) {
   return (
     <button
-      className="icon-button"
+      className={text ? 'icon-button labeled' : 'icon-button'}
       type="button"
       data-tip={tip ?? label}
       data-tip-kbd={kbd ?? (keys ? chord(keys) : undefined)}
@@ -414,18 +636,29 @@ function Button({
       aria-pressed={pressed}
       disabled={disabled}
     >
-      <Icon name={icon} />
+      <Icon name={icon} size={size} />
+      {text && <span className="button-text">{label}</span>}
     </button>
   )
 }
 
 const AUTO_SAVE_MS = 30_000
+const PORT_REACH = 10
 
 export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi }) {
   const { lang, t } = useI18n()
   const [board, setBoard] = useState(initial.board)
   const current = useRef(initial.board)
+  // the page on screen: the one every tool, list and reader works on
+  const [pageId, setPageId] = useState(initial.board.pages[0].id)
+  const shown = useRef(pageId)
+  const page = pageOf(board, pageId)
+  const live = () => pageOf(current.current, shown.current)
+  // where each page was left, to come back to
+  const cameras = useRef(new Map<string, Camera>())
   const [revisionOf] = useState(() => revisionCounter(initial.board))
+  const checked = useRef<Board | undefined>(undefined)
+  const refusedSaid = useRef<string | undefined>(undefined)
   const [savedRevision, setSavedRevision] = useState(initial.dirty ? -1 : 0)
   const [hasSaved, setHasSaved] = useState(Boolean(initial.path))
   // the board's file, when it has one: what an export is named after
@@ -435,9 +668,10 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   const [autoSaveFailed, setAutoSaveFailed] = useState(false)
   const [onlySelected, setOnlySelected] = useState(false)
   const [look, setLook] = useState<Look>()
-  const undo = useRef<Board[]>([])
-  const redo = useRef<Board[]>([])
+  const undo = useRef<Past[]>([])
+  const redo = useRef<Past[]>([])
   const [tool, setTool] = useState<Tool>('select')
+  const [ink, setInk] = useState(DEFAULT_INK)
   const [camera, setCamera] = useState(resetCamera)
   const [selection, setSelection] = useState(new Set<string>())
   const [preview, setPreview] = useState<Shape[] | null>(null)
@@ -494,6 +728,13 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   const [scope, setScope] = useState<FindScope>('all')
   const [grid, setGrid] = useState<Grid>('dots')
   const [snap, setSnap] = useState(false)
+  const themeDark = useBoardThemeIsDark()
+  const [darkBoard, setDarkBoard] = useState(() => resolveDarkBoard(themeDark))
+  useEffect(() => setDarkBoard(resolveDarkBoard(themeDark)), [themeDark])
+  const toggleDarkBoard = () => {
+    if (themeDark) writeDarkBoardPref(!darkBoard)
+    setDarkBoard(!darkBoard)
+  }
   const [space, setSpace] = useState(false)
   const [present, setPresent] = useState(false)
   const [timerEnd, setTimerEnd] = useState<number>()
@@ -501,30 +742,39 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   const [error, setError] = useState('')
   const [importNotes, setImportNotes] = useState(initial.importNotes ?? [])
   const [dragging, setDragging] = useState(false)
-  const [connectHover, setConnectHover] = useState<string>()
+  const [connectHover, setConnectHover] = useState<{ id: string; at?: Port }>()
   const [guides, setGuides] = useState(NO_GUIDES)
+  useEffect(() => setConnectHover(undefined), [tool])
   const inserting = useRef(false)
   const [, refreshStatus] = useState(0)
   const surface = useRef<SVGSVGElement>(null)
   const scene = useRef<SVGGElement>(null)
   const importInput = useRef<HTMLInputElement>(null)
   const diagramInput = useRef<HTMLInputElement>(null)
+  const tableInput = useRef<HTMLInputElement>(null)
+  // a table waiting for its columns to be chosen; `pasted` is its text off the clipboard
+  const [tableQueue, setTableQueue] = useState<{ id: string; table: Table; pasted?: string }[]>([])
+  const tableData = tableQueue.at(0)
+  const tableDone = () => setTableQueue((queue) => queue.slice(1))
   const gesture = useRef<Gesture | undefined>(undefined)
+  const touches = useRef(new Map<number, Point>())
+  const pinch = useRef<{ camera: Camera; from: [Point, Point] } | undefined>(undefined)
   const clipboard = useRef<Shape[]>([])
   const copied = useRef<ReadonlySet<string>>(new Set())
   // the objects to paste were copied on another board, and are with the app
   const [elsewhere, setElsewhere] = useState(Boolean(initial.copied))
   const activeLane = useRef<string | undefined>(undefined)
   const lastClick = useRef<{ id: string; time: number; point: Point } | undefined>(undefined)
-  const keysOffBoard = useRef(false)
+  // the popup, dialog or assistant the keys were last given to; they are its while it is there
+  const keysOffBoard = useRef<Element | null>(null)
   const endedEdit = useRef<Edit | undefined>(undefined)
   const activeSave = useRef<Promise<void> | undefined>(undefined)
-  const shapes = preview ?? board.shapes
+  const shapes = preview ?? page.shapes
   // the crossings each line hops; a line whose hops stay the same keeps the same list, so it
   // is not drawn again
   const jumpLists = useRef(new Map<string, Hops>())
   const jumps = useMemo(() => {
-    const found = lineJumps(shapes, board.lineJumps)
+    const found = lineJumps(shapes, page.lineJumps)
     const kept = new Map<string, Hops>()
     for (const [id, hops] of found) {
       const before = jumpLists.current.get(id)
@@ -537,10 +787,22 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     }
     jumpLists.current = kept
     return kept
-  }, [shapes, board.lineJumps])
+  }, [shapes, page.lineJumps])
   const selected = shapes.filter((shape) => selection.has(shape.id))
+  const only = selected.length === 1 ? selected[0] : undefined
+  // the path of the one straight line selected: its bends are dragged, and new ones pulled out
+  const bendable =
+    only?.type === 'arrow' && !only.locked && !editing && !present
+      ? bendPath(only, new Map(shapes.map((shape) => [shape.id, shape])))
+      : undefined
+  // the mind map the one selected object is a topic of
+  const topicOf = only && !editing && !present ? mindMapOf(shapes, only.id) : undefined
   // the board's line jumps are on and showing
-  const jumpsShown = Boolean(board.lineJumps && !board.lineJumps.hidden)
+  const segment =
+    only?.type === 'arrow' && !only.locked && !editing && !present
+      ? elbowRun(only, new Map(shapes.map((shape) => [shape.id, shape])))
+      : undefined
+  const jumpsShown = Boolean(page.lineJumps && !page.lineJumps.hidden)
   const editor =
     editing && shapes.find((shape) => shape.id === editing.target && textOf(shape) !== undefined)
   const selectedBox = selected.length ? bounds(selected) : undefined
@@ -550,6 +812,19 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       ? `rotate(${turnOf(item)} ${item.x + item.width / 2} ${item.y + item.height / 2})`
       : undefined
   const angled = selected.find((item) => !item.locked && rotatable(item))
+  // the one object selected, whose place and size are typed as well as dragged
+  const placed = selected.length === 1 && !selected[0].locked ? selected[0] : undefined
+  const movable = placed && !(placed.type === 'arrow' && (placed.from || placed.to))
+  const sizable = placed && !['arrow', 'pen', 'lane', 'pool'].includes(placed.type)
+  const place = (op: Record<string, unknown>) =>
+    arrange(
+      (items) =>
+        applyOps({ shapes: items }, [{ ...op, id: placed!.id }], { id: () => crypto.randomUUID() })
+          .board.shapes,
+    )
+  const measure = (label: string, value: number, set: (value: number) => void, min?: number) => (
+    <MeasureField key={`${placed!.id}${label}`} label={label} value={value} set={set} min={min} />
+  )
   // above the top edge of one object as it stands, or of the box around several
   const turnHandle =
     selectedBox && turnable(selected)
@@ -574,26 +849,201 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     y: (surface.current?.clientHeight ?? 0) / 2,
   })
 
+  // a change the main process would not keep is not made here either
+  function holds(next: Board) {
+    if (next === checked.current) return true
+    const sound = changeFits(current.current, next)
+    if (sound) checked.current = next
+    else setError(t('errNotKept'))
+    return sound
+  }
+
   function update(next: Board) {
-    if (next === current.current) return
+    if (next === current.current || !holds(next)) return
     current.current = next
     setBoard(next)
+    // the app says so again if it refuses this board as well
+    const said = refusedSaid.current
+    if (said) {
+      refusedSaid.current = undefined
+      // only that notice: another message shown since stays
+      setError((now) => (now === said ? '' : now))
+    }
     api.update(next, revisionOf(next))
   }
 
-  function history(before: Board) {
-    undo.current = [...undo.current.slice(-79), before]
+  function history(before: Board, page = shown.current) {
+    undo.current = [...undo.current.slice(-79), { board: before, page }]
     redo.current = []
   }
 
-  function commit(next: Board) {
-    history(current.current)
-    update(next)
+  function commitPage(next: Page) {
+    return commit(withPage(current.current, next))
   }
 
-  function insertAiReply(reply: BoardReply, ids?: ReadonlyMap<string, string>) {
+  function showPage(id: string) {
+    const next = pageOf(current.current, id)
+    if (next.id === shown.current) return
+    stopEdit()
+    // a drag still held would be released onto the page shown next
+    const held = gesture.current
+    if (held) {
+      gesture.current = undefined
+      if (surface.current?.hasPointerCapture(held.pointer))
+        surface.current.releasePointerCapture(held.pointer)
+      endGesture()
+    }
+    // a presentation fills the window with each page: that is not the view to come back to
+    if (!present) cameras.current.set(shown.current, camera)
+    shown.current = next.id
+    // a click after the turn is not the second of a double click begun before it
+    lastClick.current = undefined
+    setPageId(next.id)
+    setSelection(new Set())
+    api.showPage(next.id)
+    const kept = cameras.current.get(next.id)
+    // however the page came to be shown, a presentation fills the window with it
+    if (present) fit(staged(next.shapes))
+    else if (kept) setCamera(kept)
+    else fit(next.shapes)
+  }
+
+  // work that finishes later holds a `showPage` from the render it began in
+  const showNow = useRef(showPage)
+  showNow.current = showPage
+
+  // what a presentation fills the window with: the frames of a page, or all of it
+  function staged(items: Shape[]) {
+    const frames = items.filter((item) => item.type === 'frame')
+    return frames.length ? frames : items
+  }
+
+  // while presenting, to the page before or after
+  function presentPage(by: number) {
+    const { pages } = current.current
+    const next = pages[pages.indexOf(live()) + by]
+    if (next) showPage(next.id)
+  }
+
+  // a presentation changes no view: the page on screen goes back to the one it had
+  function endPresent() {
+    if (!present) return
+    setPresent(false)
+    const kept = cameras.current.get(shown.current)
+    if (kept) setCamera(kept)
+    else framing.current = 'page'
+  }
+
+  // the board is a different size once the panels have come or gone: what is fitted to it
+  // waits for that, and is in place before the board is painted at the new size
+  const framing = useRef<'stage' | 'page'>(undefined)
+  useLayoutEffect(() => {
+    const what = framing.current
+    framing.current = undefined
+    if (what) fit(what === 'stage' ? staged(live().shapes) : live().shapes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when presenting starts or ends
+  }, [present])
+
+  function addPage() {
+    const { pages } = current.current
+    if (pages.length >= MAX_PAGES) return setError(t('errTooManyPages'))
+    stopEdit()
+    const added: Page = { id: crypto.randomUUID(), shapes: [] }
+    const at = pages.indexOf(live()) + 1
+    commit({ ...current.current, pages: [...pages.slice(0, at), added, ...pages.slice(at)] })
+    showPage(added.id)
+  }
+
+  function duplicatePage(id: string) {
+    const { pages } = current.current
+    const source = pageOf(current.current, id)
+    if (pages.length >= MAX_PAGES) return setError(t('errTooManyPages'))
+    stopEdit()
+    const copy: Page = {
+      ...source,
+      id: crypto.randomUUID(),
+      ...(source.name ? { name: `${source.name.slice(0, 96)} (2)` } : {}),
+      shapes: copyShapes(source.shapes, { x: 0, y: 0 }, () => crypto.randomUUID()),
+    }
+    const at = pages.indexOf(source) + 1
+    commit({ ...current.current, pages: [...pages.slice(0, at), copy, ...pages.slice(at)] })
+    cameras.current.set(
+      copy.id,
+      source.id === shown.current ? camera : (cameras.current.get(source.id) ?? camera),
+    )
+    showPage(copy.id)
+  }
+
+  function removePage(id: string) {
+    const { pages } = current.current
+    const gone = pages.find((item) => item.id === id)
+    if (!gone || pages.length < 2) return
+    stopEdit()
+    const at = pages.indexOf(gone)
+    const beside = pages[at + 1] ?? pages[at - 1]
+    const onScreen = gone.id === live().id
+    commit({ ...current.current, pages: pages.filter((item) => item !== gone) })
+    if (onScreen) showPage(beside.id)
+  }
+
+  function renamePage(id: string, typed: string) {
+    const renamed = current.current.pages.find((item) => item.id === id)
+    if (!renamed) return
+    const { name: was, ...rest } = renamed
+    const name = typed.trim().slice(0, 100)
+    if (name === (was ?? '')) return
+    commitPage(name ? { ...rest, name } : rest)
+  }
+
+  // to the place `onto` holds, which moves over towards where the page came from
+  function movePage(id: string, onto: string) {
+    const { pages } = current.current
+    const moved = pages.find((item) => item.id === id)
+    const to = pages.findIndex((item) => item.id === onto)
+    if (!moved || to < 0) return
+    const rest = pages.filter((item) => item !== moved)
+    const next = [...rest.slice(0, to), moved, ...rest.slice(to)]
+    if (next.every((item, index) => item === pages[index])) return
+    commit({ ...current.current, pages: next })
+  }
+
+  // `on` is the page the change is seen on, when that is not the one on screen
+  function commit(next: Board, on?: string) {
+    if (!holds(next)) return false
+    history(current.current, on)
+    update(next)
+    return true
+  }
+
+  // work begun on a page lands on that page: false when the page is gone
+  function backOn(id: string) {
+    if (!current.current.pages.some((item) => item.id === id)) return false
+    showNow.current(id)
+    return true
+  }
+
+  // `on` is the page the reply was written for
+  function insertAiReply(reply: BoardReply, ids?: ReadonlyMap<string, string>, on?: string) {
+    // an edit left open would end after the reply landed, and an empty new text takes the board back to before it
+    stopEdit()
+    const { pages } = current.current
+    const asked = on ? pages.find((item) => item.id === on) : live()
+    if (!asked) {
+      setError(t('errGeneratedNoFit'))
+      return false
+    }
+    if (reply.newPage && pages.length >= MAX_PAGES) {
+      setError(t('errTooManyPages'))
+      return false
+    }
+    const fresh: Page | undefined = reply.newPage && {
+      id: crypto.randomUUID(),
+      ...(reply.newPage.name ? { name: reply.newPage.name } : {}),
+      shapes: [],
+    }
+    const base = fresh ?? asked
     const outcome = applyReply(
-      current.current,
+      base,
       reply,
       (shapes) => {
         const boardBounds = bounds(shapes)
@@ -608,34 +1058,80 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       setError(t('errGeneratedNoFit'))
       return false
     }
-    if (outcome.board === current.current) return { applied: false, rejected: outcome.rejected }
-    commit(outcome.board)
+    if (outcome.board === base) return { applied: false, rejected: outcome.rejected }
+    if (fresh) {
+      const at = pages.indexOf(asked) + 1
+      const made = commit({
+        ...current.current,
+        pages: [...pages.slice(0, at), outcome.board, ...pages.slice(at)],
+      })
+      if (!made) return false
+      // the page comes up fitted to what was put on it
+      showPage(fresh.id)
+      setSelection(new Set(outcome.touched))
+      return { applied: true, rejected: outcome.rejected }
+    }
+    // undone on the page it was made on, which comes up only now: a reply that was refused
+    // leaves the page on screen as it is
+    if (!commit(withPage(current.current, outcome.board), asked.id)) return false
+    showNow.current(asked.id)
     setSelection(new Set(outcome.touched))
-    if (outcome.generated.length) fitBeside(outcome.generated, true)
+    // a move can take an object off screen, and the board then looks as if nothing happened
+    const area = boardArea(true)
+    if (area && outcome.changed.length) {
+      const box = bounds(outcome.changed)
+      // new objects come first where they and the changed ones are too far apart to show together
+      if (outcome.generated.length)
+        fitBeside(
+          fitShows(box, area.width, area.height) ? outcome.changed : outcome.generated,
+          true,
+        )
+      else {
+        const next = reveal({ ...camera, x: camera.x - area.left }, box, area.width, area.height)
+        setCamera({ ...next, x: next.x + area.left })
+      }
+    }
     return { applied: true, rejected: outcome.rejected }
   }
 
-  // the objects in view, clear of the AI panel when it lies over the board
-  function fitBeside(items: Shape[], panel = aiSidebarEnabled && aiOpen && !present) {
+  // the board's part of the window, clear of the AI panel where it lies over the board (a narrow
+  // window; in a wide one it is docked beside the board)
+  function boardArea(panel = aiSidebarEnabled && aiOpen && !present) {
     const svg = surface.current
     if (!svg) return
-    const reserved = panel ? Math.min(aiSide === 'left' ? 421 : 370, svg.clientWidth / 2) : 0
-    const next = fitTo(bounds(items), svg.clientWidth - reserved, svg.clientHeight)
-    setCamera({ ...next, x: next.x + (aiSide === 'left' ? reserved : 0) })
+    const over = panel && window.innerWidth <= 760
+    const reserved = over ? Math.min(aiSide === 'left' ? 413 : 362, svg.clientWidth / 2) : 0
+    return {
+      left: aiSide === 'left' ? reserved : 0,
+      width: svg.clientWidth - reserved,
+      height: svg.clientHeight,
+    }
+  }
+
+  function fitBeside(items: Shape[], panel?: boolean) {
+    const area = boardArea(panel)
+    if (!area) return
+    const next = fitTo(bounds(items), area.width, area.height)
+    setCamera({ ...next, x: next.x + area.left })
+  }
+
+  function aiView() {
+    const area = boardArea(true)
+    return area && viewBox({ ...camera, x: camera.x - area.left }, area.width, area.height)
   }
 
   function commitShapes(next: Shape[]) {
-    if (next.length > 5000) {
+    if (next.length > MAX_PAGE_OBJECTS) {
       setError(t('errTooManyObjects'))
       return
     }
-    commit({ ...current.current, shapes: followConnectors(next) })
+    commitPage({ ...live(), shapes: followConnectors(next) })
   }
 
   function arrange(change: (shapes: Shape[], ids: ReadonlySet<string>) => Shape[]) {
     if (!selection.size) return
-    const next = change(current.current.shapes, selection)
-    if (next !== current.current.shapes) commitShapes(next)
+    const next = change(live().shapes, selection)
+    if (next !== live().shapes) commitShapes(next)
   }
 
   function pasteLook() {
@@ -652,8 +1148,8 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   }
 
   function tidy(direction?: Direction) {
-    const next = relayout(current.current.shapes, selection, direction)
-    if (next !== current.current.shapes) commitShapes(next)
+    const next = relayout(live().shapes, selection, direction)
+    if (next !== live().shapes) commitShapes(next)
   }
 
   function setRoute(route: NonNullable<ArrowShape['route']>) {
@@ -664,7 +1160,8 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           return shape
         const points = routePoints(shape, byId)
         const ends = [points[0], points[points.length - 1]]
-        const next = { ...shape, route }
+        const { shift: _, ...rest } = shape
+        const next = { ...rest, route }
         return arrowThrough(
           next,
           route === 'straight' ? ends : routePoints(arrowThrough(next, ends), byId),
@@ -675,7 +1172,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
 
   function changeLanes(add: boolean) {
     if (!pool) return
-    const shapes = current.current.shapes
+    const shapes = live().shapes
     const lanes = poolLanes(shapes, pool)
     const active = lanes.find((lane) => lane.id === activeLane.current) ?? lanes[lanes.length - 1]
     const id = crypto.randomUUID()
@@ -716,9 +1213,55 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     const target = forward ? undo.current : redo.current
     const next = source.pop()
     if (!next) return
-    target.push(current.current)
+    const has = (board: Board, id: string) => board.pages.some((item) => item.id === id)
+    // a page this step adds or takes away is not one to come back to
+    const back =
+      has(next.board, shown.current) && has(current.current, next.page) ? next.page : shown.current
+    target.push({ board: current.current, page: back })
     setSelection(new Set())
-    update(next)
+    update(next.board)
+    // the page the change was made on
+    showPage(next.page)
+  }
+
+  // a new empty topic under the selected topic of a mind map, or beside it, ready to be typed
+  function addTopic(sibling: boolean): boolean {
+    const [on] = selected
+    const added = on && withTopic(live().shapes, on.id, sibling, () => crypto.randomUUID())
+    const topic = added && added.shapes.find((shape) => shape.id === added.topic)
+    if (!added || !topic || added.shapes.length > MAX_PAGE_OBJECTS) return false
+    commitShapes(added.shapes)
+    setSelection(new Set([topic.id]))
+    startEdit(topic)
+    // the new topic is typed in at once: the board moves just far enough to show it
+    const svg = surface.current
+    if (svg) {
+      // what the assistant's panel lies over is not in view, however much of the board that is
+      const box = svg.getBoundingClientRect()
+      const panel = document.querySelector('.whiteboard-ai')?.getBoundingClientRect()
+      const clear = clearSpan(box.left, box.right, aiSide, panel?.left, panel?.right)
+      const left = topic.x * camera.zoom + camera.x
+      const top = topic.y * camera.zoom + camera.y
+      const x = panToShow(left, left + topic.width * camera.zoom, clear.from, clear.size, 48)
+      const y = panToShow(top, top + topic.height * camera.zoom, 0, box.height, 48)
+      if (x || y) setCamera({ ...camera, x: camera.x + x, y: camera.y + y })
+    }
+    return true
+  }
+
+  function toggleFold(id: string) {
+    const topic = live().shapes.find((shape) => shape.id === id)
+    const next = topic && withFold(live().shapes, id, !topic.folded)
+    if (!next) return
+    commitShapes(next)
+    setSelection(new Set([id]))
+  }
+
+  function moveLevel(up: boolean): boolean {
+    const [on] = selected
+    const moved = on && withLevel(live().shapes, on.id, up)
+    if (moved) commitShapes(moved)
+    return Boolean(moved)
   }
 
   function startEdit(shape: Shape, created?: Edit['created']) {
@@ -731,7 +1274,8 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     endedEdit.current = editing
     setEditing(undefined)
     const kept = cancel ? editing.before : current.current
-    const emptied = withoutEmptyText(kept, editing.target)
+    const on = pageOf(kept, shown.current)
+    const emptied = withoutEmptyText(on, editing.target)
     if (emptied) {
       if (editing.created) {
         undo.current = editing.created.undo
@@ -740,14 +1284,28 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         update(editing.created.board)
       } else {
         history(editing.before)
-        update({
-          ...emptied,
-          shapes: followConnectors(removeShapes(kept.shapes, new Set([editing.target]))),
-        })
+        update(
+          withPage(kept, {
+            ...emptied,
+            shapes: followConnectors(removeShapes(on.shapes, new Set([editing.target]))),
+          }),
+        )
       }
       setSelection(new Set())
     } else if (cancel) update(editing.before)
-    else if (editing.before !== current.current) history(editing.before)
+    else if (editing.before !== current.current) {
+      history(editing.before)
+      // a class or table whose rows were typed past its box takes them in
+      const typed = on.shapes.find((item) => item.id === editing.target)
+      const fitted = typed && fitSections(typed)
+      if (fitted && fitted !== typed)
+        update(
+          withPage(kept, {
+            ...on,
+            shapes: followConnectors(on.shapes.map((item) => (item === typed ? fitted : item))),
+          }),
+        )
+    }
     refreshStatus((v) => v + 1)
   }
 
@@ -811,15 +1369,25 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     if (isExpired(request, Date.now())) return
     const { id, ops, atomic } = request
     stopEdit()
+    const before = current.current
+    const start = request.page ?? shown.current
+    // the page it names was deleted since the request was made
+    if (!before.pages.some((item) => item.id === start)) {
+      const rejected = ops.map((_, index) => ({ index, reason: 'missing' as const }))
+      api.opsApplied(id, { applied: [], rejected: rejected.slice(0, 400) })
+      return
+    }
     const {
       board: next,
+      page: on,
       touched,
       ...result
-    } = runExternalOps(current.current, ops, atomic, () => crypto.randomUUID())
-    if (next) {
-      commit(next)
-      setSelection(new Set(touched))
-    }
+    } = runExternalOps(before, start, ops, atomic, () => crypto.randomUUID())
+    // undo comes back to the page the list ended on, or the one it began on when that page is new
+    if (next) commit(next, before.pages.some((item) => item.id === on) ? on : start)
+    // a list that lands nothing leaves the page on screen where it is
+    if (result.applied.length) showNow.current(on)
+    if (next) setSelection(new Set(touched))
     api.opsApplied(id, result)
   }
   useEffect(() => api.onApplyOps((request) => externalOps.current(request)), [api])
@@ -837,14 +1405,14 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     setCamera((last) => zoomAt(last, point, last.zoom * factor))
   }
 
-  function fit(items = current.current.shapes) {
+  function fit(items = live().shapes) {
     const svg = surface.current
     if (!svg) return
     setCamera(items.length ? fitTo(bounds(items), svg.clientWidth, svg.clientHeight) : resetCamera)
   }
 
   useEffect(() => {
-    if (initial.board.shapes.length) fit(initial.board.shapes)
+    if (initial.board.pages[0].shapes.length) fit(initial.board.pages[0].shapes)
     const svg = surface.current
     if (!svg) return
     const wheel = (event: WheelEvent) => {
@@ -863,7 +1431,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       svg.removeEventListener('wheel', wheel)
       window.removeEventListener('blur', release)
     }
-  }, [initial.board.shapes])
+  }, [initial.board])
 
   function chooseTool(next: Tool) {
     setPanel(undefined)
@@ -872,16 +1440,16 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
 
   // the board's line jumps, set as one change that undo takes back
   function setLineJumps(next: LineJumps | undefined) {
-    const { lineJumps: _was, ...rest } = current.current
-    if (!next) return commit(rest)
-    const { hidden, ...shown } = next
-    commit({ ...rest, lineJumps: hidden ? { ...shown, hidden } : shown })
+    const { lineJumps: _was, ...rest } = live()
+    if (!next) return commitPage(rest)
+    const { hidden, ...style } = next
+    commitPage({ ...rest, lineJumps: hidden ? { ...style, hidden } : style })
   }
 
   // Show line jumps: hides and shows the board's hops, keeping the style picked; a board with
   // none set starts hopping in arcs
   function toggleJumps() {
-    const now = current.current.lineJumps
+    const now = live().lineJumps
     if (!now) setLineJumps({ style: 'arc' })
     else setLineJumps({ ...now, hidden: !now.hidden })
   }
@@ -896,8 +1464,8 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   function removeSelection() {
     if (!selection.size) return
     const gone = selected.filter((shape) => !shape.locked).map((shape) => shape.id)
-    const kept = removeWithPools(current.current.shapes, new Set(gone))
-    if (kept !== current.current.shapes) commitShapes(kept)
+    const kept = removeWithPools(live().shapes, new Set(gone))
+    if (kept !== live().shapes) commitShapes(kept)
     setSelection(new Set(kept.filter((shape) => selection.has(shape.id)).map((s) => s.id)))
   }
 
@@ -941,11 +1509,16 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     const hit =
       target.closest('[data-shape]')?.getAttribute('data-shape') ??
       target.closest('[data-link]')?.getAttribute('data-link') ??
+      target.closest('[data-fold]')?.getAttribute('data-fold') ??
       undefined
-    const onHandle = ['data-resize', 'data-rotate', 'data-endpoint'].some((name) =>
-      target.hasAttribute(name),
-    )
-    setSelection(new Set(menuSelection(current.current.shapes, selection, hit, onHandle)))
+    const onHandle = [
+      'data-resize',
+      'data-rotate',
+      'data-endpoint',
+      'data-bend',
+      'data-segment',
+    ].some((name) => target.hasAttribute(name))
+    setSelection(new Set(menuSelection(live().shapes, selection, hit, onHandle)))
     setPanel(undefined)
     setMenu({ at, world: worldPoint(at, camera), ...(hit && !onHandle ? { hit } : {}) })
   }
@@ -975,8 +1548,8 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
 
   // the selection as it is copied: a pool takes what sits in its lanes along
   function copyScope(): Shape[] {
-    const ids = withPoolLinks(current.current.shapes, selection)
-    return current.current.shapes.filter((shape) => ids.has(shape.id))
+    const ids = withPoolLinks(live().shapes, selection)
+    return live().shapes.filter((shape) => ids.has(shape.id))
   }
 
   function duplicate(
@@ -986,19 +1559,26 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     arriving = false,
   ) {
     if (!items.length) return
-    const shapes = current.current.shapes
+    const shapes = live().shapes
     const offset = at && (arriving ? arrivalOffset(shapes, items, at) : pasteOffset(items, at))
     const copies = copyShapes(items, offset ?? copyOffset(shapes, items), () => crypto.randomUUID())
-    commitShapes([...current.current.shapes, ...copies])
+    commitShapes([...live().shapes, ...copies])
     const chosen = copies.filter((_, index) => picked.has(items[index].id))
     setSelection(new Set((chosen.length ? chosen : copies).map((shape) => shape.id)))
     // a pool from another board lands where it lay there, which may be out of sight
     if (arriving && !offset) fit(copies)
   }
 
-  function pasteText(text: string) {
-    if (pastedDiagram(text)) {
+  function pasteText(text: string, plain = false) {
+    if (!plain && pastedDiagram(text)) {
       void insertDiagram(text)
+      return
+    }
+    // cells copied from a spreadsheet whose rows point at each other: asked what diagram they
+    // make; any other cells are pasted as their words
+    const table = plain ? undefined : pastedTable(text)
+    if (table && detectMapping(table.rows).to !== undefined) {
+      setTableQueue((queue) => [...queue, { id: crypto.randomUUID(), table, pasted: text }])
       return
     }
     const at = worldPoint(center(), camera)
@@ -1006,7 +1586,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       ...newShape('text', crypto.randomUUID(), at, at, []),
       text: text.slice(0, 20000),
     } as Shape
-    commitShapes([...current.current.shapes, shape])
+    commitShapes([...live().shapes, shape])
     setSelection(new Set([shape.id]))
   }
 
@@ -1017,9 +1597,11 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       else if (text) pasteText(text)
       return
     }
+    const on = shown.current
     void api
       .copiedObjects()
       .then((held) => {
+        if (!backOn(on)) return
         if (!held || !pastesObjects(text, held.shapes)) {
           if (text) pasteText(text)
           return
@@ -1033,8 +1615,16 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   }
 
   useEffect(() => api.onCopied(() => setElsewhere(true)), [api])
+  // said in the language of the render it comes on: `t` is another function on every one
+  const sayRefused = useRef(() => {})
+  sayRefused.current = () => {
+    refusedSaid.current = t('errNotSaved')
+    setError(refusedSaid.current)
+  }
+  useEffect(() => api.onRefused(() => sayRefused.current()), [api])
 
   async function insertImage(file: File, location = worldPoint(center(), camera)) {
+    const on = shown.current
     try {
       if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) {
         throw new Error(t('errImageType'))
@@ -1051,7 +1641,8 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         width: image.naturalWidth * scale,
         height: image.naturalHeight * scale,
       }
-      commitShapes([...current.current.shapes, shape])
+      if (!backOn(on)) return
+      commitShapes([...live().shapes, shape])
       setSelection(new Set([shape.id]))
       chooseTool('select')
     } catch (reason) {
@@ -1061,16 +1652,21 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
 
   // a Mermaid, draw.io or Excalidraw diagram, added at `location` as objects to edit
   async function insertDiagram(source: string, location?: Point) {
+    const on = shown.current
     try {
       const shapes =
         source.length > MAX_DIAGRAM_BYTES
           ? undefined
-          : await importDiagram(source, location ?? worldPoint(center(), camera), () =>
-              crypto.randomUUID(),
+          : await importDiagram(
+              source,
+              location ?? worldPoint(center(), camera),
+              () => crypto.randomUUID(),
+              readPicture,
             )
       if (!shapes) throw new Error(t('errDiagramFile'))
+      if (!backOn(on)) return
       const before = current.current
-      commitShapes([...before.shapes, ...shapes])
+      commitShapes([...live().shapes, ...shapes])
       if (current.current === before) return
       setSelection(new Set(shapes.map((shape) => shape.id)))
       chooseTool('select')
@@ -1079,11 +1675,40 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
       // started from a menu, which is gone: the keys are the board's again
-      keysOffBoard.current = false
+      keysOffBoard.current = null
     }
   }
 
+  function insertTable(file: File) {
+    if (file.size > MAX_TABLE_BYTES) {
+      setError(t('errTableFile'))
+      return
+    }
+    return file.text().then(
+      (source) => {
+        const table = tableOf(source)
+        // behind a table that is still being asked about, as dropped together with it
+        if (table) setTableQueue((queue) => [...queue, { id: crypto.randomUUID(), table }])
+        else setError(t('errTableFile'))
+      },
+      (reason: unknown) => setError(String(reason)),
+    )
+  }
+
+  // the diagram a table makes, added in the middle of the view
+  function insertTableShapes(make: (origin: Point, id: () => string) => Shape[]) {
+    const shapes = make(worldPoint(center(), camera), () => crypto.randomUUID())
+    tableDone()
+    const before = current.current
+    commitShapes([...live().shapes, ...shapes])
+    if (current.current === before) return
+    setSelection(new Set(shapes.map((shape) => shape.id)))
+    chooseTool('select')
+    fitBeside(shapes)
+  }
+
   function insertFile(file: File, location?: Point) {
+    if (TABLE_FILE_RE.test(file.name)) return insertTable(file)
     if (!DIAGRAM_FILE_RE.test(file.name)) return insertImage(file, location)
     if (file.size > MAX_DIAGRAM_BYTES) {
       setError(t('errDiagramFile'))
@@ -1101,10 +1726,11 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     const offBoard = (target: EventTarget | null) => {
       const element = target instanceof Element ? target : null
       if (element?.closest(`${TEXT_FIELD},${OFF_BOARD}`)) return true
-      return keysOffBoard.current && !surface.current?.contains(element)
+      return !!keysOffBoard.current?.isConnected && !surface.current?.contains(element)
     }
     const track = (event: Event) => {
-      keysOffBoard.current = event.target instanceof Element && !!event.target.closest(OFF_BOARD)
+      keysOffBoard.current =
+        event.target instanceof Element ? event.target.closest(OFF_BOARD) : null
     }
     const paste = (event: ClipboardEvent) => {
       if (offBoard(event.target)) return
@@ -1137,18 +1763,32 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           return
         }
         setPanel(undefined)
-        setPresent(false)
+        endPresent()
         if (event.target instanceof Element && event.target.closest('.whiteboard-ai')) {
           setAiOpen(false)
         }
         return
       }
-      if (
-        offBoard(event.target) ||
-        present ||
-        (event.target instanceof HTMLElement && event.target.closest('button') && key === ' ')
-      )
-        return
+      // Space and Enter press the button in focus: they are that button's, not the board's
+      // Shift+Space while presenting is the page back, wherever the focus is
+      const presses =
+        event.target instanceof HTMLElement &&
+        event.target.closest('button') &&
+        (key === ' ' || key === 'enter') &&
+        !(present && key === ' ' && event.shiftKey)
+      // a chord is the system's or another command's, not a page turn
+      const plain = !event.ctrlKey && !event.metaKey && !event.altKey
+      if (present && plain && !presses && !offBoard(event.target)) {
+        const forward = ['arrowright', 'arrowdown', 'pagedown', ' ', 'enter'].includes(key)
+        const back = ['arrowleft', 'arrowup', 'pageup', 'backspace'].includes(key)
+        // Shift+Space goes back, as it does in a slide show
+        const by = back || (forward && key === ' ' && event.shiftKey) ? -1 : forward ? 1 : 0
+        if (by) {
+          event.preventDefault()
+          presentPage(by)
+        }
+      }
+      if (offBoard(event.target) || present || presses) return
       if (key === ' ') {
         event.preventDefault()
         setSpace(true)
@@ -1164,7 +1804,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       if (primary) {
         if (key === 'z' || key === 'y') undoRedo(event.shiftKey || key === 'y')
         else if (key === 'f') togglePanel('find')
-        else if (key === 'a') setSelection(new Set(current.current.shapes.map((item) => item.id)))
+        else if (key === 'a') setSelection(new Set(live().shapes.map((item) => item.id)))
         else if (key === 'd') duplicate(copyScope())
         else if (key === 'g')
           arrange((items, ids) =>
@@ -1181,6 +1821,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               : 'backward'
           arrange((items, ids) => reorder(items, ids, layer))
         } else if (key === 'l' && event.shiftKey) toggleLock()
+        else if (key === '/' && selected.length === 1) toggleFold(selected[0].id)
         else if (key === 'c' && event.shiftKey) void copyPicture()
         else if (key === 'c' || key === 'x') {
           if (!selected.length) return
@@ -1204,6 +1845,18 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         removeSelection()
         return
       }
+      // on a topic of a mind map: Tab adds a subtopic, Shift+Enter a topic beside it
+      const grows = event.shiftKey ? key === 'enter' : key === 'tab'
+      const plainKey = !event.altKey && !event.ctrlKey && !event.metaKey
+      if (grows && plainKey && selected.length === 1 && addTopic(key === 'enter')) {
+        event.preventDefault()
+        return
+      }
+      // Shift+Tab takes the topic one level up
+      if (key === 'tab' && event.shiftKey && plainKey && selected.length === 1 && moveLevel(true)) {
+        event.preventDefault()
+        return
+      }
       if (key === 'enter' && selected.length === 1) {
         startEdit(selected[0])
         return
@@ -1213,9 +1866,9 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         const amount = event.shiftKey ? 10 : 1
         const x = key === 'arrowleft' ? -amount : key === 'arrowright' ? amount : 0
         const y = key === 'arrowup' ? -amount : key === 'arrowdown' ? amount : 0
-        const moving = withPools(current.current.shapes, selection)
+        const moving = withPools(live().shapes, selection)
         commitShapes(
-          current.current.shapes.map((item) =>
+          live().shapes.map((item) =>
             moving.has(item.id) && !item.locked ? { ...item, x: item.x + x, y: item.y + y } : item,
           ),
         )
@@ -1258,6 +1911,25 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   })
 
   function pointerStart(event: ReactPointerEvent<SVGSVGElement>) {
+    if (event.pointerType === 'touch') {
+      // the first finger down: any still listed left the board unseen
+      if (event.isPrimary) touches.current.clear()
+      touches.current.set(event.pointerId, screenPoint(event.clientX, event.clientY))
+      if (touches.current.size > 1) {
+        // a second finger turns what the first began into a pinch of the view
+        if (touches.current.size === 2) {
+          // the first finger was not picking anything: the selection is as it found it
+          if (gesture.current) setSelection(gesture.current.picked)
+          gesture.current = undefined
+          endGesture()
+          // what the finger landed on may go with the dropped gesture: the board holds it
+          event.currentTarget.setPointerCapture(event.pointerId)
+          pinch.current = { camera, from: [...touches.current.values()] as [Point, Point] }
+        }
+        return
+      }
+      pinch.current = undefined
+    }
     // Ctrl+click on a Mac is a right-click: it opens the menu and starts nothing
     if (event.button > 1 || gesture.current || (IS_MAC_PLATFORM && event.ctrlKey && !event.button))
       return
@@ -1265,12 +1937,13 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     const point = worldPoint(screen, camera)
     const target = event.target as Element
     // a link mark is clicked, and starts nothing on the board
-    if (target.closest('[data-link]')) return
-    const hit = current.current.shapes.find(
+    if (target.closest('[data-link], [data-fold]')) return
+    const hit = live().shapes.find(
       (item) => item.id === target.closest('[data-shape]')?.getAttribute('data-shape'),
     )
     const pan = tool === 'hand' || space || event.button === 1 || present
     const end = target.getAttribute('data-endpoint') as 'start' | 'end' | null
+    const bend = target.getAttribute('data-bend')
     const kind = pan
       ? 'pan'
       : tool === 'eraser'
@@ -1279,25 +1952,31 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           ? 'draw'
           : end
             ? 'endpoint'
-            : target.hasAttribute('data-resize')
-              ? 'resize'
-              : target.hasAttribute('data-rotate')
-                ? 'rotate'
-                : hit
-                  ? 'move'
-                  : 'marquee'
+            : bend
+              ? 'bend'
+              : target.hasAttribute('data-segment')
+                ? 'segment'
+                : target.hasAttribute('data-resize')
+                  ? 'resize'
+                  : target.hasAttribute('data-rotate')
+                    ? 'rotate'
+                    : hit
+                      ? 'move'
+                      : 'marquee'
     const additive = event.shiftKey || event.metaKey || event.ctrlKey
     const items = new Set(
       additive ||
         kind === 'resize' ||
         kind === 'rotate' ||
         kind === 'endpoint' ||
+        kind === 'bend' ||
+        kind === 'segment' ||
         (hit && selection.has(hit.id))
         ? selection
         : [],
     )
     if (kind === 'move' && hit) {
-      const members = withGroups(current.current.shapes, [hit.id])
+      const members = withGroups(live().shapes, [hit.id])
       if (additive && selected.some((item) => item.id === hit.id))
         members.forEach((id) => items.delete(id))
       else members.forEach((id) => items.add(id))
@@ -1313,29 +1992,48 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       start: point,
       screen,
       camera,
-      before: current.current,
+      before: live(),
+      picked: selection,
       selected: items,
-      moving: kind === 'move' ? withPools(current.current.shapes, items) : items,
+      moving: kind === 'move' ? withPools(live().shapes, items) : items,
       kind,
       tool,
       id: crypto.randomUUID(),
       points: [point],
       hit,
       end: end ?? undefined,
+      bend: bend ? { at: Number(bend), insert: target.hasAttribute('data-bend-new') } : undefined,
       lane: target.getAttribute('data-lane') ?? undefined,
-      from:
-        kind === 'draw' && tool === 'arrow'
-          ? connectTarget(current.current.shapes, point)?.id
-          : undefined,
+    }
+    if (kind === 'draw' && tool === 'arrow') {
+      const reach = PORT_REACH / camera.zoom
+      const from = connectTarget(live().shapes, point, undefined, reach)
+      gesture.current.from = from?.id
+      gesture.current.fromAt = from && sidePort(from, point, reach)
     }
     if (kind === 'erase' && hit && !hit.locked) {
-      gesture.current.next = current.current.shapes.filter((item) => item.id !== hit.id)
+      gesture.current.next = live().shapes.filter((item) => item.id !== hit.id)
       setPreview(gesture.current.next)
     }
   }
 
   function pointerMove(event: ReactPointerEvent<SVGSVGElement>) {
+    if (event.pointerType === 'touch' && touches.current.has(event.pointerId)) {
+      touches.current.set(event.pointerId, screenPoint(event.clientX, event.clientY))
+      const held = pinch.current
+      if (held && touches.current.size === 2) {
+        setCamera(pinched(held.camera, held.from, [...touches.current.values()] as [Point, Point]))
+        return
+      }
+    }
     const state = gesture.current
+    if (!state && tool === 'arrow' && !present) {
+      const at = worldPoint(screenPoint(event.clientX, event.clientY), camera)
+      const over = connectTarget(live().shapes, at, undefined, PORT_REACH / camera.zoom)
+      const port = over && sidePort(over, at, PORT_REACH / camera.zoom)
+      if (over?.id !== connectHover?.id || port !== connectHover?.at)
+        setConnectHover(over && { id: over.id, at: port })
+    }
     if (!state || event.pointerId !== state.pointer) return
     const screen = screenPoint(event.clientX, event.clientY)
     const point = worldPoint(screen, state.camera)
@@ -1346,6 +2044,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     let dy = point.y - state.start.y
     let lines = NO_GUIDES
     const reach = 6 / state.camera.zoom
+    const portReach = PORT_REACH / state.camera.zoom
     const targets = (skip: ReadonlySet<string>) => {
       if (snap || event.altKey) return
       const svg = surface.current
@@ -1378,14 +2077,47 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         (item): item is ArrowShape => item.type === 'arrow' && state.selected.has(item.id),
       )
       if (!arrow || !moved || arrow.locked) return
-      const target = connectTarget(state.before.shapes, point, arrow.id)
-      setConnectHover(target?.id)
+      const target = connectTarget(state.before.shapes, point, arrow.id, portReach)
+      const port = target && sidePort(target, point, portReach)
+      setConnectHover(target && { id: target.id, at: port })
       const [start, end] = worldEnds(arrow, state.before.shapes)
       const dragged = target ? undefined : { x: snapToGrid(point.x), y: snapToGrid(point.y) }
-      const next =
+      const next = withPort(
         state.end === 'start'
           ? attachedArrow(arrow.id, dragged ?? start, end, target?.id, arrow.to, arrow)
-          : attachedArrow(arrow.id, start, dragged ?? end, arrow.from, target?.id, arrow)
+          : attachedArrow(arrow.id, start, dragged ?? end, arrow.from, target?.id, arrow),
+        state.end ?? 'end',
+        port,
+      )
+      state.next = followConnectors(
+        state.before.shapes.map((item) => (item.id === arrow.id ? next : item)),
+      )
+    } else if (state.kind === 'bend') {
+      const arrow = state.before.shapes.find(
+        (item): item is ArrowShape => item.type === 'arrow' && state.selected.has(item.id),
+      )
+      if (!arrow || !state.bend || !moved || arrow.locked) return
+      const bent = (at: Point) =>
+        withBend(arrow, state.before.shapes, state.bend!.at, at, state.bend!.insert, reach)
+      // held over the straight run it is no bend, wherever the grid would set it
+      const loose = bent(point)
+      const set = bent({ x: snapToGrid(point.x), y: snapToGrid(point.y) })
+      const next = loose.points.length < set.points.length ? loose : set
+      state.next = followConnectors(
+        state.before.shapes.map((item) => (item.id === arrow.id ? next : item)),
+      )
+    } else if (state.kind === 'segment') {
+      const arrow = state.before.shapes.find(
+        (item): item is ArrowShape => item.type === 'arrow' && state.selected.has(item.id),
+      )
+      if (!arrow || !moved || arrow.locked) return
+      const run = (at: Point) => withRunAt(arrow, state.before.shapes, at, reach)
+      // held where the run lies by itself it has no offset, wherever the grid would set it
+      const loose = run(point)
+      const set =
+        loose.shift === undefined ? loose : run({ x: snapToGrid(point.x), y: snapToGrid(point.y) })
+      const byId = new Map(state.before.shapes.map((item) => [item.id, item]))
+      const next = arrowThrough(set, routePoints(set, byId))
       state.next = followConnectors(
         state.before.shapes.map((item) => (item.id === arrow.id ? next : item)),
       )
@@ -1402,16 +2134,27 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         if (far(corner.point)) ({ point: end, guides: lines } = corner)
       }
       if (state.tool === 'arrow') {
-        const target = connectTarget(state.before.shapes, point, state.from)
-        setConnectHover(target?.id ?? state.from)
+        const target = connectTarget(state.before.shapes, point, state.from, portReach)
+        const port = target && sidePort(target, point, portReach)
+        setConnectHover(
+          target ? { id: target.id, at: port } : state.from ? { id: state.from } : undefined,
+        )
         state.next = followConnectors([
           ...state.before.shapes,
-          attachedArrow(state.id, start, end, state.from, target?.id),
+          withPort(
+            withPort(
+              attachedArrow(state.id, start, end, state.from, target?.id),
+              'start',
+              state.fromAt,
+            ),
+            'end',
+            port,
+          ),
         ])
       } else
         state.next = [
           ...state.before.shapes,
-          newShape(state.tool, state.id, start, end, state.points),
+          newShape(state.tool, state.id, start, end, state.points, ink),
         ]
     } else if (state.kind === 'resize' && state.lane) {
       if (moved || state.next)
@@ -1487,6 +2230,11 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   }
 
   function pointerEnd(event: ReactPointerEvent<SVGSVGElement>, cancel = false) {
+    if (event.pointerType === 'touch' && touches.current.delete(event.pointerId)) {
+      // the two fingers left of three go on from where they are
+      if (pinch.current && touches.current.size === 2)
+        pinch.current = { camera, from: [...touches.current.values()] as [Point, Point] }
+    }
     const state = gesture.current
     if (!state || event.pointerId !== state.pointer) return
     const point = worldPoint(screenPoint(event.clientX, event.clientY), state.camera)
@@ -1537,17 +2285,21 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           : state.start
       const created =
         state.next?.at(-1) ??
-        newShape(state.tool, state.id, offset, offset, [
+        newShape(
+          state.tool,
+          state.id,
           offset,
-          { x: offset.x + 1, y: offset.y + 1 },
-        ])
+          offset,
+          [offset, { x: offset.x + 1, y: offset.y + 1 }],
+          ink,
+        )
       if (!state.next && state.tool === 'arrow') return
-      if (current.current.shapes.length >= 5000) return
+      if (live().shapes.length >= MAX_PAGE_OBJECTS) return
       const restore =
         created.type === 'text'
           ? { board: current.current, undo: [...undo.current], redo: [...redo.current] }
           : undefined
-      commitShapes([...current.current.shapes, created])
+      commitShapes([...live().shapes, created])
       setSelection(new Set([created.id]))
       if (state.tool !== 'pen' && state.tool !== 'arrow') setTool('select')
       if (
@@ -1570,36 +2322,34 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   function boardSvg(only?: readonly Shape[]) {
     if (!scene.current) return
     const ids = only && new Set(only.map((shape) => shape.id))
-    const frame = pictureFrame(only ?? current.current.shapes)
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    svg.setAttribute('viewBox', `${frame.x} ${frame.y} ${frame.width} ${frame.height}`)
-    svg.setAttribute('width', String(frame.pixelWidth))
-    svg.setAttribute('height', String(frame.pixelHeight))
-    const background = document.createElementNS(svg.namespaceURI!, 'rect')
-    background.setAttribute('x', String(frame.x))
-    background.setAttribute('y', String(frame.y))
-    background.setAttribute('width', String(frame.width))
-    background.setAttribute('height', String(frame.height))
-    background.setAttribute('fill', 'white')
     const drawn = Array.from(scene.current.children).filter(
       (node) => !ids || ids.has(node.getAttribute('data-shape') ?? ''),
     )
-    svg.append(background, ...drawn.map((node) => node.cloneNode(true)))
-    return {
-      markup: new XMLSerializer().serializeToString(svg),
-      pixelWidth: frame.pixelWidth,
-      pixelHeight: frame.pixelHeight,
+    return pictureOf(only ?? live().shapes, drawn)
+  }
+
+  // a PDF of the board has a sheet for each page with something on it; of a selection, one sheet
+  function pdfPictures(only?: readonly Shape[]) {
+    const { pages } = current.current
+    if (only || pages.length < 2) {
+      const one = boardSvg(only)
+      return one ? [one] : []
     }
+    const drawn = pages.filter((item) => item.shapes.length)
+    // a board with nothing on any page is still a sheet, as a board of one empty page is
+    return (drawn.length ? drawn : [live()]).map(
+      (item, at) => (item === live() && boardSvg()) || pagePicture(item, `p${at}-`),
+    )
   }
 
   // what an export shows: the selection when asked for and there is one, else the whole board
   function exportScope(): Shape[] | undefined {
     if (!onlySelected || !selection.size) return
-    return pictureScope(current.current.shapes, selection)
+    return pictureScope(live().shapes, selection)
   }
 
   async function copyPicture() {
-    const svg = selection.size && boardSvg(pictureScope(current.current.shapes, selection))
+    const svg = selection.size && boardSvg(pictureScope(live().shapes, selection))
     if (!svg) return
     try {
       const canvas = await svgCanvas(svg.markup)
@@ -1631,22 +2381,29 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   }
 
   async function exportBoard(format: 'svg' | 'png' | 'pdf') {
-    const svg = boardSvg(exportScope())
-    if (!svg) return
-    setPanel(undefined)
-    const { markup, pixelWidth, pixelHeight } = svg
     const title = exportName()
-    if (format === 'svg') {
-      download(new Blob([markup], { type: 'image/svg+xml' }), `${title}.svg`)
-      return
-    }
     if (format === 'pdf') {
+      const sheets = pdfPictures(exportScope()).map((picture) => ({
+        svg: picture.markup,
+        width: picture.pixelWidth,
+        height: picture.pixelHeight,
+      }))
+      if (!sheets.length) return
+      setPanel(undefined)
       try {
-        const pdf = await api.exportPdf(markup, pixelWidth, pixelHeight)
+        const pdf = await api.exportPdf(sheets)
         download(new Blob([pdf], { type: 'application/pdf' }), `${title}.pdf`)
       } catch {
         setError(t('errExportPdf'))
       }
+      return
+    }
+    const svg = boardSvg(exportScope())
+    if (!svg) return
+    setPanel(undefined)
+    const { markup } = svg
+    if (format === 'svg') {
+      download(new Blob([markup], { type: 'image/svg+xml' }), `${title}.svg`)
       return
     }
     try {
@@ -1658,6 +2415,27 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     } catch (reason) {
       setError(String(reason))
     }
+  }
+
+  // The page's diagram as a table, copied for a spreadsheet or saved as a CSV. Its objects
+  // keep the keys the table knows them by, so the table pasted back updates them.
+  function exportTable(to: 'clipboard' | 'csv') {
+    const table = diagramTable(live().shapes, () => crypto.randomUUID())
+    setPanel(undefined)
+    if (!table) {
+      setError(t('errNoTable'))
+      return
+    }
+    if (table.shapes !== live().shapes) commitShapes(table.shapes)
+    if (to === 'clipboard') {
+      void navigator.clipboard
+        .writeText(tableText(table.rows, '\t'))
+        .catch((reason: unknown) => setError(String(reason)))
+      return
+    }
+    // the mark at its start lets a spreadsheet read it as UTF-8
+    const csv = new Blob(['\uFEFF', tableText(table.rows, ',')], { type: 'text/csv' })
+    download(csv, `${exportName()}.csv`)
   }
 
   async function insertBoard(target: InsertTarget) {
@@ -1675,7 +2453,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     }
   }
 
-  function diagramTemplate(kind: 'swimlane' | 'orgchart') {
+  function diagramTemplate(kind: 'swimlane' | 'orgchart' | 'mindmap' | 'flowchart') {
     const point = worldPoint(center(), camera)
     const step = (id: string, text: string, shape: string, lane?: string) => ({
       id,
@@ -1683,7 +2461,6 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
       shape,
       lane,
     })
-    const role = (id: string, title: string) => step(id, `${t('tplOrgName')}\n${title}`, 'rounded')
     const chain = (...ids: string[]) => ids.slice(1).map((to, index) => ({ from: ids[index], to }))
     const spec: DiagramSpec =
       kind === 'swimlane'
@@ -1703,44 +2480,73 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             ],
             edges: chain('order', 'review', 'stock', 'ship', 'receive'),
           }
-        : {
-            layout: 'tree',
-            nodes: [
-              role('ceo', t('tplOrgCeo')),
-              role('eng', t('tplOrgEngineering')),
-              role('sales', t('tplOrgSales')),
-              role('finance', t('tplOrgFinance')),
-              role('dev', t('tplOrgDeveloper')),
-              role('design', t('tplOrgDesigner')),
-              role('account', t('tplOrgAccountManager')),
-              role('books', t('tplOrgAccountant')),
-            ],
-            edges: [
-              ...['eng', 'sales', 'finance'].map((to) => ({ from: 'ceo', to })),
-              ...['dev', 'design'].map((to) => ({ from: 'eng', to })),
-              { from: 'sales', to: 'account' },
-              { from: 'finance', to: 'books' },
-            ],
-          }
+        : kind === 'flowchart'
+          ? {
+              direction: 'down',
+              nodes: [
+                step('start', t('tplFcStart'), 'terminator'),
+                step('step', t('tplFcStep'), 'process'),
+                step('check', t('tplFcDecision'), 'decision'),
+                step('next', t('tplFcNext'), 'process'),
+                step('fix', t('tplFcFix'), 'process'),
+                step('end', t('tplFcEnd'), 'terminator'),
+              ],
+              edges: [
+                ...chain('start', 'step', 'check'),
+                { from: 'check', to: 'next', label: t('tplFcYes') },
+                { from: 'check', to: 'fix', label: t('tplFcNo') },
+                { from: 'next', to: 'end' },
+                { from: 'fix', to: 'end' },
+              ],
+            }
+          : kind === 'mindmap'
+            ? {
+                layout: 'mindmap',
+                nodes: [
+                  step('center', t('tplMindCentral'), 'rounded'),
+                  ...[1, 2, 3, 4].map((n) => step(`t${n}`, `${t('tplMindTopic')} ${n}`, 'rounded')),
+                ],
+                edges: [1, 2, 3, 4].map((n) => ({ from: 'center', to: `t${n}` })),
+              }
+            : {
+                layout: 'tree',
+                nodes: [
+                  step('root', t('tplTreeRoot'), 'rounded'),
+                  step('b1', `${t('tplTreeBranch')} 1`, 'rounded'),
+                  step('b2', `${t('tplTreeBranch')} 2`, 'rounded'),
+                  step('b3', `${t('tplTreeBranch')} 3`, 'rounded'),
+                  step('c1', `${t('tplTreeLeaf')} 1`, 'rounded'),
+                  step('c2', `${t('tplTreeLeaf')} 2`, 'rounded'),
+                  step('c3', `${t('tplTreeLeaf')} 3`, 'rounded'),
+                ],
+                edges: [
+                  ...['b1', 'b2', 'b3'].map((to) => ({ from: 'root', to })),
+                  { from: 'b1', to: 'c1' },
+                  { from: 'b1', to: 'c2' },
+                  { from: 'b3', to: 'c3' },
+                ],
+              }
     const items = diagramShapes(spec, { x: point.x - 400, y: point.y - 220 }, () =>
       crypto.randomUUID(),
     )
-    commitShapes([...current.current.shapes, ...items])
+    commitShapes([...live().shapes, ...items])
     setPanel(undefined)
     fit(items)
   }
 
-  function template(kind: 'brainstorm' | 'kanban' | 'retro') {
+  function template(kind: 'brainstorm' | 'kanban' | 'retro' | 'plan') {
     const point = worldPoint(center(), camera)
     const names =
-      kind === 'kanban'
-        ? [t('tplTodo'), t('tplInProgress'), t('tplDone')]
-        : kind === 'retro'
-          ? [t('tplWentWell'), t('tplImprove'), t('tplNextActions')]
-          : [t('tplIdeas'), t('tplQuestions'), t('tplNextSteps')]
+      kind === 'plan'
+        ? [t('tplPlanGoals'), t('tplPlanMilestones'), t('tplPlanTasks'), t('tplPlanRisks')]
+        : kind === 'kanban'
+          ? [t('tplTodo'), t('tplInProgress'), t('tplDone')]
+          : kind === 'retro'
+            ? [t('tplWentWell'), t('tplImprove'), t('tplNextActions')]
+            : [t('tplIdeas'), t('tplQuestions'), t('tplNextSteps')]
     const items: Shape[] = []
     names.forEach((name, index) => {
-      const x = point.x - 380 + index * 265
+      const x = point.x - 380 - (names.length - 3) * 130 + index * 265
       const y = point.y - 170
       items.push({
         id: crypto.randomUUID(),
@@ -1759,11 +2565,11 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         y: y + 24,
         width: 160,
         height: 125,
-        color: [palette[0], palette[2], palette[3]][index],
+        color: [palette[0], palette[2], palette[3], palette[1]][index],
         text: '',
       })
     })
-    commitShapes([...current.current.shapes, ...items])
+    commitShapes([...live().shapes, ...items])
     setPanel(undefined)
     fit(items)
   }
@@ -1786,27 +2592,72 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             ? t('objPool')
             : toolName(shape.type)
   }
-  const list = board.shapes.filter(
+  // what collapsed topics keep is found too, and opened when picked
+  const list = [...page.shapes, ...kept(page.shapes, true)].filter(
     (shape) =>
       (scope !== 'frames' || shape.type === 'frame') &&
       (scope !== 'comments' || shape.type === 'comment') &&
       objectName(shape).toLowerCase().includes(query.trim().toLowerCase()),
   )
-  const hasComments = board.shapes.some((shape) => shape.type === 'comment')
+  const hasComments = page.shapes.some((shape) => shape.type === 'comment')
+  const pages = board.pages
+  const onPage = pages.indexOf(page)
+  const pageName = (item: Page) => item.name || t('pageNumber', { n: pages.indexOf(item) + 1 })
+  const aiBoard = useMemo(
+    () => ({
+      title: board.title,
+      shapes: page.shapes,
+      ...(pages.length > 1
+        ? {
+            page: {
+              number: onPage + 1,
+              of: pages.length,
+              ...(page.name ? { name: page.name } : {}),
+            },
+          }
+        : {}),
+    }),
+    [board.title, page.shapes, page.name, onPage, pages.length],
+  )
+  // a link to a page turns the board to it; any other is an address the system opens
+  const openLink = (link: string) => {
+    const to = linkedPage(link)
+    if (to === undefined) api.openLink(link)
+    else if (to !== pageId && pages.some((item) => item.id === to)) {
+      // the panel is for the selection, which stays behind on the page left
+      if (panel === 'link') setPanel(undefined)
+      showPage(to)
+    }
+  }
+  // what a link mark says it opens; nothing for a page that is no longer there
+  const linkTitle = (link: string) => {
+    const to = linkedPage(link)
+    if (to === undefined) return link
+    const target = pages.find((item) => item.id === to)
+    return target && pageName(target)
+  }
   const minimap = bounds(shapes)
+  // the mark a mind-map topic folds and opens by: on every collapsed topic, and on the one selected
+  const folds =
+    present || editing
+      ? []
+      : shapes.flatMap((item) => {
+          const held = !item.locked && (item.folded || (item.id === only?.id && topicOf))
+          const under = held ? subtopics(shapes, item.id) : undefined
+          return under ? [{ item, ...under }] : []
+        })
   const fullFit = () => {
-    setPresent(!present)
     setPanel(undefined)
-    fit(
-      board.shapes.filter((item) => item.type === 'frame').length
-        ? board.shapes.filter((item) => item.type === 'frame')
-        : board.shapes,
-    )
+    if (present) return endPresent()
+    cameras.current.set(shown.current, camera)
+    framing.current = 'stage'
+    setPresent(true)
   }
 
   const panelTitle: Record<Panel, string> = {
     comments: t('panelComments'),
     find: t('panelFind'),
+    pages: t('panelPages'),
     map: t('panelMap'),
     timer: t('panelTimer'),
     templates: t('panelTemplates'),
@@ -1822,6 +2673,61 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   // Find and Comments read the same list, but they are two panels: Comments is the list of
   // comments and nothing else; Find is the search, with its box and its filters
   const listing = panel === 'find' || panel === 'comments'
+  const fileName = useMemo(() => {
+    const name = filePath?.split(/[\\/]/).pop()
+    if (!name) return undefined
+    const dot = name.lastIndexOf('.')
+    return dot > 0
+      ? { stem: name.slice(0, dot), suffix: name.slice(dot) }
+      : { stem: name, suffix: '' }
+  }, [filePath])
+  // what the tool in hand puts down, picked beside its button before the first stroke
+  const toolOptions = !panel && (tool === 'pen' || tool === 'note') && (
+    <div className="panel tool-options" role="group" aria-label={t('color')}>
+      <div className="option-row">
+        {(tool === 'pen' ? PEN_COLORS : NOTE_COLORS).map((color) => (
+          <button
+            className="color-chip"
+            key={color}
+            type="button"
+            style={{ backgroundColor: color }}
+            title={color}
+            aria-label={color}
+            aria-pressed={(tool === 'pen' ? ink.penColor : ink.noteColor) === color}
+            onClick={() =>
+              setInk((last) =>
+                tool === 'pen' ? { ...last, penColor: color } : { ...last, noteColor: color },
+              )
+            }
+          />
+        ))}
+      </div>
+      {tool === 'pen' && (
+        <div className="option-row" role="group" aria-label={t('lineWidth')}>
+          {PEN_WIDTHS.map((width) => (
+            <button
+              className="icon-button pen-width"
+              key={width}
+              type="button"
+              aria-label={`${t('lineWidth')} ${width}`}
+              aria-pressed={ink.penWidth === width}
+              onClick={() => setInk((last) => ({ ...last, penWidth: width }))}
+            >
+              <svg viewBox="0 0 34 16" aria-hidden="true">
+                <path
+                  d="M3 11Q10 2 17 8T31 6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={width}
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
   const heading = !panel
     ? ''
     : listing
@@ -1834,7 +2740,8 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     linkable.find((item) => item.link && item.id === linkSource) ??
     linkable.find((item) => item.link)
   // the object the menu was opened on, when it opens an address
-  const opens = (selected.find((item) => item.id === menu?.hit) ?? selected[0])?.link
+  const held = (selected.find((item) => item.id === menu?.hit) ?? selected[0])?.link
+  const opens = held && linkTitle(held) ? held : undefined
   const layerRows: MenuItem[] = (
     [
       ['front', 'bringToFront', 'Shift+Cmd+]'],
@@ -1844,7 +2751,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
     ] as const
   ).map(([layer, key, shortcut]) => ({
     key,
-    icon: layer === 'front' || layer === 'forward' ? 'bringFront' : 'sendBack',
+    icon: LAYER_ICONS[layer],
     label: t(key),
     shortcut: chord(shortcut),
     action: () => arrange((items, ids) => reorder(items, ids, layer)),
@@ -1877,7 +2784,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           },
           {
             key: 'copyImage',
-            icon: 'image',
+            icon: 'copyPicture',
             label: t('menuCopyImage'),
             shortcut: chord('Shift+Cmd+C'),
             action: () => void copyPicture(),
@@ -1885,7 +2792,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           pasteRow,
           {
             key: 'copyStyle',
-            icon: 'style',
+            icon: 'formatPainter',
             label: t('menuCopyStyle'),
             shortcut: chord('Alt+Cmd+C'),
             // the object under the pointer, which a selection of several need not begin with
@@ -1894,7 +2801,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           },
           {
             key: 'pasteStyle',
-            icon: 'style',
+            icon: 'pasteStyle',
             label: t('menuPasteStyle'),
             shortcut: chord('Alt+Cmd+V'),
             disabled: !look || allLocked,
@@ -1902,7 +2809,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           },
           {
             key: 'duplicate',
-            icon: 'copy',
+            icon: 'duplicate',
             label: t('menuDuplicate'),
             shortcut: chord('Cmd+D'),
             action: () => duplicate(copyScope()),
@@ -1912,10 +2819,59 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           ? [
               {
                 key: 'edit',
-                icon: 'text',
+                icon: 'editText',
                 label: t('menuEditText'),
                 shortcut: 'Enter',
                 action: () => startEdit(selected[0]),
+              },
+            ]
+          : [],
+        topicOf
+          ? [
+              {
+                key: 'subtopic',
+                icon: 'duplicate',
+                label: t('menuAddSubtopic'),
+                shortcut: 'Tab',
+                action: () => void addTopic(false),
+              },
+              ...(topicOf.root === selected[0].id
+                ? []
+                : [
+                    {
+                      key: 'topic',
+                      icon: 'duplicate' as const,
+                      label: t('menuAddTopic'),
+                      shortcut: chord('Shift+Enter'),
+                      action: () => void addTopic(true),
+                    },
+                    {
+                      key: 'promote',
+                      icon: 'pagePrevious' as const,
+                      label: t('menuPromoteTopic'),
+                      shortcut: chord('Shift+Tab'),
+                      disabled: !hasLevel(shapes, selected[0].id, true),
+                      action: () => void moveLevel(true),
+                    },
+                    {
+                      key: 'demote',
+                      icon: 'pageNext' as const,
+                      label: t('menuDemoteTopic'),
+                      disabled: !hasLevel(shapes, selected[0].id, false),
+                      action: () => void moveLevel(false),
+                    },
+                  ]),
+            ]
+          : [],
+        // a topic collapses on its mind map; a collapsed one opens wherever it was copied to
+        only && !only.locked && (topicOf || only.folded) && subtopics(shapes, only.id)
+          ? [
+              {
+                key: 'fold',
+                icon: 'fit',
+                label: t(only.folded ? 'menuExpandTopic' : 'menuCollapseTopic'),
+                shortcut: chord('Cmd+/'),
+                action: () => toggleFold(only.id),
               },
             ]
           : [],
@@ -1923,7 +2879,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         [
           {
             key: 'group',
-            icon: 'group',
+            icon: 'arrangeGroup',
             label: t('group'),
             shortcut: chord('Cmd+G'),
             disabled: selection.size < 2,
@@ -1931,7 +2887,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           },
           {
             key: 'ungroup',
-            icon: 'group',
+            icon: 'arrangeUngroup',
             label: t('ungroup'),
             shortcut: chord('Shift+Cmd+G'),
             disabled: !selected.some((item) => item.group),
@@ -1952,9 +2908,9 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             ? [
                 {
                   key: 'openLink',
-                  icon: 'link' as const,
+                  icon: 'openLink' as const,
                   label: t('linkOpen'),
-                  action: () => api.openLink(opens),
+                  action: () => openLink(opens),
                 },
               ]
             : []),
@@ -1969,7 +2925,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
         [
           {
             key: 'delete',
-            icon: 'trash',
+            icon: 'delete',
             label: t('menuDelete'),
             shortcut: IS_MAC_PLATFORM ? '\u232b' : 'Del',
             disabled: allLocked,
@@ -1985,15 +2941,15 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             icon: 'selectAll',
             label: t('menuSelectAll'),
             shortcut: chord('Cmd+A'),
-            disabled: !board.shapes.length,
-            action: () => setSelection(new Set(current.current.shapes.map((item) => item.id))),
+            disabled: !page.shapes.length,
+            action: () => setSelection(new Set(live().shapes.map((item) => item.id))),
           },
           {
             key: 'fit',
-            icon: 'frame',
+            icon: 'fit',
             label: t('fitScreen'),
             shortcut: '0',
-            disabled: !board.shapes.length,
+            disabled: !page.shapes.length,
             action: () => fit(),
           },
         ],
@@ -2001,7 +2957,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
   return (
     <main className={`whiteboard${present ? ' presenting' : ''}`}>
       <header className="board-header">
-        <div className="header-actions">
+        <div className="title-tools" role="toolbar" aria-label={t('historyTools')}>
           <label className={`autosave-toggle${autoSave ? ' on' : ''}`} data-tip={t('autoSaveTip')}>
             <input
               type="checkbox"
@@ -2009,13 +2965,91 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               checked={autoSave}
               onChange={(event) => setAutoSave(event.target.checked)}
             />
-            <span className="autosave-knob" />
             <span className="autosave-text">{t('autoSave')}</span>
+            <span className="autosave-knob" />
           </label>
-
+          <Button icon="save" label={t('save')} keys="Cmd+S" action={() => void save()} />
           <Button
-            icon="download"
+            icon="undo"
+            label={t('undo')}
+            keys="Cmd+Z"
+            action={() => undoRedo(false)}
+            disabled={!undo.current.length}
+          />
+          <Button
+            icon="redo"
+            label={t('redo')}
+            keys="Shift+Cmd+Z"
+            action={() => undoRedo(true)}
+            disabled={!redo.current.length}
+          />
+        </div>
+        {fileName && (
+          <span className="board-name">
+            {fileName.stem}
+            <span>{fileName.suffix}</span>
+          </span>
+        )}
+        {/* the bar spells the save state out only when it needs acting on (a failed autosave);
+            the everyday wordings are announced, not drawn, as in Docs, Sheets and Slides */}
+        <span className={`save-state${dirty && autoSaveFailed ? ' failed' : ''}`} role="status">
+          {dirty
+            ? t(autoSaveFailed ? 'statusAutoSaveFailed' : 'statusUnsaved')
+            : hasSaved
+              ? t('statusSaved')
+              : t('statusNotSaved')}
+        </span>
+        <div className="navigation" role="toolbar" aria-label={t('boardNav')}>
+          {aiSidebarEnabled && (
+            <>
+              <button
+                className="icon-button labeled genspark-toggle"
+                type="button"
+                data-tip="Genspark"
+                aria-label="Genspark"
+                aria-pressed={aiOpen}
+                onClick={() => {
+                  setPanel(undefined)
+                  setAiOpen((value) => !value)
+                }}
+              >
+                <GensparkMark size={18} />
+                <span className="button-text">Genspark</span>
+              </button>
+              <span className="divider" />
+            </>
+          )}
+          <Button
+            icon="reviewShowComments"
+            label={panelTitle.comments}
+            text
+            opens="comments"
+            action={() => togglePanel('comments')}
+            pressed={panel === 'comments'}
+          />
+          <Button
+            icon="timer"
+            label={panelTitle.timer}
+            opens="timer"
+            action={() => togglePanel('timer')}
+            pressed={panel === 'timer'}
+          />
+          {timerEnd !== undefined && (
+            <button className="timer-badge" data-opens="timer" onClick={() => togglePanel('timer')}>
+              {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
+            </button>
+          )}
+          <Button
+            icon="viewDarkPage"
+            label={t('darkMode')}
+            pressed={darkBoard}
+            action={toggleDarkBoard}
+          />
+          <Button icon="present" label={t('presentation')} text action={fullFit} />
+          <Button
+            icon="exportBoard"
             label={panelTitle.export}
+            text
             opens="export"
             action={() => togglePanel('export')}
             pressed={panel === 'export'}
@@ -2027,24 +3061,10 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             action={() => togglePanel('more')}
             pressed={panel === 'more'}
           />
-          {/* the bar spells the save state out only when it needs acting on (a failed autosave),
-              beside the button that fixes it; the everyday wordings are announced, not drawn,
-              as in Docs, Sheets and Slides */}
-          <span className={`save-state${dirty && autoSaveFailed ? ' failed' : ''}`} role="status">
-            {dirty
-              ? t(autoSaveFailed ? 'statusAutoSaveFailed' : 'statusUnsaved')
-              : hasSaved
-                ? t('statusSaved')
-                : t('statusNotSaved')}
-          </span>
-          <button className="primary" onClick={() => void save()}>
-            <Icon name="save" />
-            {t('save')}
-          </button>
         </div>
       </header>
       <div
-        className={`workspace grid-${grid}${dragging ? ' dragging' : ''}`}
+        className={`workspace grid-${grid}${dragging ? ' dragging' : ''}${darkBoard ? ' board-dark' : ''}`}
         style={{
           backgroundSize: `${24 * camera.zoom}px ${24 * camera.zoom}px`,
           backgroundPosition: `${camera.x}px ${camera.y}px`,
@@ -2083,6 +3103,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           aria-label={t('canvasLabel')}
           onPointerDown={pointerStart}
           onPointerMove={pointerMove}
+          onPointerLeave={() => gesture.current || setConnectHover(undefined)}
           onPointerUp={(event) => pointerEnd(event)}
           onPointerCancel={(event) => pointerEnd(event, true)}
           onLostPointerCapture={(event) => pointerEnd(event, true)}
@@ -2121,18 +3142,33 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               )}
             {connectHover &&
               (() => {
-                const target = shapes.find((item) => item.id === connectHover)
+                const target = shapes.find((item) => item.id === connectHover.id)
                 return (
                   target && (
-                    <rect
-                      className="connect-target"
-                      transform={turned(target)}
-                      x={target.x - 6 / camera.zoom}
-                      y={target.y - 6 / camera.zoom}
-                      width={target.width + 12 / camera.zoom}
-                      height={target.height + 12 / camera.zoom}
-                      rx={6 / camera.zoom}
-                    />
+                    <>
+                      <rect
+                        className="connect-target"
+                        transform={turned(target)}
+                        x={target.x - 6 / camera.zoom}
+                        y={target.y - 6 / camera.zoom}
+                        width={target.width + 12 / camera.zoom}
+                        height={target.height + 12 / camera.zoom}
+                        rx={6 / camera.zoom}
+                      />
+                      {SIDE_PORTS.map((at, index) => {
+                        const on = sidePortPoint(target, at)
+                        return (
+                          <circle
+                            key={index}
+                            className={`connect-port${at === connectHover.at ? ' on' : ''}`}
+                            data-port={['top', 'right', 'bottom', 'left'][index]}
+                            cx={on.x}
+                            cy={on.y}
+                            r={(at === connectHover.at ? 6 : 4) / camera.zoom}
+                          />
+                        )
+                      })}
+                    </>
                   )
                 )
               })()}
@@ -2148,7 +3184,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                   />
                 ))}
             {shapes
-              .filter((item) => item.link)
+              .filter((item) => item.link && linkTitle(item.link))
               .map((item) => (
                 <g
                   className="link-mark"
@@ -2157,13 +3193,33 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                   role="link"
                   aria-label={t('linkOpen')}
                   transform={`${turned(item) ?? ''} translate(${item.x + item.width + 4 / camera.zoom} ${item.y + 2 / camera.zoom}) scale(${0.75 / camera.zoom})`}
-                  onClick={() => api.openLink(item.link!)}
+                  onClick={() => openLink(item.link!)}
                 >
-                  <title>{item.link}</title>
+                  <title>{linkTitle(item.link!)}</title>
                   <circle cx={12} cy={12} r={13} />
                   <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1m2 3.7a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
                 </g>
               ))}
+            {/* on the side the link mark is on, it stands clear of that mark */}
+            {folds.map(({ item, count, left }) => (
+              <g
+                className="fold-mark"
+                key={`fold-${item.id}`}
+                data-fold={item.id}
+                role="button"
+                aria-expanded={!item.folded}
+                aria-label={t(item.folded ? 'menuExpandTopic' : 'menuCollapseTopic')}
+                transform={`${turned(item) ?? ''} translate(${left ? item.x - 13 / camera.zoom : item.x + item.width + (item.link ? 38 : 13) / camera.zoom} ${item.y + item.height / 2}) scale(${1 / camera.zoom})`}
+                onClick={() => toggleFold(item.id)}
+              >
+                <circle r={9} />
+                {item.folded ? (
+                  <text y={3.5}>{count > 99 ? '99+' : count}</text>
+                ) : (
+                  <path d="M-4 0h8" />
+                )}
+              </g>
+            ))}
             {selected.length === 1 &&
               selected[0].type === 'arrow' &&
               !selected[0].locked &&
@@ -2187,6 +3243,43 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                   r={6 / camera.zoom}
                 />
               ))}
+            {segment && (
+              <circle
+                className={`bend-handle segment${segment.upright ? ' upright' : ''}`}
+                data-segment=""
+                cx={(segment.a.x + segment.b.x) / 2}
+                cy={(segment.a.y + segment.b.y) / 2}
+                r={5 / camera.zoom}
+              />
+            )}
+            {bendable &&
+              bendable
+                .slice(1, -1)
+                .map((point, index) => (
+                  <circle
+                    key={`bend${index}`}
+                    className="bend-handle"
+                    data-bend={index + 1}
+                    cx={point.x}
+                    cy={point.y}
+                    r={5 / camera.zoom}
+                  />
+                ))}
+            {bendable &&
+              bendable.length < MAX_LINE_POINTS &&
+              bendable
+                .slice(1)
+                .map((point, index) => (
+                  <circle
+                    key={`run${index}`}
+                    className="bend-handle new"
+                    data-bend={index + 1}
+                    data-bend-new=""
+                    cx={(point.x + bendable[index].x) / 2}
+                    cy={(point.y + bendable[index].y) / 2}
+                    r={4 / camera.zoom}
+                  />
+                ))}
             {selected.length === 1 &&
               selected[0].type !== 'arrow' &&
               !selected[0].locked &&
@@ -2242,55 +3335,12 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             ))}
           </g>
         </svg>
-        <div className="canvas-top chrome">
-          <div className="panel navigation" role="toolbar" aria-label={t('boardNav')}>
-            {aiSidebarEnabled && (
-              <button
-                className="icon-button"
-                type="button"
-                data-tip="Genspark AI"
-                aria-label="Genspark AI"
-                aria-pressed={aiOpen}
-                onClick={() => {
-                  setPanel(undefined)
-                  setAiOpen((value) => !value)
-                }}
-              >
-                <GensparkMark size={20} />
-              </button>
-            )}
-            <Button
-              icon="comments"
-              label={panelTitle.comments}
-              opens="comments"
-              action={() => togglePanel('comments')}
-              pressed={panel === 'comments'}
-            />
-            <Button
-              icon="timer"
-              label={panelTitle.timer}
-              opens="timer"
-              action={() => togglePanel('timer')}
-              pressed={panel === 'timer'}
-            />
-            {timerEnd !== undefined && (
-              <button
-                className="timer-badge"
-                data-opens="timer"
-                onClick={() => togglePanel('timer')}
-              >
-                {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
-              </button>
-            )}
-            <Button icon="present" label={t('presentation')} action={fullFit} />
-          </div>
-        </div>
         <div className="left-rail chrome">
           <div className="panel tools" role="toolbar" aria-label={t('drawingTools')}>
             {tools.map(([key, shortcut, name]) => (
               <Button
                 key={key}
-                icon={key}
+                icon={TOOL_ICON[key]}
                 label={`${t(name)} (${shortcut})`}
                 tip={t(name)}
                 kbd={shortcut}
@@ -2317,95 +3367,41 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               pressed={panel === 'shapes'}
             />
             <Button
-              icon="image"
+              icon="picture"
               label={t('addImage')}
               place="right"
               action={() => importInput.current?.click()}
             />
           </div>
-          <div className="panel history-tools" role="toolbar" aria-label={t('historyTools')}>
-            <Button
-              icon="undo"
-              label={t('undo')}
-              place="right"
-              action={() => undoRedo(false)}
-              disabled={!undo.current.length}
-            />
-            <Button
-              icon="redo"
-              label={t('redo')}
-              place="right"
-              action={() => undoRedo(true)}
-              disabled={!redo.current.length}
-            />
-          </div>
-        </div>
-        <div className="canvas-bottom chrome">
-          <span className="tool-hint">
-            {tool === 'select' ? t('hintSelect') : tool === 'hand' ? t('hintHand') : t('hintDraw')}
-          </span>
-          <div className="panel bottom-tools">
-            <div className="view-tools" role="toolbar" aria-label={t('boardNav')}>
-              {/* the grid is part of how the board is viewed (where Miro and Freeform keep it):
-                  one button at the bar's outer end, and everything about the grid, its look and
-                  snapping to it, in the panel it opens */}
-              <Button
-                icon="grid"
-                label={panelTitle.preferences}
-                opens="preferences"
-                action={() => togglePanel('preferences')}
-                pressed={panel === 'preferences'}
-              />
-              <Button
-                icon="jumps"
-                label={t('showLineJumps')}
-                pressed={jumpsShown}
-                action={toggleJumps}
-              />
-              <span className="divider" />
-              <Button
-                icon="search"
-                label={panelTitle.find}
-                opens="find"
-                action={() => togglePanel('find')}
-                pressed={panel === 'find'}
-              />
-              <Button
-                icon="map"
-                label={panelTitle.map}
-                opens="map"
-                action={() => togglePanel('map')}
-                pressed={panel === 'map'}
-              />
-            </div>
-            <span className="divider" />
-            <div className="zoom-tools" role="toolbar" aria-label={t('zoom')}>
-              <Button icon="fit" label={t('fitScreen')} action={() => fit()} />
-              <span className="divider" />
-              <Button icon="minus" label={t('zoomOut')} action={() => zoom(1 / 1.2)} />
-              <button
-                className="zoom-label"
-                data-tip={t('resetZoom')}
-                onClick={() => setCamera((last) => zoomAt(last, center(), 1))}
-              >
-                {Math.round(camera.zoom * 100)}%
-              </button>
-              <Button icon="plus" label={t('zoomIn')} action={() => zoom(1.2)} />
-              <span className="divider" />
-              <Button
-                icon="help"
-                label={panelTitle.help}
-                opens="help"
-                action={() => togglePanel('help')}
-                pressed={panel === 'help'}
-              />
-            </div>
-          </div>
+          {toolOptions}
         </div>
         {present && (
-          <button className="primary exit-presentation" onClick={() => setPresent(false)}>
-            {t('exitPresentation')}
-          </button>
+          <div className="panel presentation-bar">
+            {pages.length > 1 && (
+              <>
+                <Button
+                  size={12}
+                  icon="pagePrevious"
+                  label={t('previousPage')}
+                  disabled={onPage <= 0}
+                  action={() => presentPage(-1)}
+                />
+                <span className="presentation-page">
+                  {onPage + 1} / {pages.length}
+                </span>
+                <Button
+                  size={12}
+                  icon="pageNext"
+                  label={t('nextPage')}
+                  disabled={onPage >= pages.length - 1}
+                  action={() => presentPage(1)}
+                />
+              </>
+            )}
+            <button className="primary exit-presentation" onClick={endPresent}>
+              {t('exitPresentation')}
+            </button>
+          </div>
         )}
         {editor && (
           <textarea
@@ -2452,8 +3448,10 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                         fontFamily,
                         fontWeight: at.bold ? 600 : undefined,
                         fontStyle: at.italic ? 'italic' : undefined,
+                        textDecoration: at.underline ? 'underline' : undefined,
                         textAlign: at.align,
-                        color: at.color,
+                        ...(at.nowrap ? { whiteSpace: 'pre', overflowWrap: 'normal' } : {}),
+                        color: darkBoard ? darkPageColor(at.color) : at.color,
                         ...(turnOf(editor)
                           ? {
                               transform: `rotate(${turnOf(editor)}deg)`,
@@ -2465,12 +3463,14 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             }
             value={textOf(editor) ?? ''}
             onChange={(event) =>
-              update({
-                ...current.current,
-                shapes: current.current.shapes.map((item) =>
-                  item.id === editor.id ? withText(item, event.target.value) : item,
-                ),
-              })
+              update(
+                withPage(current.current, {
+                  ...live(),
+                  shapes: live().shapes.map((item) =>
+                    item.id === editor.id ? withText(item, event.target.value) : item,
+                  ),
+                }),
+              )
             }
             onBlur={() => stopEdit()}
             onKeyDown={(event) => {
@@ -2499,7 +3499,6 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 width: surface.current?.clientWidth ?? 900,
                 height: surface.current?.clientHeight ?? 700,
               },
-              aiSidebarEnabled && aiOpen ? aiSide : undefined,
             )}
           >
             {palette.map((color) => (
@@ -2511,7 +3510,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 aria-label={color}
                 onClick={() =>
                   commitShapes(
-                    current.current.shapes.map((item) =>
+                    live().shapes.map((item) =>
                       selection.has(item.id) && !item.locked ? withColor(item, color) : item,
                     ),
                   )
@@ -2521,8 +3520,9 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             {selected.some((item) => item.type === 'arrow') &&
               (['straight', 'elbow', 'curved'] as const).map((route) => (
                 <Button
+                  size={FL_STACK}
                   key={route}
-                  icon={route}
+                  icon={ROUTE_ICONS[route]}
                   label={t(ROUTE_LABELS[route])}
                   pressed={selected.every(
                     (item) => item.type !== 'arrow' || (item.route ?? 'straight') === route,
@@ -2532,8 +3532,14 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               ))}
             {pool && (
               <>
-                <Button icon="laneAdd" label={t('laneAdd')} action={() => changeLanes(true)} />
                 <Button
+                  size={FL_STACK}
+                  icon="laneAdd"
+                  label={t('laneAdd')}
+                  action={() => changeLanes(true)}
+                />
+                <Button
+                  size={FL_STACK}
                   icon="laneRemove"
                   label={t('laneRemove')}
                   action={() => changeLanes(false)}
@@ -2542,7 +3548,8 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               </>
             )}
             <Button
-              icon="style"
+              size={FL_STACK}
+              icon="stylePanel"
               label={panelTitle.style}
               opens="style"
               action={() => togglePanel('style')}
@@ -2550,6 +3557,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               disabled={!styleable(selected)}
             />
             <Button
+              size={FL_STACK}
               icon="link"
               label={panelTitle.link}
               opens="link"
@@ -2561,6 +3569,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               disabled={allLocked}
             />
             <Button
+              size={FL_STACK}
               icon="arrange"
               label={panelTitle.arrange}
               opens="arrange"
@@ -2568,16 +3577,23 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               pressed={panel === 'arrange'}
             />
             <Button
+              size={FL_STACK}
               icon={selected.every((item) => item.locked) ? 'unlock' : 'lock'}
               label={selected.every((item) => item.locked) ? t('unlock') : t('lock')}
               action={toggleLock}
             />
             <Button
-              icon="copy"
+              size={FL_STACK}
+              icon="duplicate"
               label={t('duplicateSelection')}
               action={() => duplicate(copyScope())}
             />
-            <Button icon="trash" label={t('deleteSelection')} action={removeSelection} />
+            <Button
+              size={FL_STACK}
+              icon="delete"
+              label={t('deleteSelection')}
+              action={removeSelection}
+            />
           </div>
         )}
         {menu && !present && (
@@ -2590,11 +3606,20 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           />
         )}
         {panel && !present && (
-          <section className={`panel popup popup-${panel}`} aria-label={heading} ref={popup}>
+          <section
+            className={`panel popup popup-${panel} gs-controls gs-controls-side`}
+            aria-label={heading}
+            ref={popup}
+          >
             <div className="panel-heading">
               <strong>{heading}</strong>
               {STAYS.has(panel) && (
-                <Button icon="close" label={t('closePanel')} action={() => setPanel(undefined)} />
+                <Button
+                  icon="close"
+                  label={t('closePanel')}
+                  size={FL_STACK}
+                  action={() => setPanel(undefined)}
+                />
               )}
             </div>
             {/* Find opens on its search box, with the filters under it. Comments is a list first:
@@ -2603,6 +3628,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
             {listing && (
               <>
                 <input
+                  className="dlg-input"
                   type="search"
                   autoFocus={panel === 'find'}
                   aria-label={t('search')}
@@ -2627,10 +3653,24 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 )}
               </>
             )}
+            {panel === 'pages' &&
+              pages.map((page, index) => (
+                <button
+                  className="panel-row"
+                  key={page.id}
+                  aria-current={index === onPage ? 'page' : undefined}
+                  onClick={() => {
+                    showPage(page.id)
+                    setPanel(undefined)
+                  }}
+                >
+                  {pageName(page)}
+                </button>
+              ))}
             {panel === 'help' &&
               tools.map(([key, shortcut, name]) => (
                 <button className="panel-row" key={key} onClick={() => chooseTool(key)}>
-                  <Icon name={key} />
+                  <Icon name={TOOL_ICON[key]} size={FL_STACK} />
                   {t(name)}
                   <kbd>{shortcut}</kbd>
                 </button>
@@ -2642,8 +3682,10 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                     className="panel-row"
                     key={item.id}
                     onClick={() => {
-                      fit([item])
-                      setSelection(withGroups(current.current.shapes, [item.id]))
+                      const opened = revealed(live().shapes, item.id)
+                      if (opened !== live().shapes) commitShapes(opened)
+                      fit([opened.find((shape) => shape.id === item.id) ?? item])
+                      setSelection(withGroups(opened, [item.id]))
                       if (item.type === 'lane') activeLane.current = item.id
                       setPanel(undefined)
                     }}
@@ -2673,11 +3715,20 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 <button className="panel-row" onClick={() => template('retro')}>
                   {t('tplRetro')}
                 </button>
+                <button className="panel-row" onClick={() => template('plan')}>
+                  {t('tplPlan')}
+                </button>
+                <button className="panel-row" onClick={() => diagramTemplate('flowchart')}>
+                  {t('tplFlowchart')}
+                </button>
                 <button className="panel-row" onClick={() => diagramTemplate('swimlane')}>
                   {t('tplSwimlane')}
                 </button>
                 <button className="panel-row" onClick={() => diagramTemplate('orgchart')}>
                   {t('tplOrgChart')}
+                </button>
+                <button className="panel-row" onClick={() => diagramTemplate('mindmap')}>
+                  {t('tplMindMap')}
                 </button>
               </>
             )}
@@ -2753,7 +3804,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                     y={item.y}
                     width={item.width}
                     height={item.height}
-                    fill={item.color}
+                    fill={darkBoard ? darkPageColor(item.color) : item.color}
                     stroke="var(--board-select)"
                     vectorEffect="non-scaling-stroke"
                   />
@@ -2771,11 +3822,17 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
               <>
                 <label className="setting-row">
                   {t('grid')}
-                  <select value={grid} onChange={(event) => setGrid(event.target.value as Grid)}>
-                    <option value="dots">{t('gridDots')}</option>
-                    <option value="lines">{t('gridLines')}</option>
-                    <option value="none">{t('gridNone')}</option>
-                  </select>
+                  <Dropdown<Grid>
+                    typeToPick
+                    ariaLabel={t('grid')}
+                    value={grid}
+                    options={[
+                      { value: 'dots', label: t('gridDots') },
+                      { value: 'lines', label: t('gridLines') },
+                      { value: 'none', label: t('gridNone') },
+                    ]}
+                    onPick={setGrid}
+                  />
                 </label>
                 <label className="setting-row">
                   {t('snapToGrid')}
@@ -2788,42 +3845,46 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 {/* the board's own line jumps, kept with the board: every line follows them */}
                 <label className="setting-row">
                   {t('lineJumps')}
-                  <select
-                    value={board.lineJumps?.style ?? 'none'}
-                    onChange={(event) => {
-                      const style = event.target.value
+                  <Dropdown<JumpStyle | 'none'>
+                    typeToPick
+                    ariaLabel={t('lineJumps')}
+                    value={page.lineJumps?.style ?? 'none'}
+                    options={[
+                      { value: 'none', label: t('jumpNone') },
+                      ...(Object.keys(JUMP_GLYPHS) as JumpStyle[]).map((style) => ({
+                        value: style,
+                        label: JUMP_GLYPHS[style],
+                        render: linePicture('jump', style),
+                      })),
+                    ]}
+                    onPick={(style) =>
                       setLineJumps(
                         style === 'none'
                           ? undefined
-                          : { ...board.lineJumps, style: style as JumpStyle, hidden: undefined },
+                          : { ...page.lineJumps, style, hidden: undefined },
                       )
-                    }}
-                  >
-                    <option value="none">{t('jumpNone')}</option>
-                    {(Object.keys(JUMP_GLYPHS) as JumpStyle[]).map((style) => (
-                      <option key={style} value={style}>
-                        {JUMP_GLYPHS[style]}
-                      </option>
-                    ))}
-                  </select>
+                    }
+                  />
                 </label>
-                {board.lineJumps && (
+                {page.lineJumps && (
                   <label className="setting-row">
                     {t('lineJumpsOn')}
-                    <select
-                      value={board.lineJumps.on ?? 'top'}
-                      onChange={(event) => {
-                        const on = event.target.value
-                        const { on: _on, ...rest } = board.lineJumps!
+                    <Dropdown
+                      typeToPick
+                      ariaLabel={t('lineJumpsOn')}
+                      value={page.lineJumps.on ?? 'top'}
+                      options={[
+                        { value: 'top', label: t('jumpOnTop') },
+                        { value: 'horizontal', label: t('jumpOnHorizontal') },
+                        { value: 'vertical', label: t('jumpOnVertical') },
+                      ]}
+                      onPick={(on) => {
+                        const { on: _on, ...rest } = page.lineJumps!
                         setLineJumps(
                           on === 'top' ? rest : { ...rest, on: on as 'horizontal' | 'vertical' },
                         )
                       }}
-                    >
-                      <option value="top">{t('jumpOnTop')}</option>
-                      <option value="horizontal">{t('jumpOnHorizontal')}</option>
-                      <option value="vertical">{t('jumpOnVertical')}</option>
-                    </select>
+                    />
                   </label>
                 )}
               </>
@@ -2841,8 +3902,9 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 subject={`${linkable.map((item) => item.id).join(' ')}|${linked?.id ?? ''}`}
                 link={linked?.link}
                 mixed={linkable.some((item) => item.link !== linked?.link)}
+                pages={pages.map((item) => ({ id: item.id, label: pageName(item) }))}
                 apply={(link) => arrange((items, ids) => withLink(items, ids, link))}
-                open={api.openLink}
+                open={openLink}
               />
             )}
             {panel === 'arrange' && (
@@ -2850,35 +3912,39 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 <div className="arrange-grid" role="group" aria-label={t('alignHeading')}>
                   {(
                     [
-                      ['left', 'alignLeft'],
-                      ['center', 'alignCenter'],
-                      ['right', 'alignRight'],
-                      ['top', 'alignTop'],
-                      ['middle', 'alignMiddle'],
-                      ['bottom', 'alignBottom'],
+                      ['left', 'alignLeft', 'objAlignLeft'],
+                      ['center', 'alignCenter', 'objAlignCenter'],
+                      ['right', 'alignRight', 'objAlignRight'],
+                      ['top', 'alignTop', 'objAlignTop'],
+                      ['middle', 'alignMiddle', 'objAlignMiddle'],
+                      ['bottom', 'alignBottom', 'objAlignBottom'],
                     ] as const
-                  ).map(([edge, icon]) => (
+                  ).map(([edge, label, icon]) => (
                     <Button
+                      size={FL_STACK}
                       key={edge}
                       icon={icon}
-                      label={t(icon)}
+                      label={t(label)}
                       disabled={selection.size < 2}
                       action={() => arrange((items, ids) => align(items, ids, edge as Align))}
                     />
                   ))}
                   <Button
+                    size={FL_STACK}
                     icon="distributeH"
                     label={t('distributeH')}
                     disabled={selection.size < 3}
                     action={() => arrange((items, ids) => distribute(items, ids, 'horizontal'))}
                   />
                   <Button
+                    size={FL_STACK}
                     icon="distributeV"
                     label={t('distributeV')}
                     disabled={selection.size < 3}
                     action={() => arrange((items, ids) => distribute(items, ids, 'vertical'))}
                   />
                   <Button
+                    size={FL_STACK}
                     icon="rotateLeft"
                     label={t('rotateLeft')}
                     disabled={!turnable(selected)}
@@ -2886,6 +3952,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                     keys="Shift+Alt+Left"
                   />
                   <Button
+                    size={FL_STACK}
                     icon="rotateRight"
                     label={t('rotateRight')}
                     disabled={!turnable(selected)}
@@ -2893,25 +3960,48 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                     keys="Shift+Alt+Right"
                   />
                 </div>
+                {placed && movable && (
+                  <div className="setting-row measure-row">
+                    {measure('X', placed.x, (x) => place({ op: 'move', x, y: placed.y }))}
+                    {measure('Y', placed.y, (y) => place({ op: 'move', x: placed.x, y }))}
+                  </div>
+                )}
+                {placed && sizable && (
+                  <div className="setting-row measure-row">
+                    {measure(
+                      t('boxWidth'),
+                      placed.width,
+                      (width) => place({ op: 'resize', width, height: placed.height }),
+                      1,
+                    )}
+                    {measure(
+                      t('boxHeight'),
+                      placed.height,
+                      (height) => place({ op: 'resize', width: placed.width, height }),
+                      1,
+                    )}
+                  </div>
+                )}
                 {angled && (
                   <label className="setting-row">
                     {t('rotation')}
-                    <input
-                      className="angle-field"
-                      type="number"
-                      min={-360}
-                      max={360}
-                      value={Math.round(turnOf(angled) * 10) / 10}
-                      onChange={(event) => {
-                        const angle = Number(event.target.value)
-                        if (event.target.value.trim() === '' || !(Math.abs(angle) <= 360)) return
-                        arrange((items, ids) =>
-                          items.map((item) =>
-                            ids.has(item.id) && !item.locked ? withTurn(item, angle) : item,
-                          ),
-                        )
-                      }}
-                    />
+                    <NumberSpin>
+                      <input
+                        type="number"
+                        min={-360}
+                        max={360}
+                        value={Math.round(turnOf(angled) * 10) / 10}
+                        onChange={(event) => {
+                          const angle = Number(event.target.value)
+                          if (event.target.value.trim() === '' || !(Math.abs(angle) <= 360)) return
+                          arrange((items, ids) =>
+                            items.map((item) =>
+                              ids.has(item.id) && !item.locked ? withTurn(item, angle) : item,
+                            ),
+                          )
+                        }}
+                      />
+                    </NumberSpin>
                   </label>
                 )}
                 {(
@@ -2928,9 +4018,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                     disabled={!selection.size}
                     onClick={() => arrange((items, ids) => reorder(items, ids, layer))}
                   >
-                    <Icon
-                      name={layer === 'front' || layer === 'forward' ? 'bringFront' : 'sendBack'}
-                    />
+                    <Icon name={LAYER_ICONS[layer]} size={FL_STACK} />
                     {t(key)}
                     <kbd>{chord(shortcut)}</kbd>
                   </button>
@@ -2940,7 +4028,7 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                   disabled={selection.size < 2}
                   onClick={() => arrange((items, ids) => group(items, ids, crypto.randomUUID()))}
                 >
-                  <Icon name="group" />
+                  <Icon name="arrangeGroup" size={FL_STACK} />
                   {t('group')}
                   <kbd>{chord('Cmd+G')}</kbd>
                 </button>
@@ -2949,29 +4037,32 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                   disabled={!selected.some((item) => item.group)}
                   onClick={() => arrange(ungroup)}
                 >
-                  <Icon name="group" />
+                  <Icon name="arrangeUngroup" size={FL_STACK} />
                   {t('ungroup')}
                   <kbd>{chord('Shift+Cmd+G')}</kbd>
                 </button>
                 <button className="panel-row" disabled={!selection.size} onClick={toggleLock}>
-                  <Icon name={selected.every((item) => item.locked) ? 'unlock' : 'lock'} />
+                  <Icon
+                    name={selected.every((item) => item.locked) ? 'unlock' : 'lock'}
+                    size={FL_STACK}
+                  />
                   {selected.every((item) => item.locked) ? t('unlock') : t('lock')}
                   <kbd>{chord('Shift+Cmd+L')}</kbd>
                 </button>
                 {(
                   [
                     [undefined, 'relayout', 'relayout'],
-                    ['down', 'relayoutDown', 'relayout'],
+                    ['down', 'relayoutDown', 'relayoutDown'],
                     ['right', 'relayoutRight', 'relayoutRight'],
                   ] as const
                 ).map(([direction, key, icon]) => (
                   <button
                     className="panel-row"
                     key={key}
-                    disabled={!board.shapes.some((s) => s.type === 'arrow' && s.from && s.to)}
+                    disabled={!page.shapes.some((s) => s.type === 'arrow' && s.from && s.to)}
                     onClick={() => tidy(direction)}
                   >
-                    <Icon name={icon} />
+                    <Icon name={icon} size={FL_STACK} />
                     {t(key)}
                   </button>
                 ))}
@@ -2999,6 +4090,12 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 </button>
                 <button className="panel-row" onClick={() => void exportVisio()}>
                   {t('exportVisio')}
+                </button>
+                <button className="panel-row" onClick={() => exportTable('csv')}>
+                  {t('exportTable')}
+                </button>
+                <button className="panel-row" onClick={() => exportTable('clipboard')}>
+                  {t('copyTable')}
                 </button>
                 {initial.insertTargets && (
                   <>
@@ -3032,29 +4129,24 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 >
                   {t('importDiagram')}
                 </button>
+                <button
+                  className="panel-row"
+                  onClick={() => {
+                    setPanel(undefined)
+                    tableInput.current?.click()
+                  }}
+                >
+                  {t('importTable')}
+                </button>
               </>
             )}
           </section>
-        )}
-        {api.ai && (
-          <AiPanel
-            api={api.ai}
-            lang={lang}
-            open={aiSidebarEnabled && aiOpen && !present}
-            hasModelSettings={Boolean(initial.aiModelSettings)}
-            board={board}
-            selection={selection}
-            asked={aiAsked}
-            generatePicture={initial.aiPictures ? api.generatePicture : undefined}
-            onClose={() => setAiOpen(false)}
-            onInsert={insertAiReply}
-          />
         )}
         {dragging && <div className="drop-hint">{t('dropImages')}</div>}
         {error && (
           <div className="panel error-banner" role="alert">
             {error}
-            <Button icon="close" label={t('dismiss')} action={() => setError('')} />
+            <Button icon="close" size={FL_STACK} label={t('dismiss')} action={() => setError('')} />
           </div>
         )}
         {!error && importNotes.length > 0 && (
@@ -3064,10 +4156,157 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
                 .map((note) => t(VISIO_NOTE[note.kind], { n: note.count }))
                 .join(t('visioNoteSeparator')),
             })}
-            <Button icon="close" label={t('dismiss')} action={() => setImportNotes([])} />
+            <Button
+              icon="close"
+              size={FL_STACK}
+              label={t('dismiss')}
+              action={() => setImportNotes([])}
+            />
           </div>
         )}
       </div>
+      {api.ai && (
+        <AiPanel
+          api={api.ai}
+          lang={lang}
+          open={aiSidebarEnabled && aiOpen && !present}
+          hasModelSettings={Boolean(initial.aiModelSettings)}
+          board={aiBoard}
+          page={pageId}
+          selection={selection}
+          asked={aiAsked}
+          generatePicture={initial.aiPictures ? api.generatePicture : undefined}
+          view={aiView}
+          onClose={() => setAiOpen(false)}
+          onInsert={insertAiReply}
+        />
+      )}
+
+      {!present && (
+        <PageTabs
+          pages={pages}
+          shown={page.id}
+          nameOf={pageName}
+          t={t}
+          onShow={showPage}
+          onAdd={addPage}
+          onRename={renamePage}
+          onDuplicate={duplicatePage}
+          onRemove={removePage}
+          onMove={movePage}
+        />
+      )}
+      <footer className="board-status chrome">
+        <div className="status-left">
+          <span className="status-item">{t('statusObjects', { n: page.shapes.length })}</span>
+          {selection.size > 0 && (
+            <span className="status-item">{t('statusSelected', { n: selection.size })}</span>
+          )}
+          <span className="tool-hint">
+            {tool === 'select' ? t('hintSelect') : tool === 'hand' ? t('hintHand') : t('hintDraw')}
+          </span>
+        </div>
+        <div className="bottom-tools">
+          <div className="view-tools" role="toolbar" aria-label={t('boardNav')}>
+            {/* the grid is part of how the board is viewed (where Miro and Freeform keep it):
+                one button at the bar's outer end, and everything about the grid, its look and
+                snapping to it, in the panel it opens */}
+            <Button
+              icon="viewGridlines"
+              label={panelTitle.preferences}
+              opens="preferences"
+              action={() => togglePanel('preferences')}
+              pressed={panel === 'preferences'}
+            />
+            <Button
+              icon="jumps"
+              label={t('showLineJumps')}
+              pressed={jumpsShown}
+              action={toggleJumps}
+            />
+            <span className="divider" />
+            <Button
+              icon="search"
+              label={panelTitle.find}
+              opens="find"
+              action={() => togglePanel('find')}
+              pressed={panel === 'find'}
+            />
+            <Button
+              icon="map"
+              label={panelTitle.map}
+              opens="map"
+              action={() => togglePanel('map')}
+              pressed={panel === 'map'}
+            />
+            {pages.length > 1 && (
+              <>
+                <span className="divider" />
+                <Button
+                  size={12}
+                  icon="pagePrevious"
+                  label={t('previousPage')}
+                  disabled={onPage <= 0}
+                  action={() => showPage(pages[onPage - 1].id)}
+                />
+                <button
+                  className="zoom-label page-label"
+                  type="button"
+                  data-tip={panelTitle.pages}
+                  data-opens="pages"
+                  aria-label={panelTitle.pages}
+                  aria-expanded={panel === 'pages'}
+                  onClick={() => togglePanel('pages')}
+                >
+                  {onPage + 1} / {pages.length}
+                </button>
+                <Button
+                  size={12}
+                  icon="pageNext"
+                  label={t('nextPage')}
+                  disabled={onPage >= pages.length - 1}
+                  action={() => showPage(pages[onPage + 1].id)}
+                />
+              </>
+            )}
+          </div>
+          <span className="divider" />
+          <div className="zoom-tools" role="toolbar" aria-label={t('zoom')}>
+            <Button icon="fit" label={t('fitScreen')} action={() => fit()} />
+            <span className="divider" />
+            <Button size={12} icon="zoomOut" label={t('zoomOut')} action={() => zoom(1 / 1.2)} />
+            <input
+              className="zoom-slider"
+              type="range"
+              min={0}
+              max={100}
+              aria-label={t('zoom')}
+              value={zoomStep(camera.zoom)}
+              style={{ '--zoom-pct': `${zoomStep(camera.zoom)}%` } as CSSProperties}
+              onChange={(event) => {
+                const next = stepZoom(Number(event.target.value))
+                setCamera((last) => zoomAt(last, center(), next))
+              }}
+            />
+            <Button size={12} icon="zoomIn" label={t('zoomIn')} action={() => zoom(1.2)} />
+            <button
+              className="zoom-label"
+              data-tip={t('resetZoom')}
+              onClick={() => setCamera((last) => zoomAt(last, center(), 1))}
+            >
+              {Math.round(camera.zoom * 100)}%
+            </button>
+            <span className="divider" />
+            <Button
+              icon="help"
+              label={panelTitle.help}
+              opens="help"
+              action={() => togglePanel('help')}
+              pressed={panel === 'help'}
+            />
+          </div>
+        </div>
+      </footer>
       <input
         type="file"
         hidden
@@ -3079,6 +4318,36 @@ export function App({ initial, api }: { initial: Snapshot; api: WhiteboardApi })
           event.currentTarget.value = ''
         }}
       />
+      <input
+        type="file"
+        hidden
+        ref={tableInput}
+        accept={TABLE_ACCEPT}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          if (file) void insertTable(file)
+          event.currentTarget.value = ''
+        }}
+      />
+      {tableData && (
+        <TableDataDialog
+          key={tableData.id}
+          table={tableData.table}
+          shapes={page.shapes}
+          dark={darkBoard}
+          pasted={tableData.pasted !== undefined}
+          onInsert={insertTableShapes}
+          onUpdate={(next) => {
+            tableDone()
+            commitShapes(next)
+          }}
+          onText={() => {
+            tableDone()
+            if (tableData.pasted) pasteText(tableData.pasted, true)
+          }}
+          onClose={tableDone}
+        />
+      )}
       <input
         type="file"
         hidden

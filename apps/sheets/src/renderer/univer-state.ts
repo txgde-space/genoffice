@@ -118,8 +118,12 @@ export interface LazyWorkbookState {
     }[]
   >
   /// Defined names the Univer engine rejected at install — preserved verbatim
-  /// by the declarative defined-names save.
-  readonly uninstalledDefinedNames: Set<string>
+  /// by the declarative defined-names save. The engine takes a name only once,
+  /// so the same name of another scope is here, too.
+  readonly uninstalledDefinedNames: Set<{
+    readonly name: string
+    readonly sheetIndex?: number | undefined
+  }>
   readonly hyperlinkTargets: Map<string, Map<string, string>>
   readonly frozenStripKeys: Map<string, string>
   /// Same bookkeeping for the frozen ROW strip (loadFrozenRowStrip).
@@ -281,7 +285,16 @@ export const AI_UNDO_CELL_BUDGET = 100_000
 /// Raised around an AI plan apply. Batching merges each command's small item
 /// into the stack-top entry, so the budget must be tracked cumulatively over
 /// the activation; `dropped` reports the batch entry was discarded.
-export const aiBulkUndoGate = { active: false, dropped: false, cells: 0, pushed: 0 }
+export const aiBulkUndoGate: {
+  active: boolean
+  dropped: boolean
+  cells: number
+  pushed: number
+  /** the workbook the activation edits */
+  unitId: string | null
+  /** that workbook's stack entry the activation's commands merge into */
+  entry: object | null
+} = { active: false, dropped: false, cells: 0, pushed: 0, unitId: null, entry: null }
 
 export interface UndoRedoItemLike {
   readonly unitID: string
@@ -332,6 +345,7 @@ export function installJournalSuppressionUndoFilter(): void {
       aiBulkUndoGate.cells += undoPayloadCells(item, AI_UNDO_CELL_BUDGET + 1)
       if (aiBulkUndoGate.cells > AI_UNDO_CELL_BUDGET) {
         aiBulkUndoGate.dropped = true
+        aiBulkUndoGate.entry = null
         // Chunks already merged into the stack-top batch entry must go too —
         // keeping them would make undo revert only part of the operation.
         const service = this as {
@@ -349,6 +363,10 @@ export function installJournalSuppressionUndoFilter(): void {
         if (Array.isArray(redoStack)) redoStack.length = 0
         service._updateStatus?.()
         return
+      }
+      // other units push too (a cell editor's own document): only the workbook's entry counts
+      if (!aiBulkUndoGate.entry && item.unitID === aiBulkUndoGate.unitId) {
+        aiBulkUndoGate.entry = item
       }
       aiBulkUndoGate.pushed += 1
     }

@@ -1,15 +1,32 @@
+import { Dropdown } from '@genoffice/ui'
 import type { ReactNode } from 'react'
-import type { Shape } from '../shared/board'
-import { Icon, type IconName } from './icons'
+import { ARROW_HEADS, type LineEnd, type Shape } from '../shared/board'
+import { FL_STACK, Icon, type IconName } from './icons'
 import { useI18n } from './i18n/locale'
+import { linePicture, type LinePictures } from './line-pictures'
 import { styleOf, styleScope, type StylePatch, type StyleScope } from './style'
 
 const SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64]
 const WIDTHS = [0.5, 1, 2, 3, 4, 6, 8, 12]
 const OPACITIES = [1, 0.8, 0.6, 0.4, 0.2]
 const DASHES = { solid: '────', dash: '— — —', dot: '· · · · ·', dashDot: '— · — ·' }
-const ENDS = { none: '──', end: '─→', both: '←→' }
-const HEADS = { open: '→', triangle: '▶', oval: '●', diamond: '◆' }
+// what an end of a line shows, as its option says it where the pictures are not drawn
+const LINE_ENDS: Record<LineEnd, string> = {
+  none: '──',
+  open: '→',
+  triangle: '▶',
+  oval: '●',
+  diamond: '◆',
+  hollowTriangle: '▷',
+  hollowDiamond: '◇',
+  one: '┼',
+  onlyOne: '╫',
+  many: '⋲',
+  zeroOrOne: '○┼',
+  oneOrMany: '┼⋲',
+  zeroOrMany: '○⋲',
+}
+const LINE_END_ORDER: readonly LineEnd[] = ['none', 'open', ...ARROW_HEADS]
 /** The look of a line jump, drawn over a crossing, for its menus. */
 export const JUMP_GLYPHS = { arc: '──⌒──', gap: '── ──', square: '──⊓──', sharp: '──∧──' }
 
@@ -33,6 +50,7 @@ export function StylePanel({
   const text = first('text')
   const size = first('size')
   const side = first('align')
+  const stand = first('valign')
   const outline = first('outline')
   const width = first('width')
   const dash = first('dash')
@@ -49,7 +67,7 @@ export function StylePanel({
       aria-pressed={pressed}
       onClick={() => apply(patch)}
     >
-      <Icon name={icon} />
+      <Icon name={icon} size={FL_STACK} />
     </button>
   )
   const chips = (
@@ -83,27 +101,27 @@ export function StylePanel({
     values: readonly Value[],
     show: (value: Value) => string,
     pick: (value: Value) => StylePatch,
+    /** the options drawn as small pictures; their text stays the accessible name */
+    picture?: LinePictures,
   ) => (
     <label className="setting-row">
       {label}
-      <select
+      <Dropdown
+        typeToPick
+        ariaLabel={label}
         value={now === undefined ? '' : String(now)}
-        onChange={(event) => {
-          const value = values.find((item) => String(item) === event.target.value)
+        options={[...(now === undefined || values.includes(now) ? [] : [now]), ...values].map(
+          (value) => ({
+            value: String(value),
+            label: show(value),
+            render: picture && linePicture(picture, String(value)),
+          }),
+        )}
+        onPick={(picked) => {
+          const value = values.find((item) => String(item) === picked)
           if (value !== undefined) apply(pick(value))
         }}
-      >
-        {now === undefined ? (
-          <option value="" />
-        ) : (
-          !values.includes(now) && <option value={String(now)}>{show(now)}</option>
-        )}
-        {values.map((value) => (
-          <option key={value} value={String(value)}>
-            {show(value)}
-          </option>
-        ))}
-      </select>
+      />
     </label>
   )
   const keys = <Key extends string>(table: Record<Key, string>) => Object.keys(table) as Key[]
@@ -117,14 +135,30 @@ export function StylePanel({
           <span className="style-buttons">
             {toggle('bold', t('bold'), text.bold, { bold: !text.bold })}
             {toggle('italic', t('italic'), text.italic, { italic: !text.italic })}
+            {toggle('underline', t('underline'), text.underline, { underline: !text.underline })}
           </span>
           {side && (
             <span className="style-buttons" role="group" aria-label={t('alignHeading')}>
-              {toggle('textLeft', t('alignLeft'), side.align === 'left', { align: 'left' })}
-              {toggle('textCenter', t('alignCenter'), side.align === 'center', { align: 'center' })}
-              {toggle('textRight', t('alignRight'), side.align === 'right', { align: 'right' })}
+              {toggle('alignLeft', t('alignLeft'), side.align === 'left', { align: 'left' })}
+              {toggle('alignCenter', t('alignCenter'), side.align === 'center', {
+                align: 'center',
+              })}
+              {toggle('alignRight', t('alignRight'), side.align === 'right', { align: 'right' })}
             </span>
           )}
+        </div>
+      )}
+      {stand && (
+        <div className="style-row">
+          <span className="style-buttons" role="group" aria-label={t('textVertical')}>
+            {toggle('objAlignTop', t('textTop'), stand.valign === 'top', { valign: 'top' })}
+            {toggle('objAlignMiddle', t('textMiddle'), stand.valign === 'middle', {
+              valign: 'middle',
+            })}
+            {toggle('objAlignBottom', t('textBottom'), stand.valign === 'bottom', {
+              valign: 'bottom',
+            })}
+          </span>
         </div>
       )}
       {text && chips(t('textColor'), text.textColor, (textColor) => ({ textColor }))}
@@ -153,23 +187,25 @@ export function StylePanel({
           keys(DASHES),
           (value) => DASHES[value],
           (value) => ({ dash: value }),
+          'dash',
         )}
       {arrow &&
         choice(
-          t('arrowEnds'),
-          arrow.ends,
-          keys(ENDS),
-          (value) => ENDS[value],
-          (ends) => ({ ends }),
+          t('lineStart'),
+          arrow.startHead,
+          LINE_END_ORDER,
+          (value) => LINE_ENDS[value],
+          (startHead) => ({ startHead }),
+          'start',
         )}
       {arrow &&
-        arrow.ends !== 'none' &&
         choice(
-          t('arrowHead'),
-          arrow.head,
-          keys(HEADS),
-          (value) => HEADS[value],
-          (head) => ({ head }),
+          t('lineEnd'),
+          arrow.endHead,
+          LINE_END_ORDER,
+          (value) => LINE_ENDS[value],
+          (endHead) => ({ endHead }),
+          'end',
         )}
       {arrow &&
         choice(
@@ -183,6 +219,7 @@ export function StylePanel({
                 ? t('jumpNever')
                 : JUMP_GLYPHS[value],
           (jump) => ({ jump }),
+          'jump',
         )}
       {fill && (
         <label className="setting-row">

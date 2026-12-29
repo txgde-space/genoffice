@@ -409,6 +409,7 @@ import {
 } from './data-tools-actions'
 import { installTsvClipboardFix } from './clipboard-tsv'
 import { installFilteredCopyHook } from './filtered-copy'
+import { installRuleMoves } from './rule-moves'
 import { installSortFormulaRefs } from './sort-formula-refs'
 import { installPinyinSortCompare } from './sort-pinyin-compare'
 import { installDeletedLineInfo } from './deleted-line-info'
@@ -435,6 +436,7 @@ import { installSupportedFunctionProbe } from './function-registry-probe'
 import { installCellFilenameFunction } from './cell-function'
 import { installRightToLeftCommand, refreshSheetRender, sheetIsRightToLeft } from './sheet-rtl-view'
 import { installFormulaLexerFix } from './formula-lexer-fix'
+import { installDefinedNameOperandFix } from './defined-name-operand'
 import { installErrorValueAlignment } from './error-value-align'
 import { installFormulaNewlineDisplay } from './formula-newline-display'
 import { installCfDisplayKeyCompare } from './cf-duplicate-key'
@@ -462,6 +464,7 @@ import {
 import { installClipboardAnchorTile } from './clipboard-anchor-tile'
 import { installSelectionWrapGuard } from './selection-wrap-fix'
 import { sharedFormulaResolverFor } from './shared-formula-journal'
+import { installUndoJournal, rememberJournalBefore, restoreJournalBefore } from './undo-journal'
 import { installCellClipAnchorFix } from './cell-clip-anchor-fix'
 import { installBorderOverflowExclusionFix } from './border-overflow-exclusion'
 import { installCfEmptySheetFastPath } from './cf-empty-fast-path'
@@ -568,12 +571,16 @@ import { installDateFunctions } from './date-functions'
 import { installDefinedNameCacheFix } from './defined-name-cache'
 import { installEmptyArgumentFix } from './empty-arguments'
 import { installIfsEmptySetFix } from './ifs-empty-set'
+import { installRunningTotals } from './running-totals'
 import { installExcel365Aggregators } from './excel-365-aggregators'
 import { installExcel365Functions } from './excel-365-functions'
 import { installEmptyMaxArgumentFix } from './empty-max-argument'
 import { installFormulaLocaleCoercion } from './formula-locale-coercion'
+import { installCouponFix } from './coupon-functions'
 import { installCriteriaCompareCacheFix } from './criteria-compare-cache'
 import { installRangeAggregateCache } from './range-aggregate-cache'
+import { installDbFix } from './db-function'
+import { installIrrFix } from './irr-function'
 import { installRateFallback } from './rate-function'
 import { installYearfracFix } from './yearfrac-function'
 import { installLookupArrayVectorFix } from './lookup-vector'
@@ -2628,8 +2635,22 @@ export function App({
     // View ▸ Split: panes drawn as a freeze that stays out of the journal
     const split = installSplit(runtime, setSplitActive)
     splitRef.current = split
-    // Excel's scroll thumbs: sized by the used range and the view, not the sheet
-    const virtualScrollbarDispose = installVirtualScrollbar(runtime)
+    // Ctrl+End and the scrollbars need the file's used end when only a
+    // window of the sheet is resident. Edits past that end must not move it.
+    const usedEndOf = (subUnitId: string) => {
+      const state = lazyWorkbookRef.current
+      if (!state) return null
+      const sheet = lazySheetMeta(state, subUnitId)
+      if (!sheet || sheet.rowCount <= 0 || sheet.columnCount <= 0) return null
+      const ops = state.editJournal.structuralOps.get(subUnitId)
+      if (!ops?.length) return { row: sheet.rowCount - 1, column: sheet.columnCount - 1 }
+      const row = lastSurvivingScreenLine(ops, 'row', sheet.rowCount - 1)
+      const column = lastSurvivingScreenLine(ops, 'column', sheet.columnCount - 1)
+      return row !== null && column !== null ? { row, column } : null
+    }
+    const virtualScrollbarDispose = installVirtualScrollbar(runtime, (id) =>
+      lazyWorkbookRef.current?.flags.preloadComplete ? null : usedEndOf(id),
+    )
     // pictures, charts and shapes stop at the scrollbars instead of covering them
     const floatClipDispose = installFloatDomScrollbarClip(runtime)
     // the canvas follows its host even while the page is too busy for Univer's
@@ -2788,6 +2809,8 @@ export function App({
     const centerAcrossCopyDisposable = installCenterAcrossCopy(runtime)
     // A sort that cuts a shared formula group keeps the rest of the group (sort-formula-refs.ts).
     const sortFormulaRefsDisposable = installSortFormulaRefs(runtime)
+    // Conditional formats and validation keep up with inserted rows (rule-moves.ts).
+    const ruleMovesDisposable = installRuleMoves(runtime)
     // CJK text sorts by pinyin instead of code point in the built-in sort comparator.
     const pinyinSortCompareDisposable = installPinyinSortCompare(runtime)
     // Undoing a deletion gives heights and hidden rows back to the right rows.
@@ -2806,6 +2829,7 @@ export function App({
     // Formula bar shows harvested formula text on streamed workbooks whose
     // closure gave up; display-only, the engine never sees it.
     const formulaTextDisposable = installFormulaTextInterceptor(runtime, lazyWorkbookRef)
+    const undoJournalDisposable = installUndoJournal(lazyWorkbookRef)
     // The fx bar grows to fit a wrapped formula instead of clipping it.
     const formulaBarAutosizeDisposable = installFormulaBarAutosize(runtime)
     const formulaBarSurfaceDisposable = installFormulaBarSurface(runtime)
@@ -2853,6 +2877,10 @@ export function App({
     const numberLiteralsDisposable = installNumberLiterals(runtime)
     // RATE converges near -100% via bisection instead of erroring.
     const rateFallbackDisposable = installRateFallback(runtime)
+    // IRR and XIRR of a loss are above -100%, and XIRR takes a negative guess.
+    const irrDisposable = installIrrFix(runtime)
+    // DB has one more period when the first year isn't a whole one.
+    const dbFunctionDisposable = installDbFix(runtime)
     // YEARFRAC basis 1 counts one whole year as 1, not 0.9986.
     const yearfracDisposable = installYearfracFix(runtime)
     // =MAX(A1,) is at least 0, because the empty argument is 0.
@@ -2864,8 +2892,12 @@ export function App({
     const emptyArgumentDisposable = installEmptyArgumentFix(runtime)
     // MINIFS/MAXIFS over zero matching cells return 0, not blank.
     const ifsEmptySetDisposable = installIfsEmptySetFix(runtime)
+    // Running totals (=SUM(B$2:B2), filled down) read each cell once.
+    const runningTotalsDisposable = installRunningTotals(runtime)
     // TODAY is the local date, and EDATE stays within the month.
     const dateFunctionsDisposable = installDateFunctions(runtime)
+    // The coupons of a bond that matures on 29 February aren't on 1 March.
+    const couponDisposable = installCouponFix(runtime)
     // SUM(Costs) uses the new cells of Costs after a row was inserted there.
     const definedNameCacheDisposable = installDefinedNameCacheFix(runtime)
     // GROUPBY/PIVOTBY with Excel's bare-function argument shape.
@@ -2883,6 +2915,8 @@ export function App({
     // Escaped quotes ("") no longer shift lexer indices and silently
     // rewrite committed formulas.
     const formulaLexerFixDisposable = installFormulaLexerFix(runtime)
+    // 2*Total is 2*(A1+A2), and -Total is not #NAME?.
+    const definedNameOperandDisposable = installDefinedNameOperandFix(runtime)
     // Renaming a sheet to a case variant of itself is not a duplicate.
     const sheetRenameFixDisposable = installSheetRenameFix()
     // Arrow keys stop at the sheet edge instead of wrapping to the far side.
@@ -2937,24 +2971,8 @@ export function App({
     // Ctrl+arrow (mac: Option) word jumps inside the cell editor / formula bar
     registerEditorWordJump(runtime)
     // Excel-standard keys Univer doesn't ship: worksheet-tab switching,
-    // Ctrl+Home/End, Home, whole row/column selection. The used-end hint
-    // covers streamed workbooks whose cell matrix is a loaded window.
-    registerExcelShortcuts(
-      runtime,
-      (subUnitId) => {
-        const state = lazyWorkbookRef.current
-        if (!state) return null
-        const sheet = state.file.sheets.find((candidate) => candidate.id === subUnitId)
-        if (!sheet || sheet.rowCount <= 0 || sheet.columnCount <= 0) return null
-        // positional mapping: an insert/delete moves the used end only when it
-        // sits at or before it — a distant insert in the empty grid does not
-        const ops = state.editJournal.structuralOps.get(subUnitId) ?? []
-        const row = lastSurvivingScreenLine(ops, 'row', sheet.rowCount - 1)
-        const column = lastSurvivingScreenLine(ops, 'column', sheet.columnCount - 1)
-        return row !== null && column !== null ? { row, column } : null
-      },
-      setCellsDialog,
-    )
+    // Ctrl+Home/End, Home, whole row/column selection.
+    registerExcelShortcuts(runtime, usedEndOf, setCellsDialog)
     // Wide expression CF rules register folded/windowed formula ranges so
     // the engine stops rebuilding millions of per-cell dependency trees on
     // every stream-in recalculation (genoffice#158).
@@ -3340,6 +3358,7 @@ export function App({
               order?: Record<number, number>
               name?: string
               sheet?: { id?: string; name?: string }
+              movedInFile?: boolean
             }
           | undefined
         if (params?.unitId !== `file-${state.file.sha256}`) return
@@ -3610,6 +3629,8 @@ export function App({
           setPendingEdits(journalSize(state.editJournal))
           return
         }
+        // The save moves these rules in the file by itself (rule-moves.ts).
+        if (params.movedInFile) return
         if (CF_MUTATIONS.has(event.id)) {
           recordCfChange(state.editJournal, params.subUnitId)
           setPendingEdits(journalSize(state.editJournal))
@@ -3975,6 +3996,10 @@ export function App({
             ? new Map(state.editJournal.cells.get(params.subUnitId))
             : null
         linesBack = null
+        const undoing = params.trigger === UndoCommand.id
+        if (event.id === SET_RANGE_VALUES_MUTATION && !undoing) {
+          rememberJournalBefore(state, event.params as object)
+        }
         const recorded =
           event.id === SET_NUMFMT_MUTATION
             ? recordSetNumfmt(state.editJournal, params.subUnitId, params)
@@ -3986,6 +4011,9 @@ export function App({
                   params.cellValue,
                   sharedFormulaResolverFor(runtime, params.subUnitId),
                 )
+        if (event.id === SET_RANGE_VALUES_MUTATION && undoing) {
+          restoreJournalBefore(state, event.params as object)
+        }
         if (cellsBack) state.editJournal.cells.set(params.subUnitId, cellsBack)
         if (recorded.length === 0) return
         setPendingEdits(journalSize(state.editJournal))
@@ -4659,12 +4687,14 @@ export function App({
       filteredCopyDisposable.dispose()
       centerAcrossCopyDisposable.dispose()
       sortFormulaRefsDisposable.dispose()
+      ruleMovesDisposable.dispose()
       pinyinSortCompareDisposable.dispose()
       deletedLineInfoDisposable.dispose()
       cellImageClearDisposable.dispose()
       tsvClipboardDisposable.dispose()
       formulaViewDisposable.dispose()
       formulaTextDisposable.dispose()
+      undoJournalDisposable.dispose()
       numberSeparatorsDisposable.dispose()
       stopDisplayRepaint()
       dayFirstDateDisposable.dispose()
@@ -4683,12 +4713,16 @@ export function App({
       cellFilenameDisposable.dispose()
       numberLiteralsDisposable.dispose()
       rateFallbackDisposable.dispose()
+      irrDisposable.dispose()
+      dbFunctionDisposable.dispose()
       yearfracDisposable.dispose()
       emptyMaxArgumentDisposable.dispose()
       lookupVectorDisposable.dispose()
       ifsEmptySetDisposable.dispose()
+      runningTotalsDisposable.dispose()
       emptyArgumentDisposable.dispose()
       dateFunctionsDisposable.dispose()
+      couponDisposable.dispose()
       definedNameCacheDisposable.dispose()
       excel365AggregatorsDisposable.dispose()
       excel365Disposable.dispose()
@@ -4696,6 +4730,7 @@ export function App({
       criteriaCompareCacheDisposable.dispose()
       rangeAggregateCacheDisposable.dispose()
       formulaLexerFixDisposable.dispose()
+      definedNameOperandDisposable.dispose()
       sheetRenameFixDisposable.dispose()
       selectionWrapGuardDisposable.dispose()
       arrowCollapseDisposable.dispose()
